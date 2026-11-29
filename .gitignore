@@ -18,3 +18,7 @@ Thumbs.db
 
 # Local secrets
 .env
+
+# Apex-Z NNUE nets / training data
+*.nnue
+nnue/data/

@@ -1,0 +1,5 @@
+Create numbers called x and y, and set x to 5
+set y to x + 1
+print x, y
+Let a number be called p and set p to 7
+print p

@@ -1,0 +1,12 @@
+from now on, use integers instead of floats
+Create an array named a with 8 slots
+Create a shared array named b with 8 slots
+Create an array named c with 8 slots
+Let a number be called i
+for i from 0 to 7:
+    set item i of a to (i * 1000) - 3000
+    set item i of b to 7 + (i * 123456) - 400000
+vector multiply items 0 of a and items 0 of b into items 0 of c
+vector multiply items 4 of a and items 4 of b into items 4 of c
+for i from 0 to 7:
+    print item i of c

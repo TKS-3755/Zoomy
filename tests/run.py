@@ -30,6 +30,7 @@ CHECKS = [
     ("grammar fuzz", ["tests/fuzz_grammar.py", "3000"], ZERO, {}, ["tests/fuzz_grammar.py", "300"]),
     ("native text, lists, tables", ["tests/test_heap.py"], ZERO, {}, SAME),
     ("garbage collector", ["tests/test_gc.py"], ZERO, {}, SAME),
+    ("multi-variable declarations", ["tests/test_multidecl.py"], ZERO, {}, SAME),
     ("fuzz text, lists, tables", ["tests/fuzz_heap.py", "120", "7"], ZERO, {}, ["tests/fuzz_heap.py", "20", "7"]),
     ("voices", ["tests/test_voices.py"], ZERO, {}, SAME),
     ("fmt", ["tests/test_fmt.py"], ZERO, {}, SAME),

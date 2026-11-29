@@ -273,6 +273,8 @@ TYPE_NAMES = {"number": "number", "numbers": "number", "index": "number", "index
               "array": "list", "arrays": "list", "list": "list", "lists": "list",
               "pair": ("tuple", 2), "pairs": ("tuple", 2), "triple": ("tuple", 3), "triples": ("tuple", 3),
               "quad": ("tuple", 4), "quads": ("tuple", 4)}
+TYPE_PLURAL = {"number": "numbers", "index": "indexes", "string": "strings", "text": "texts", "flag": "flags", "value": "values",
+               "table": "tables", "list": "arrays", "pair": "pairs", "triple": "triples", "quad": "quads"}
 PLURAL_TYPE_WORDS = {"numbers", "indexes", "indices", "strings", "texts", "flags", "values", "tables", "arrays", "lists",
                      "pairs", "triples", "quads"}
 SINGULAR_TYPE = {"numbers": "number", "indexes": "index", "indices": "index", "strings": "string", "texts": "text",
@@ -1091,7 +1093,7 @@ class Blk:
         self.line, self.text, self.header, self.body = line, text, header, []
 
 
-_DECL_START = re.compile(r"(?i)(let|create|define)\s+(a|an)\s")
+_DECL_START = re.compile(r"(?i)(let|create|define)\s+(?:there\s+be\s+)?(?:(?:a|an)\s|shared\s+arrays\s|(?:numbers|indexes|indices|strings|texts|flags|values|tables|arrays|lists|pairs|triples|quads)\s)")
 
 
 def split_declarations(stmt):
@@ -1111,9 +1113,11 @@ def split_declarations(stmt):
         elif c in ")]":
             depth -= 1
         elif depth == 0 and re.match(r"\sand\s", stmt[k:k + 5], re.I) and k > 0:
-            head = stmt[(cuts[-1] if cuts else 0):k]
+            head = stmt[(cuts[-1] if cuts else 0):k].rstrip().rstrip(",")
             rest = stmt[k + 5:]
-            if _DECL_START.match(head.strip()) or _DECL_START.match(rest.lstrip()):
+            nxt_word = rest.split(None, 1)[0].lower() if rest.split() else ""
+            # 'Let a number be called a, b and c' is a list of names; only a following statement ('... and set x to 5') starts a new one
+            if (_DECL_START.match(head.strip()) or _DECL_START.match(rest.lstrip())) and (nxt_word in zs.STMT_VERBS or _DECL_START.match(rest.lstrip())):
                 cuts.append(k + 5)
                 k += 4
         k += 1
@@ -1121,7 +1125,7 @@ def split_declarations(stmt):
         return [stmt]
     out, a = [], 0
     for c in cuts:
-        out.append(stmt[a:c - 5].strip())
+        out.append(stmt[a:c - 5].strip().rstrip(",").rstrip())
         a = c
     out.append(stmt[a:].strip())
     return out
@@ -1610,10 +1614,18 @@ class Front:
         """a bare name that a loop or a function parameter creates -> ['decl', name, None, mode]"""
         return ["decl", self.name(p, line), None, "simply" if self.simply else mode]
 
-    def let_stmt(self, p, line, verb):
+    def let_stmt(self, p, line, verb, there=False, multi=False):
         """Let a number be called total   /   Create a number named total   /   Define a number as total
-        Arrays: Create an array named|for scores   /   Define an array for scores   (with 10 slots: a fixed size)"""
+        Arrays: Create an array named|for scores   /   Define an array for scores   (with 10 slots: a fixed size)
+        Several things of one kind in one sentence take the plural, no article, and 'and' before the last name:
+            Create numbers named xs and ys   /   Let numbers be called a, b and c   /   Let there be numbers called a, b and c
+            Create arrays named xs and ys, with 3 slots   /   Create numbers called xs and ys, and set xs to ys + 1
+        (an array with 'with 10 slots' makes every one of the arrays that size)"""
         options = DECLARE_VERBS[verb]
+        if there and verb == "let":
+            options = [("called",)]
+        if multi:
+            options = [("named",), ("called",), ("be", "called"), ("as",)] if not there else [("called",), ("named",)]
         words = options[0]
         p.i += 1
         art = p.peek()
@@ -1646,6 +1658,33 @@ class Front:
         if n[0] != "word" or n[1] in RESERVED or n[1] in ARTICLES:
             raise self.err(line, f"expected a name but found {p.describe()}")
         name = self.name(p, line)
+        names = [name]
+        plural = TYPE_PLURAL.get(word, word + "s")
+        if multi:
+            saw_and = False
+            while not saw_and:
+                if p.is_op(","):
+                    p.i += 1
+                    if p.accept_words("and"):
+                        saw_and = True
+                elif p.accept_words("and"):
+                    saw_and = True
+                else:
+                    break
+                n2 = p.peek()
+                if n2[0] != "word" or n2[1] in RESERVED or n2[1] in ARTICLES:
+                    raise self.err(line, f"expected another name but found {p.describe()}")
+                names.append(self.name(p, line))
+            if len(names) < 2:
+                raise self.err(line, f"'{plural}' means more than one: give at least two names joined with 'and' "
+                                     f"(like: {verb.capitalize()} {plural} {' '.join(words)} xs and ys), or say '{art[1]} {word}' for one")
+            if not saw_and:
+                raise self.err(line, f"put 'and' before the last name (like: {verb.capitalize()} {plural} {' '.join(words)} xs, ys and zs)")
+            if p.is_op(",") and p.is_word("with", 1):
+                p.i += 1
+        elif p.is_op(",") and p.peek(1)[0] == "word" and p.peek(1)[1] not in ("then", "and", "with"):
+            raise self.err(line, f"to make several things at once use the plural without 'a': "
+                                 f"'{verb.capitalize()} {plural} {' '.join(words)} xs and ys' (not '{art[1]} {word}' with a list of names)")
         slots = None
         if p.accept_words("with"):
             if ty != ("list", None) and not (isinstance(ty, tuple) and ty[0] == "list"):
@@ -1661,8 +1700,10 @@ class Front:
         if shared:
             if slots is None:
                 raise self.err(line, "a shared array needs a size (like: Create a shared array named board with 64 slots)")
-            return ["let", line, name, ty, slots, "shared"]
-        return ["let", line, name, ty, slots]
+            lets = [["let", line, nm, ty, slots, "shared"] for nm in names]
+        else:
+            lets = [["let", line, nm, ty, slots] for nm in names]
+        return lets[0] if len(lets) == 1 else lets
 
     def workers_stmt(self, p, line):
         """start 8 workers and store my worker number in id   (Zoomy 5.5)
@@ -1722,17 +1763,19 @@ class Front:
         return ["numtype", line, kind]
 
     def vector_stmt(self, p, line, w, nw):
-        """vector add items I of A and items J of B into items K of C      (also subtract, and, or, xor)
+        """vector add items I of A and items J of B into items K of C      (also subtract, multiply, and, or, xor)
            vector sum items I of A into x
+           vector dot N items I of A and items J of B into x    (N a multiple of 4: x = the sum of the N products)
         Four numbers at a time (integer mode).  It means exactly the four ordinary statements, one per lane, so every backend
         runs it; the native backend turns it into one AVX2 instruction sequence when it can.  The three groups of four slots
-        must be the same slots or not overlap at all."""
+        must be the same slots or not overlap at all.  multiply is exact while both factors fit in 32 bits (signed); the AVX2 multiply
+        only reads the low 32 bits of each lane."""
         if w != "vector":
             return None
         p.i += 1
         t = p.peek()
-        if t[0] != "word" or t[1] not in ("add", "subtract", "and", "or", "xor", "sum"):
-            raise self.err(line, "after 'vector' say add, subtract, and, or, xor or sum (like: vector add items 0 of a and items 4 of b into items 8 of c)")
+        if t[0] != "word" or t[1] not in ("add", "subtract", "multiply", "and", "or", "xor", "sum", "dot"):
+            raise self.err(line, "after 'vector' say add, subtract, multiply, and, or, xor, sum or dot (like: vector add items 0 of a and items 4 of b into items 8 of c)")
         op = t[1]
         p.i += 1
 
@@ -1753,6 +1796,24 @@ class Front:
                 return ["index", arr, ["num", pos[1] + n]]
             return ["index", arr, pos if n == 0 else ["bin", "plus", pos, ["num", float(n)]]]
         self.features.add("list")
+        if op == "dot":
+            cnt = p.parse_add()
+            if cnt[0] != "num" or cnt[1] < 4 or cnt[1] != int(cnt[1]) or int(cnt[1]) % 4:
+                raise self.err(line, "after 'vector dot' give how many slots to multiply, a whole number that is a multiple of 4 (like: vector dot 16 items i of w and items j of x into total)")
+            cnt = int(cnt[1])
+            ga = group()
+            p.expect_word("and")
+            gb = group()
+            p.expect_word("into")
+            target = self.place(p, line)
+            p.expect_end()
+            hid = f"__v{next(_QN)}"; ELEM_VARS.add(hid)
+            def at(g):
+                arr, pos = g
+                return ["index", arr, ["bin", "plus", pos, ["var", hid]]]
+            loop = ["for", line, ["decl", hid, None, "loop"], ["num", 0.0], ["num", float(cnt - 1)], None,
+                    [["set", line, target, ["bin", "plus", target, ["bin", "times", at(ga), at(gb)]]]]]
+            return ["if", line, ["bool", True], [["set", line, target, ["num", 0.0]], loop], None, "vec", ("dot", ga, gb, target)]
         if op == "sum":
             g = group()
             p.expect_word("into")
@@ -1769,7 +1830,7 @@ class Front:
         sets = []
         for n in range(4):
             x, y = lane(ga, n), lane(gb, n)
-            e = ["bin", "plus", x, y] if op == "add" else ["bin", "minus", x, y] if op == "subtract" else ["bitop", op, x, y]
+            e = ["bin", "plus", x, y] if op == "add" else ["bin", "minus", x, y] if op == "subtract" else ["bin", "times", x, y] if op == "multiply" else ["bitop", op, x, y]
             sets.append(["set", line, lane(gc, n), e])
         if op in ("and", "or", "xor"):
             self.features.add("bits")
@@ -2047,6 +2108,27 @@ class Front:
             return ["warn", line, e]
         if (not self.simply and w is not None and w.lower() in DECLARE_VERBS and nw in ("a", "an")):
             return self.let_stmt(p, line, w.lower())
+        if not self.simply and w is not None and w.lower() in DECLARE_VERBS:
+            k = 1                                                            # a plural kind of thing: Create numbers named xs and ys
+            there = w.lower() == "let" and nw == "there" and p.peek(2)[0] == "word" and p.peek(2)[1] == "be"
+            if there:
+                k = 3
+            shared = p.peek(k)[0] == "word" and p.peek(k)[1] == "shared" and p.peek(k + 1)[1] == "arrays"
+            tk = p.peek(k + 1 if shared else k)
+            if tk[0] == "word" and tk[1] in PLURAL_TYPE_WORDS and (not shared or tk[1] == "arrays"):
+                ti = p.i + (k + 1 if shared else k)
+                sing = SINGULAR_TYPE[tk[1]]
+                p.t[ti] = ("word", sing, tk[2])
+                if not shared:
+                    p.t.insert(ti, ("word", article_for(sing), tk[2]))
+                else:
+                    p.t.insert(ti - 1, ("word", "a", tk[2]))
+                if there:
+                    p.i += 2
+                return self.let_stmt(p, line, w.lower(), there=there, multi=True)
+            if there and p.peek(3)[0] == "word" and p.peek(3)[1] in ("a", "an"):
+                p.i += 2                                                     # let there be a number called x
+                return self.let_stmt(p, line, "let", there=True)
         if not self.simply and w is not None and w.lower() == "make" and nxt[0] == "word" and nw not in ("sure", "certain"):
             return self.make_stmt(p, line)
         if w in ARITH_VERBS and nxt[0] != "eof":

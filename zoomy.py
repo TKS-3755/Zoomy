@@ -2830,12 +2830,71 @@ class AstCompiler(Compiler):
         else:
             a._emit(b'\xc5\xfe' + bytes([op, modrm, 0xc5]) + _d32(base), text)
 
+    def _vload_idx(self, ymm, base, idx, disp):
+        """vmovdqu ymm, [array + idx*8 + disp] with idx = 0 (rax) or 2 (rdx), for private (rbp) and shared (r15) arrays"""
+        a = self.asm
+        modrm = 0x84 | (ymm << 3)
+        sib = 0xc0 | (idx << 3)
+        reg = "rax" if idx == 0 else "rdx"
+        if isinstance(base, SharedOff):
+            a._emit(b'\xc4\xc1\x7e\x6f' + bytes([modrm, sib | 7]) + _d32(int(base) + disp), f"vmovdqu ymm{ymm}, ymmword ptr [r15+{reg}*8{int(base) + disp:+d}]")
+        else:
+            a._emit(b'\xc5\xfe\x6f' + bytes([modrm, sib | 5]) + _d32(base + disp), f"vmovdqu ymm{ymm}, ymmword ptr [rbp+{reg}*8{base + disp:+d}]")
+
+    def try_vector_dot(self, st, n):
+        """vector dot N items I of A and items J of B into x: N/4 rounds of vpmuldq + vpaddq, one horizontal sum at the end"""
+        a = self.asm
+        target = st[3][0][2]; loop = st[3][1]
+        cnt = int(loop[4][1]) + 1
+        body = loop[6][0]
+        prod = body[3][3]
+        groups = [(x[1], x[2][2]) for x in (prod[2], prod[3])]
+        if target[0] != "var":
+            return False
+        info = []
+        for arr, pos in groups:
+            if arr[1] not in self.arrays:
+                return False
+            base, size = self.array(arr[1], n)
+            if size < cnt:
+                return False
+            info.append((base, size, pos))
+        for base, size, pos in info:
+            self.index(pos, size - cnt + 1)
+            a._emit(b'\x50', "push rax")
+        a._emit(b'\x5a', "pop rdx")
+        a._emit(b'\x58', "pop rax")
+        a._emit(b'\xc5\xed\xef\xd2', "vpxor ymm2, ymm2, ymm2")
+        for k in range(cnt // 4):
+            self._vload_idx(0, info[0][0], 0, 32 * k)
+            self._vload_idx(1, info[1][0], 2, 32 * k)
+            a._emit(b'\xc4\xe2\x7d\x28\xc1', "vpmuldq ymm0, ymm0, ymm1")
+            a._emit(b'\xc5\xed\xd4\xd0', "vpaddq ymm2, ymm2, ymm0")
+        a._emit(b'\xc4\xe3\x7d\x39\xd1\x01', "vextracti128 xmm1, ymm2, 1")
+        a._emit(b'\xc5\xe9\xd4\xd1', "vpaddq xmm2, xmm2, xmm1")
+        a._emit(b'\xc5\xf9\x70\xca\x4e', "vpshufd xmm1, xmm2, 78")
+        a._emit(b'\xc5\xe9\xd4\xd1', "vpaddq xmm2, xmm2, xmm1")
+        a._emit(b'\xc4\xe1\xf9\x7e\xd0', "vmovq rax, xmm2")
+        a._emit(b'\xc5\xf8\x77', "vzeroupper")
+        a.store_rax(self.var(target[1], n, write=True))
+        return True
+
     def try_vector(self, st, n):
         """the 'vector ...' statements as AVX2 (four 64-bit lanes at once); False keeps the four scalar statements"""
         a = self.asm
         spec = st[6]
         op = spec[0]
-        groups = spec[1:3] + (spec[3],) if op != "sum" else (spec[1],)
+        if op == "dot":
+            return self.try_vector_dot(st, n)
+        # the groups are read back from the four scalar statements, not from the spec: passes that rename a function's local variables
+        # rewrite those statements but never see inside the spec, so a local index variable was found under its global name
+        first = st[3][0]
+        if op == "sum":
+            groups = ((first[3][2][2][1], first[3][2][2][2]),)
+            spec = ("sum", groups[0], first[2])
+        else:
+            e = first[3]
+            groups = tuple((x[1], x[2]) for x in (e[2], e[3], first[2]))
         info = []
         for arr, pos in groups:
             if arr[1] not in self.arrays:
@@ -2867,7 +2926,10 @@ class AstCompiler(Compiler):
         self._vmov(False, 0, info[0][0])
         a._emit(b'\x48\x89\xd0', "mov rax, rdx")
         self._vmov(False, 1, info[1][0])
-        a._emit(b'\xc5\xfd' + bytes([self.VEX_OP[op], 0xc1]), f"vp{ {'add': 'addq', 'subtract': 'subq', 'and': 'and', 'or': 'or', 'xor': 'xor'}[op] } ymm0, ymm0, ymm1")
+        if op == "multiply":
+            a._emit(b'\xc4\xe2\x7d\x28\xc1', "vpmuldq ymm0, ymm0, ymm1")
+        else:
+            a._emit(b'\xc5\xfd' + bytes([self.VEX_OP[op], 0xc1]), f"vp{ {'add': 'addq', 'subtract': 'subq', 'and': 'and', 'or': 'or', 'xor': 'xor'}[op] } ymm0, ymm0, ymm1")
         a._emit(b'\x48\x89\xf0', "mov rax, rsi")
         self._vmov(True, 0, info[2][0])
         a._emit(b'\xc5\xf8\x77', "vzeroupper")

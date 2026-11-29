@@ -2407,7 +2407,7 @@ Create an array named nn_ks with 168 slots
 Create an array named nn_x with 128 slots
 Create an array named nn_s1 with 16 slots
 Create an array named nn_s2 with 16 slots
-Create an array named nn_q with 16 slots
+Create an array named nn_y with 32 slots
 (nn_ready: a net is loaded.  nn_on: use it.  nn_dbg: check the updated accumulators against a rebuild.)
 Let a number be called nn_ready
 Let a number be called nn_on
@@ -2421,6 +2421,7 @@ Let a number be called nn_cur
 Let a number be called nn_bad
 Let a number be called max_ply
 Let a number be called nn_pct
+Let a number be called nn_gate
 Let a number be called nn_v2
 Let a number be called nn_nb
 Let a number be called nn_zr
@@ -2450,6 +2451,38 @@ define nn_row with persp and ksq and pc and m:
             set kf to 7 - kf
         give back (((floor of (ksq / 8) * 4) + kf) * 704 + (plane * 64) + s) * nn_h
     give back ((ksq * 704) + (plane * 64) + s) * nn_h
+
+(Accumulator arithmetic, four values at a time when H is a multiple of 4: new = old - rs + ra - rc, rows of nn_fw.)
+define nn_acc3 with nb and ob and rs and ra and rc:
+    Let a number be called va_p
+    Let a number be called va_q
+    Let a number be called va_r
+    Let a number be called va_g
+    if (nn_h mod 4) is 0:
+        set va_p to nb
+        set va_q to ob
+        set va_r to rs
+        for va_g from 1 to floor of (nn_h / 4):
+            vector subtract items va_q of nn_acc and items va_r of nn_fw into items va_p of nn_acc
+            set va_q to va_q + 4
+            set va_r to va_r + 4
+            set va_p to va_p + 4
+        set va_p to nb
+        set va_r to ra
+        for va_g from 1 to floor of (nn_h / 4):
+            vector add items va_p of nn_acc and items va_r of nn_fw into items va_p of nn_acc
+            set va_r to va_r + 4
+            set va_p to va_p + 4
+        set va_p to nb
+        set va_r to rc
+        for va_g from 1 to floor of (nn_h / 4):
+            vector subtract items va_p of nn_acc and items va_r of nn_fw into items va_p of nn_acc
+            set va_r to va_r + 4
+            set va_p to va_p + 4
+        give back 0
+    for i from 0 to nn_h - 1:
+        set item (nb + i) of nn_acc to (item (ob + i) of nn_acc) - (item (rs + i) of nn_fw) + (item (ra + i) of nn_fw) - (item (rc + i) of nn_fw)
+    give back 0
 
 (Rebuild one side's accumulator for ply from the board.)
 define nn_refresh_p with ply and persp:
@@ -2534,8 +2567,7 @@ define nn_update with ply and moving and took and src and dst and final and spec
                 set rc to nn_row(persp, ks, 0 - moving, dst - (10 * moving))
             else if took is not 0:
                 set rc to nn_row(persp, ks, took, dst)
-            for i from 0 to nn_h - 1:
-                set item (nb + i) of nn_acc to (item (ob + i) of nn_acc) - (item (rs + i) of nn_fw) + (item (ra + i) of nn_fw) - (item (rc + i) of nn_fw)
+            call nn_acc3 with nb and ob and rs and ra and rc
             if special is 1 or special is 2:
                 set rk to 4 * moving / 6
                 set from2 to src + 3
@@ -2545,8 +2577,7 @@ define nn_update with ply and moving and took and src and dst and final and spec
                     set to2 to src - 1
                 set rs to nn_row(persp, ks, rk, from2)
                 set ra to nn_row(persp, ks, rk, to2)
-                for i from 0 to nn_h - 1:
-                    set item (nb + i) of nn_acc to (item (nb + i) of nn_acc) - (item (rs + i) of nn_fw) + (item (ra + i) of nn_fw)
+                call nn_acc3 with nb and nb and rs and ra and (nn_zr * nn_h)
     set nn_cur to ply + 1
     give back 0
 
@@ -2565,7 +2596,9 @@ define evaluate_nn2:
     Let a number be called pcs
     Let a number be called bk
     Let a number be called o1
-    Let a number be called o2
+    Let a number be called wi
+    Let a number be called ci
+    Let a number be called dt
     set h to nn_h
     set hh to floor of (h / 2)
     if nn_stm is 1:
@@ -2574,11 +2607,9 @@ define evaluate_nn2:
     else:
         set bo to nn_cur * 2 * h
         set bs to bo + h
-    set pcs to 0
-    for r from 0 to 7:
-        for f from 0 to 7:
-            if item (21 + (r * 10) + f) of board is not 0:
-                add 1 to pcs
+    set pcs to item 0 of bbo
+    bitwise or pcs with item 1 of bbo
+    count the set bits of pcs and store the result in pcs
     set bk to floor of ((pcs - 1) / 4)
     if bk is greater than nn_nb - 1:
         set bk to nn_nb - 1
@@ -2607,41 +2638,30 @@ define evaluate_nn2:
         if w is greater than 254:
             set w to 254
         set item (hh + i) of nn_x to floor of ((v * w) / 254)
-    set o1 to bk * h * nn_l1
-    for o from 0 to nn_l1 - 1:
-        set item o of nn_s1 to item ((bk * nn_l1) + o) of nn_l1b
-    for i from 0 to h - 1:
-        set xv to item i of nn_x
-        if xv is not 0:
-            set row to o1 + (i * nn_l1)
-            for o from 0 to nn_l1 - 1:
-                set item o of nn_s1 to (item o of nn_s1) + ((item (row + o) of nn_l1w) * xv)
     set out to item bk of nn_obv
     for o from 0 to nn_l1 - 1:
-        set v to floor of (((item o of nn_s1) + 1024) / 2048)
+        set wi to ((bk * nn_l1) + o) * h
+        set v to item ((bk * nn_l1) + o) of nn_l1b
+        for ci from 0 to h - 16 by 16:
+            set o1 to wi + ci
+            vector dot 16 items ci of nn_x and items o1 of nn_l1w into dt
+            set v to v + dt
+        set v to floor of ((v + 1024) / 2048)
         if v is less than 0:
             set v to 0
         if v is greater than 127:
             set v to 127
-        set item o of nn_s1 to v
-        set item o of nn_q to floor of ((v * v) / 127)
+        set item o of nn_y to v
+        set item (nn_l1 + o) of nn_y to floor of ((v * v) / 127)
         set out to out + (v * item ((bk * nn_l1) + o) of nn_sw)
-    set o2 to bk * 2 * nn_l1 * nn_l2
     for o from 0 to nn_l2 - 1:
-        set item o of nn_s2 to item ((bk * nn_l2) + o) of nn_l2b
-    for i from 0 to nn_l1 - 1:
-        set xv to item i of nn_s1
-        if xv is not 0:
-            set row to o2 + (i * nn_l2)
-            for o from 0 to nn_l2 - 1:
-                set item o of nn_s2 to (item o of nn_s2) + ((item (row + o) of nn_l2w) * xv)
-        set xv to item i of nn_q
-        if xv is not 0:
-            set row to o2 + ((nn_l1 + i) * nn_l2)
-            for o from 0 to nn_l2 - 1:
-                set item o of nn_s2 to (item o of nn_s2) + ((item (row + o) of nn_l2w) * xv)
-    for o from 0 to nn_l2 - 1:
-        set v to floor of (((item o of nn_s2) + 512) / 1024)
+        set wi to ((bk * nn_l2) + o) * 2 * nn_l1
+        set v to item ((bk * nn_l2) + o) of nn_l2b
+        for ci from 0 to (2 * nn_l1) - 16 by 16:
+            set o1 to wi + ci
+            vector dot 16 items ci of nn_y and items o1 of nn_l2w into dt
+            set v to v + dt
+        set v to floor of ((v + 512) / 1024)
         if v is less than 0:
             set v to 0
         if v is greater than 127:
@@ -2775,6 +2795,18 @@ define evaluate:
             call nn_check
         give back evaluate_hce() + floor of ((evaluate_nn() * nn_pct) / 100)
     give back evaluate_hce()
+
+(Quiescence: the network is only asked when the hand-written score is within nn_gate of the window - a net that adds at most a few hundred centipawns cannot move a score that is further away from the window, so the answer for the search is the same and the network time is saved.  side is 1 or -1, alpha and beta are from the side to move.)
+define evaluate_q with side and alpha and beta:
+    Let a number be called h
+    set h to evaluate_hce()
+    if nn_on is 1:
+        if (side * h) + nn_gate is less than alpha or (side * h) - nn_gate is at least beta:
+            give back h
+        if nn_dbg is 1:
+            call nn_check
+        give back h + floor of ((evaluate_nn() * nn_pct) / 100)
+    give back h
 
 (=============================================================================)
 (                   HASHING, MAKING AND UNMAKING MOVES                        )
@@ -3079,7 +3111,7 @@ define quiesce with ply and alpha and beta and side:
     Let a number be called victim
     add 1 to nodes
     set nn_stm to side
-    set stand to side * evaluate()
+    set stand to side * evaluate_q(side, alpha, beta)
     if ply is at least max_ply:
         give back stand
     if stand is at least beta:
@@ -5427,7 +5459,7 @@ define nn_load2:
     set l2 to nn_s16()
     set nn_k to nn_s16()
     set nb to nn_s16()
-    if h is less than 2 or h is greater than 64 or (h mod 2) is not 0 or l1 is less than 1 or l1 is greater than 16 or l2 is less than 1 or l2 is greater than 16 or nb is less than 1 or nb is greater than 8:
+    if h is less than 16 or h is greater than 64 or (h mod 16) is not 0 or l1 is not 16 or l2 is less than 1 or l2 is greater than 16 or nb is less than 1 or nb is greater than 8:
         close the file
         give back 0
     set nn_h to h
@@ -5445,12 +5477,12 @@ define nn_load2:
     for b from 0 to nb - 1:
         for o from 0 to l1 - 1:
             for i from 0 to h - 1:
-                set item ((b * h * l1) + (i * l1) + o) of nn_l1w to nn_s16()
+                set item ((((b * l1) + o) * h) + i) of nn_l1w to nn_s16()
         for o from 0 to l1 - 1:
             set item ((b * l1) + o) of nn_l1b to nn_s32()
         for o from 0 to l2 - 1:
             for i from 0 to (2 * l1) - 1:
-                set item ((b * 2 * l1 * l2) + (i * l2) + o) of nn_l2w to nn_s16()
+                set item ((((b * l2) + o) * 2 * l1) + i) of nn_l2w to nn_s16()
         for o from 0 to l2 - 1:
             set item ((b * l2) + o) of nn_l2b to nn_s32()
         for o from 0 to l2 - 1:
@@ -8382,6 +8414,7 @@ routine uci_hello:
     else:
         print "option name UseNNUE type check default false"
     print "option name NNDebug type check default false"
+    print "option name NNGate type spin default 300 min 0 max 100000"
     print "uciok"
 
 routine uci_setoption:
@@ -8411,6 +8444,8 @@ routine uci_setoption:
             set which to 10
         else if tok_hash is 664921361:
             set which to 11
+        else if tok_hash is 732145030:
+            set which to 12
         else if tok_hash is 611185969 and tok_end is 0:
             if which is 5:
                 run tb_read_path
@@ -8425,6 +8460,8 @@ routine uci_setoption:
                     set nn_on to 0
             if which is 11:
                 set nn_pct to tok_num
+            if which is 12:
+                set nn_gate to tok_num
             if which is 10:
                 set nn_dbg to 0
                 if tok_hash is 262750338:
@@ -8841,6 +8878,7 @@ action start:
     run tb_init_tables
     run tb_init_game
     set nn_pct to 100
+    set nn_gate to 300
     run nn_default_name
     if nn_load() is 1:
         set nn_on to 1

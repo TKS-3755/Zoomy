@@ -1,0 +1,22 @@
+from now on, use integers instead of floats
+Create an array named w with 64 slots
+Create a shared array named x with 64 slots
+Let a number be called i
+Let a number be called t
+Let a number be called j
+for i from 0 to 63:
+    set item i of w to (i * 37) - 1100
+    set item i of x to 5000 - (i * 211)
+vector dot 64 items 0 of w and items 0 of x into t
+print t
+set j to 8
+vector dot 16 items j of w and items 4 of x into t
+print t
+define f with k:
+    Let a number be called t
+    Let a number be called j
+    set j to k
+    vector dot 8 items j of w and items j of x into t
+    give back t
+print f(16)
+print f(56)

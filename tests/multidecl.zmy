@@ -1,0 +1,17 @@
+Let numbers be called a, b, c and d
+Let there be numbers called AB, BX, CD and EF
+Create arrays named xs and ys, with 3 slots
+Create shared arrays named s1 and s2 with 4 slots
+Let flags be called ok and bad
+Create numbers called p and q, and set p to 5.
+set a to 1
+set b to 2
+set c to a + b
+set d to c * 2
+set AB to d
+set EF to AB + 1
+set item 2 of ys to EF
+set ok to true
+print a, b, c, d, AB, EF, item 2 of ys, p
+if ok:
+    print "ok"

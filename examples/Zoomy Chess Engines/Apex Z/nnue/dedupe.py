@@ -12,20 +12,34 @@ banned = set()
 for fn in excl:
     for l in open(fn): banned.add(key(l.split("|", 1)[0]))
 seen = {}; order = []; total = dropped_ex = 0
+def num(x):
+    try: return float(x)
+    except ValueError: return None
 for l in open(fin):
-    l = l.rstrip("\n"); f = l.split("|")
+    f = l.rstrip("\n").split("|")
     if len(f) < 3: continue
     total += 1; k = key(f[0])
     if k in banned: dropped_ex += 1; continue
-    if k in seen:
-        if avg:
-            s = seen[k]; s[0] += 1
-            for j in range(1, len(f)): s[j] += float(f[j])
-        continue
-    seen[k] = [1] + [float(x) for x in f[1:]]; order.append((k, l))
+    if avg:
+        v = [num(x) for x in f[1:]]
+        if k in seen:
+            s = seen[k]
+            for j, x in enumerate(v):
+                if x is not None: s[2 * j + 1] += x; s[2 * j + 2] += 1
+        else:
+            s = [f[0]]
+            for x in v: s += [x or 0.0, 0 if x is None else 1]
+            if len(f) > 1 and False: pass
+            seen[k] = s; order.append(k)
+    elif k not in seen: seen[k] = l.rstrip("\n"); order.append(k)
 with open(fout, "w") as o:
-    for k, fen in order:
+    for k in order:
         s = seen[k]
-        if avg: o.write(fen.split("|")[0] + "|" + "|".join(str(int(round(v / s[0]))) if j != 2 else "%.3f" % (v / s[0]) for j, v in enumerate(s[1:], 1)) + "\n")
-        else: o.write(fen + "\n")
+        if avg:
+            outf = []
+            for j in range((len(s) - 1) // 2):
+                sm, c = s[2 * j + 1], s[2 * j + 2]
+                outf.append("NA" if c == 0 else ("%.3f" % (sm / c) if j == 1 else str(int(round(sm / c)))))
+            o.write(s[0] + "|" + "|".join(outf) + "\n")
+        else: o.write(s + "\n")
 print(f"{total} lines, {total - len(order) - dropped_ex} duplicates removed, {dropped_ex} excluded, {len(order)} kept")

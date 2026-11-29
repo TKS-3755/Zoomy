@@ -1,0 +1,17 @@
+from now on, use integers instead of floats
+Create an array named acc with 16 slots
+Let a number be called p
+Let a number be called x
+Let a number be called i
+define f with k:
+    Let a number be called p
+    Let a number be called x
+    set p to k
+    vector add items p of acc and items p of acc into items 8 of acc
+    vector sum items p of acc into x
+    give back x
+for i from 0 to 15:
+    set item i of acc to i + 1
+set p to 0
+set x to 99
+print f(4), item 8 of acc, item 11 of acc, p, x

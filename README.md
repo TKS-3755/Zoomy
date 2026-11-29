@@ -2,8 +2,6 @@
   <img src="icon.svg" alt="Zoomy — Pseudocode that compiles" width="660">
 </p>
 
-<details>
-<summary>The Logo above is real Zoomy code — click to copy and run it.</summary>
 
 ```
 (  Zoomy 8 : Pseudocode that compiles to ELF  )
@@ -22,7 +20,6 @@ divide z by 420, and print "Have {z} Good Days"
 Please, we must make sure that z is above zero.
 I would like you to conclude the program with 0
 ```
-</details>
 
 **Contents:** [Introduction](#introduction) · [Running Zoomy](#running-zoomy) · [The language](#the-language) · [Number modes](#number-modes) · [Bits, workers, files and the system](#bits-workers-files-and-the-system) · [Backends](#backends) · [Tools](#tools) · [Tests](#tests) · [Files](#files) · [Example program](#example-program-guesszmy) · [APEX-Z chess engine](#apex-z-chess-engine)
 
@@ -145,6 +142,17 @@ but they remain two separate actions:
     Let a number be called total and set total to 0
     Let a number be called x and Create a number named y and set y to 4 and add 1
 ```
+
+**Several names at once.** To make several things of one kind in one sentence, use the plural type (no `a`/`an`) and put `and` before the last name:
+
+    Create numbers named xs and ys
+    Let numbers be called a, b, c and d
+    Let there be numbers called AB, BX, CD and EF
+    Create arrays named xs and ys, with 3 slots
+    Create shared arrays named s1 and s2 with 4 slots
+    Create numbers called xs and ys, and set xs to ys + 1.
+
+`with N slots` gives every array in the sentence that size. `a number` with a list of names, a single name after a plural, or a missing `and` is an error that says how to fix it. `tests/test_multidecl.py` checks it.
 `set` only works on variables that exist, and says "Did you mean 'total'?" for typos.
 
 **Global variables.** `make NAME a global TYPE` makes a variable that lives for the whole program, wherever the line is
@@ -379,10 +387,17 @@ APEX-Z uses it as an option (UCI `Features` bit 524288) to index its sliding-pie
 ### Vectors (AVX2)
 Integer mode only. Four 64-bit numbers at a time, on four consecutive slots of an array:
 ```
-    vector add items 0 of a and items 4 of b into items 8 of c        (also: subtract, and, or, xor)
+    vector add items 0 of a and items 4 of b into items 8 of c        (also: subtract, multiply, and, or, xor)
     vector sum items 4 of b into x                                    (adds the four lanes)
+    vector dot 16 items i of w and items j of x into total            (the sum of 16 products)
 ```
 The first slot of each group is a number or a variable. Each statement means exactly the four ordinary statements, one per lane (so it also runs in the Python backend, and on a program in float mode it is just those four statements), and the native backend turns it into AVX2 (`vmovdqu`, `vpaddq`, ...). The three groups must be the same slots or not overlap. This is groundwork for wide arithmetic such as a neural-network evaluation; there is no multiply yet because AVX2 has no 64-bit multiply.
+
+`vector dot N` (N a number that is a multiple of 4) sums N products of two arrays in one AVX2 loop (`vpmuldq` and `vpaddq`, one horizontal add at the end), the same 32-bit rule applies; it means `set total to 0` followed by a loop that adds `a[i+k] * b[j+k]`. APEX-Z's network uses it for the dense layers (exact, but the engine did not get faster: the time is not in those multiplications).
+
+`vector multiply` is the AVX2 `vpmuldq`: it reads the low 32 bits of each lane as a signed number and gives the 64-bit product, so it equals ordinary multiplication whenever both factors are between -2147483648 and 2147483647 (a dot product of small weights and activations, such as a neural network layer, is the intended use); outside that range the native result differs from the Python backend. `tests/test_vector.py` checks it (`tests/vec_mul.zmy`).
+
+A `vector` statement inside a function used to read a first-slot variable under the name of a global with the same name (a function's own `p` was taken for the global `p`); the compiler now reads the slots from the four scalar statements it was built from. `tests/test_vector.py` has the case (`tests/vec_local.zmy`). APEX-Z uses the statements for its network accumulator updates (`nn_acc3`).
 
 ### Workers (multithreading)
 `Create a shared array named res with 8 slots` makes memory every worker can see; `start 8 workers and store my worker number in id`
