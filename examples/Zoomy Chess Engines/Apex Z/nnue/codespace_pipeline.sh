@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Apex-Z data + training pipeline for a GitHub codespace (4 cores / 16 GB).
+# Labels come from the Lichess evaluation database (CC0, engine evals at depth >= 30), so no search labelling is needed.
+# Usage (from the "Apex Z" folder):  bash nnue/codespace_pipeline.sh [N_POSITIONS=3000000] [EPOCHS=8] [H=64]
+# Output goes to ./work (git-ignored). Finished steps are skipped on a re-run.  UNTESTED: first run on a small N (e.g. 200000) to check.
+set -euo pipefail
+N=${1:-3000000}; EPOCHS=${2:-8}; H=${3:-64}
+cd "$(dirname "$0")/.."; W=work; mkdir -p $W
+ROOT=$(cd ../../.. && pwd)
+URL=https://database.lichess.org/lichess_db_eval.jsonl.zst
+
+command -v zstd >/dev/null || sudo apt-get install -y -qq zstd
+python3 -c "import numpy, scipy" 2>/dev/null || pip install --quiet numpy scipy
+
+# 1. engine (its hand-written evaluation gives the 4th field used by RESID=1 training)
+[ -x $W/apexz ] || python3 "$ROOT/zoomy.py" Apex-Z.zmy --native -o $W/apexz
+
+# 2. first N usable positions, streamed (the full file is 20+ GB and is never stored); lichess_extract.py stops after N
+if [ ! -s $W/raw.txt ]; then
+  curl -sL "$URL" | zstd -dc 2>/dev/null | python3 nnue/lichess_extract.py /dev/stdin $W/raw.txt --mind 30 --max "$N" || true
+fi
+# 3. add the hand-written evaluation as 4th field
+[ -s $W/lab.txt ] || python3 nnue/label.py $W/apexz $W/raw.txt $W/lab.txt
+
+# 4. sanity check: score and hce must correlate positively, otherwise the DB scores are side-to-move view -> use --black-view in step 2
+python3 - <<PY
+import numpy as np
+r=[l.split("|") for _,l in zip(range(50000),open("$W/lab.txt"))]
+a=np.array([int(x[1]) for x in r]); b=np.array([int(x[3]) for x in r])
+print("corr(score, hce) =", round(float(np.corrcoef(a,b)[0,1]),3))
+PY
+
+# 5. train
+RESID=1 K=400 LAM=0.9 NB=8 python3 nnue/train2.py $W/net_h$H.nnue "$EPOCHS" "$H" $W/lab.txt
+echo "net: $W/net_h$H.nnue  -> test at EQUAL TIME with nnue/matchd.py before using it"
