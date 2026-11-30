@@ -18,8 +18,8 @@ python3 -c "import numpy, scipy" 2>/dev/null || pip install --quiet numpy scipy
 # 2. first N usable positions, streamed (the full file is 20+ GB and is never stored); lichess_extract.py stops after N
 if [ ! -s $W/raw.txt ]; then
   # SRC=some_local.jsonl lets you test the pipeline without the download
-  if [ -n "${SRC:-}" ]; then python3 nnue/lichess_extract.py "$SRC" $W/raw.txt --mind 30 --max "$N"
-  else curl -fsSL "$URL" | zstd -dc 2>/dev/null | python3 nnue/lichess_extract.py /dev/stdin $W/raw.txt --mind 30 --max "$N" || true; fi
+  if [ -n "${SRC:-}" ]; then python3 nnue/lichess_extract.py "$SRC" $W/raw.txt --mind 30 --rate "${RATE:-1}" --max "$N"
+  else curl -fsSL "$URL" | zstd -dc 2>/dev/null | python3 nnue/lichess_extract.py /dev/stdin $W/raw.txt --mind 30 --rate "${RATE:-1}" --max "$N" || true; fi
   [ -s $W/raw.txt ] || { echo "ERROR: no positions extracted (download failed or format changed): check $URL"; exit 1; }
 fi
 # 3. add the hand-written evaluation as 4th field
@@ -34,6 +34,9 @@ sub=rows[:100000]
 a=np.array([int(x[1]) for x in sub]); b=np.array([int(x[3]) for x in sub]); blk=np.array([x[0].split()[1]=="b" for x in sub])
 c0=float(np.corrcoef(a,b)[0,1]); c1=float(np.corrcoef(np.where(blk,-a,a),b)[0,1])
 print("corr(score, hce) = %.3f   with Black-to-move sign flipped: %.3f" % (c0,c1))
+pc=np.array([sum(ch.isalpha() for ch in x[0].split()[0]) for x in sub])
+print("diagnostics: mean pieces %.1f, share with >=28 pieces (opening) %.2f, white to move %.2f, std score %.0f, std hce %.0f, median |score| %.0f, median |hce| %.0f" % (pc.mean(), (pc>=28).mean(), 1-blk.mean(), a.std(), b.std(), np.median(abs(a)), np.median(abs(b))))
+for x in sub[:5]: print("  sample:", "|".join(x))
 if c1>c0+0.15:
     print("scores are side-to-move view -> flipping Black-to-move scores in lab.txt")
     with open("$W/lab.txt","w") as o:

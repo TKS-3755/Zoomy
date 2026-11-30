@@ -16,13 +16,13 @@ src = subprocess.Popen(["zstd", "-dc", fin], stdout=subprocess.PIPE, text=True).
 out = open(fout, "w"); n = seen = 0
 for line in src:
     seen += 1
+    if RATE < 1.0 and rnd.random() >= RATE: continue      # sample before parsing: skipping lines is ~20x cheaper than json.loads
     try:
         o = json.loads(line); fen = o["fen"]
         best = max((e for e in o["evals"] if e.get("depth", 0) >= MIND), key=lambda e: (e["depth"], e.get("knodes", 0)), default=None)
         if best is None: continue
         pv = best["pvs"][0]
         if "cp" not in pv or abs(pv["cp"]) >= 3000: continue
-        if rnd.random() >= RATE: continue
         f = fen.split(); fen = " ".join(f[:4]) + " 0 1"
         if cm.Board(fen).in_check(): continue
     except Exception:
