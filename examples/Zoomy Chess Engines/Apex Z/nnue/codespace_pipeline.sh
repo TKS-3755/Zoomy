@@ -43,7 +43,8 @@ if c1>c0+0.15:
         for x in rows:
             if x[0].split()[1]=="b": x[1]=str(-int(x[1]))
             o.write("|".join(x)+"\n")
-elif c0<0.5: print("WARNING: weak correlation either way; check the data before training on it")
+elif c0<0.1: print("WARNING: no positive correlation either way; check the data before training on it")
+else: print("scores are white's view (the flipped version correlates worse). A modest correlation (about 0.2) is normal here: the deeply analysed database positions are mostly balanced, so the scores vary little.")
 PY
 
 # 5. train
