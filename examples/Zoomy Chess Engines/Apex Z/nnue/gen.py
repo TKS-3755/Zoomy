@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cm
 eng, depth, secs, seed, out = sys.argv[1], int(sys.argv[2]), float(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
 rnd = random.Random(seed)
-p = subprocess.Popen([eng], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1, cwd=os.path.dirname(os.path.abspath(eng)))
+p = subprocess.Popen([os.path.abspath(eng)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1, cwd=os.path.dirname(os.path.abspath(eng)))
 def send(s): p.stdin.write(s + "\n"); p.stdin.flush()
 def wait(tok):
     while p.stdout.readline().strip() != tok: pass

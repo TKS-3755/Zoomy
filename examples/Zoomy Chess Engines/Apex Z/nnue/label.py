@@ -2,7 +2,7 @@
 """label.py ENGINE IN.txt OUT.txt : adds the engine's hand-written static evaluation (white's view) as a 4th field"""
 import subprocess, sys, os
 eng, fin, fout = sys.argv[1:4]
-p = subprocess.Popen([eng], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1, cwd=os.path.dirname(os.path.abspath(eng)))
+p = subprocess.Popen([os.path.abspath(eng)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1, cwd=os.path.dirname(os.path.abspath(eng)))
 p.stdin.write("uci\n"); p.stdin.flush()
 while p.stdout.readline().strip() != "uciok": pass
 lines = [l.rstrip("\n") for l in open(fin)]

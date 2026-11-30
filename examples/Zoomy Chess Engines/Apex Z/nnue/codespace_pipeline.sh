@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."; W=work; mkdir -p $W
 ROOT=$(cd ../../.. && pwd)
 URL=https://database.lichess.org/lichess_db_eval.jsonl.zst
 
-command -v zstd >/dev/null || sudo apt-get install -y -qq zstd
+[ -n "${SRC:-}" ] || command -v zstd >/dev/null || sudo apt-get install -y -qq zstd
 python3 -c "import numpy, scipy" 2>/dev/null || pip install --quiet numpy scipy
 
 # 1. engine (its hand-written evaluation gives the 4th field used by RESID=1 training)
@@ -17,7 +17,10 @@ python3 -c "import numpy, scipy" 2>/dev/null || pip install --quiet numpy scipy
 
 # 2. first N usable positions, streamed (the full file is 20+ GB and is never stored); lichess_extract.py stops after N
 if [ ! -s $W/raw.txt ]; then
-  curl -sL "$URL" | zstd -dc 2>/dev/null | python3 nnue/lichess_extract.py /dev/stdin $W/raw.txt --mind 30 --max "$N" || true
+  # SRC=some_local.jsonl lets you test the pipeline without the download
+  if [ -n "${SRC:-}" ]; then python3 nnue/lichess_extract.py "$SRC" $W/raw.txt --mind 30 --max "$N"
+  else curl -fsSL "$URL" | zstd -dc 2>/dev/null | python3 nnue/lichess_extract.py /dev/stdin $W/raw.txt --mind 30 --max "$N" || true; fi
+  [ -s $W/raw.txt ] || { echo "ERROR: no positions extracted (download failed or format changed): check $URL"; exit 1; }
 fi
 # 3. add the hand-written evaluation as 4th field
 [ -s $W/lab.txt ] || python3 nnue/label.py $W/apexz $W/raw.txt $W/lab.txt

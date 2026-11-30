@@ -11,7 +11,7 @@ seed = int(sys.argv[5]) if len(sys.argv) > 5 else 1
 par = int(sys.argv[6]) if len(sys.argv) > 6 else 2
 def start(spec):
     path, _, opts = spec.partition("|")
-    p = subprocess.Popen([path], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1, cwd=os.path.dirname(os.path.abspath(path)))
+    p = subprocess.Popen([os.path.abspath(path)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1, cwd=os.path.dirname(os.path.abspath(path)))
     def send(s): p.stdin.write(s + "\n"); p.stdin.flush()
     send("uci")
     while p.stdout.readline().strip() != "uciok": pass
