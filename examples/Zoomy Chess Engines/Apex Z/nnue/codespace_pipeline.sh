@@ -25,12 +25,22 @@ fi
 # 3. add the hand-written evaluation as 4th field
 [ -s $W/lab.txt ] || python3 nnue/label.py $W/apexz $W/raw.txt $W/lab.txt
 
-# 4. sanity check: score and hce must correlate positively, otherwise the DB scores are side-to-move view -> use --black-view in step 2
+# 4. sanity check + automatic fix: the score and the hce must correlate strongly (white's view). If the database scores are side-to-move view,
+#    the correlation is near zero and flipping the sign for Black to move makes it strongly positive: then lab.txt is rewritten flipped.
 python3 - <<PY
 import numpy as np
-r=[l.split("|") for _,l in zip(range(50000),open("$W/lab.txt"))]
-a=np.array([int(x[1]) for x in r]); b=np.array([int(x[3]) for x in r])
-print("corr(score, hce) =", round(float(np.corrcoef(a,b)[0,1]),3))
+rows=[l.rstrip("\n").split("|") for l in open("$W/lab.txt")]
+sub=rows[:100000]
+a=np.array([int(x[1]) for x in sub]); b=np.array([int(x[3]) for x in sub]); blk=np.array([x[0].split()[1]=="b" for x in sub])
+c0=float(np.corrcoef(a,b)[0,1]); c1=float(np.corrcoef(np.where(blk,-a,a),b)[0,1])
+print("corr(score, hce) = %.3f   with Black-to-move sign flipped: %.3f" % (c0,c1))
+if c1>c0+0.15:
+    print("scores are side-to-move view -> flipping Black-to-move scores in lab.txt")
+    with open("$W/lab.txt","w") as o:
+        for x in rows:
+            if x[0].split()[1]=="b": x[1]=str(-int(x[1]))
+            o.write("|".join(x)+"\n")
+elif c0<0.5: print("WARNING: weak correlation either way; check the data before training on it")
 PY
 
 # 5. train
