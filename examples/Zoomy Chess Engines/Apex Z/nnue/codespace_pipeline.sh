@@ -18,12 +18,13 @@ python3 -c "import numpy, scipy" 2>/dev/null || pip install --quiet numpy scipy
 # 2. first N usable positions, streamed (the full file is 20+ GB and is never stored); lichess_extract.py stops after N
 if [ ! -s $W/raw.txt ]; then
   # SRC=some_local.jsonl lets you test the pipeline without the download
-  if [ -n "${SRC:-}" ]; then python3 nnue/lichess_extract.py "$SRC" $W/raw.txt --mind 30 --rate "${RATE:-1}" --max "$N"
-  else curl -fsSL "$URL" | zstd -dc 2>/dev/null | python3 nnue/lichess_extract.py /dev/stdin $W/raw.txt --mind 30 --rate "${RATE:-1}" --max "$N" || true; fi
+  if [ -n "${SRC:-}" ]; then python3 nnue/lichess_extract.py "$SRC" $W/raw.part --mind 30 --rate "${RATE:-1}" --max "$N"
+  else curl -fsSL "$URL" | zstd -dc 2>/dev/null | python3 nnue/lichess_extract.py /dev/stdin $W/raw.part --mind 30 --rate "${RATE:-1}" --max "$N" || true; fi
+  [ -s $W/raw.part ] && mv $W/raw.part $W/raw.txt      # only a finished extraction counts: a killed run leaves raw.part, which is redone
   [ -s $W/raw.txt ] || { echo "ERROR: no positions extracted (download failed or format changed): check $URL"; exit 1; }
 fi
 # 3. add the hand-written evaluation as 4th field
-[ -s $W/lab.txt ] || python3 nnue/label.py $W/apexz $W/raw.txt $W/lab.txt
+[ -s $W/lab.txt ] || { python3 nnue/label.py $W/apexz $W/raw.txt $W/lab.part && mv $W/lab.part $W/lab.txt; }
 
 # 4. sanity check + automatic fix: the score and the hce must correlate strongly (white's view). If the database scores are side-to-move view,
 #    the correlation is near zero and flipping the sign for Black to move makes it strongly positive: then lab.txt is rewritten flipped.
