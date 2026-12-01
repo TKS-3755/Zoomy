@@ -991,6 +991,7 @@ class Compiler:
         self.arrays = {}             # name -> (base displacement, size)
         self.slots = 3               # slots 0, 1 and 2 are hidden
         self.sh_slots = 0            # slots of the memory shared between workers
+        self.uses_workers = False
         self.compiled = set()
         self.pending = []
         self.reads = {}              # name -> (file, line) of first read
@@ -1082,6 +1083,13 @@ class Compiler:
             self.sh_slots += size
             if self.sh_slots * 8 > (2 << 30):
                 raise ZoomyError("the shared arrays need more than 2 GB", node.file, node.line)
+            return
+        if (self.slots + size) * 8 > MAX_FRAME_BYTES and not self.uses_workers:
+            # too big for the stack frame: keep it in the mmap'd region instead (no workers, so nothing is shared by accident)
+            self.arrays[name] = (SharedOff(8 * self.sh_slots), size)
+            self.sh_slots += size
+            if self.sh_slots * 8 > (2 << 30):
+                raise ZoomyError("the program's big arrays need more than 2 GB", node.file, node.line)
             return
         self.slots += size
         self.arrays[name] = (-8 * self.slots, size)
@@ -3328,7 +3336,9 @@ class AstCompiler(Compiler):
         for r in sorted(set(a.regmap.values())):         # --regs: the variables kept in registers start at 0
             a._emit(bytes([_rex(r, r), 0x31, 0xc0 | (r & 7) << 3 | (r & 7)]), f"xor {REG_NAMES[r]}, {REG_NAMES[r]}")
         a.store_imm_qword(self.hidden(PB_SLOT), -1)
-        if any(x[0] == "alloc" and len(x) > 4 and x[4] == "shared" for x in _zpy().all_stmts(prog.stmts)):
+        _all = list(_zpy().all_stmts(prog.stmts))
+        self.uses_workers = any(x[0] == "workers" for x in _all)
+        if any(x[0] == "alloc" for x in _all):
             a.shared_prologue()
         self.blk(main)
         a.xor_edi()
