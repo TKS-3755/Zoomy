@@ -1,0 +1,49 @@
+(Renders a little 3D scene with NoDoom's triangle renderer and prints it as ASCII art. Replace the last line with "run gx_ppm" to get an image (redirect the output into a .ppm file), or "run gx_ansi" for 24-bit colour in a terminal.)
+include nodoom's render3d
+
+action start:
+    set gx_w to 72
+    set gx_h to 28
+    run gx_init
+    set gx_clear_col to 3355443
+    run gx_clear
+    run mesh_clear
+    set mesh_ox to 0
+    set mesh_oy to -1
+    set mesh_oz to 6
+    set mesh_size to 8
+    set mesh_nseg to 8
+    set mesh_color to 16777215
+    set mesh_color2 to 6710886
+    run mesh_floor
+    set mesh_ox to -2
+    set mesh_oy to 0
+    set mesh_oz to 6
+    set mesh_rot to 0.6
+    set mesh_size to 1
+    set mesh_color to 16777215
+    run mesh_cube
+    set mesh_ox to 2
+    set mesh_oy to -0.5
+    set mesh_oz to 5
+    set mesh_rot to 0.3
+    set mesh_size to 0.8
+    run mesh_pyramid
+    set mesh_ox to 0.3
+    set mesh_oy to 0
+    set mesh_oz to 3.2
+    set mesh_size to 0.9
+    set mesh_nseg to 16
+    run mesh_sphere
+    set cam_y to 1.5
+    set cam_z to -2
+    set cam_pitch to -0.2
+    set cam_focal to 1.6
+    set gx_cull to 1
+    set light_x to 0.5
+    set light_y to 1
+    set light_z to -0.6
+    set light_ambient to 0.25
+    run cam_setup
+    run render_scene
+    run gx_ascii

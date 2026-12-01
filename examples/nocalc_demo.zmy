@@ -1,59 +1,84 @@
+(NoCalc in action: statistics, vectors, trigonometry, sorting, matrices and polynomials. Every routine works on the shared array arr (and arr2, result_arr); size says how many numbers are in use.)
 include nocalc's creation
 include nocalc's statistics
 include nocalc's linalg
 include nocalc's math
+include nocalc's extra
 
 action start:
-    (--- 1. Linspace Array [1.0, 2.0, 3.0, 4.0, 5.0] ---)
-    (the array 'arr' and the shared variables come from NoCalc's core)
-    set start to 1.0
-    set end to 5.0
-    set size to 5.0
+    (--- 1. five numbers from 1 to 5 ---)
+    set start to 1
+    set end to 5
+    set size to 5
     run linspace
-    
-    (--- 2. Statistics ---)
-    run variance    (Returns mean_val (3.0) and var_result (2.0))
-    run find_min    (Returns min_val (1.0))
-    run find_max    (Returns max_val (5.0))
-    
-    (--- 3. Compute Euclidean L2 Norm ---)
-    Create an array named coord with 3 slots
-    Let a number be called idx
-    set idx to 0.0
-    Let a number be called temp_val
-    set temp_val to 3.0
-    store temp_val in coord at index idx
-    
-    set idx to 1.0
-    set temp_val to 4.0
-    store temp_val in coord at index idx
-    
-    set idx to 2.0
-    set temp_val to 0.0
-    store temp_val in coord at index idx
-    
-    set size to 3.0
-    Let a number be called i
-    set i to 0.0
-    while i is less than size:
-        load from coord at index i into temp_val
-        store temp_val in arr at index i
-        add 1.0 to i
-        
-    run vector_norm    (Returns norm_result (5.0))
-    
-    (--- 4. Trigonometric Sine sin(pi/2 ~ 1.5708) ---)
+
+    (--- 2. statistics ---)
+    run variance
+    run find_min
+    run find_max
+    print "mean ", mean_val, ", variance ", var_result, ", min ", min_val, ", max ", max_val
+
+    (--- 3. the length of the vector (3, 4, 0) ---)
+    store 3 in arr at index 0
+    store 4 in arr at index 1
+    store 0 in arr at index 2
+    set size to 3
+    run vector_norm
+    print "norm of (3, 4, 0) = ", norm_result
+    set ex_x to 3
+    set ex_y to 4
+    run hypot
+    print "hypot(3, 4)       = ", ex_val
+
+    (--- 4. angles ---)
     set x to 1.5708
-    run sin_taylor    (Returns sin_val (~1.0))
-    
-    (--- 5. Final Result ---)
-    Let a number be called final_sum
-    set final_sum to mean_val    (3.0)
-    add var_result to final_sum    (+ 2.0 = 5.0)
-    add min_val to final_sum    (+ 1.0 = 6.0)
-    add max_val to final_sum    (+ 5.0 = 11.0)
-    add norm_result to final_sum    (+ 5.0 = 16.0)
-    add sin_val to final_sum    (+ 1.0 = 17.0 (a hair less, so we round up))
-    add 0.5 to final_sum
-    
-    finish with final_sum
+    run sin_taylor
+    print "sin(1.5708) = ", sin_val
+    set ex_x to -1
+    set ex_y to 1
+    run atan2_fn
+    print "atan2(1, -1) = ", ex_val, " (3 pi / 4 is 2.356194)"
+
+    (--- 5. sort and median of 9, 2, 7, 4, 5 ---)
+    store 9 in arr at index 0
+    store 2 in arr at index 1
+    store 7 in arr at index 2
+    store 4 in arr at index 3
+    store 5 in arr at index 4
+    set size to 5
+    run median
+    print "median = ", ex_val
+    load from arr at index 0 into x
+    print "the smallest is now first: ", x
+
+    (--- 6. a 2 by 2 matrix product, [[1, 2], [3, 4]] times [[5, 6], [7, 8]] ---)
+    store 1 in arr at index 0
+    store 2 in arr at index 1
+    store 3 in arr at index 2
+    store 4 in arr at index 3
+    store 5 in arr2 at index 0
+    store 6 in arr2 at index 1
+    store 7 in arr2 at index 2
+    store 8 in arr2 at index 3
+    set ex_m to 2
+    set ex_k to 2
+    set ex_n to 2
+    run matmul
+    load from result_arr at index 0 into x
+    print "first row: ", x
+    load from result_arr at index 1 into x
+    print "           ", x
+
+    (--- 7. the polynomial x^2 - 2 and its root by Newton's method ---)
+    store 1 in arr at index 0
+    store 0 in arr at index 1
+    store -2 in arr at index 2
+    set size to 3
+    set x to 1
+    run newton_root
+    print "square root of 2 = ", ex_val
+    set start to 0
+    set end to 3
+    run poly_integral
+    print "area under x^2 - 2 from 0 to 3 = ", ex_val
+    finish with 0

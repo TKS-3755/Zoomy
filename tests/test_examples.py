@@ -12,8 +12,14 @@ RUNS = {
     "zoomy5_manual.zmy": ("", "all clear"),
     "primes.zmy": ("", "gcd(84, 36) = 12"),
     "hello.zmy": ("", ""),
-    "factorial.zmy": ("5\n", ""),
+    "factorial.zmy": ("", "10! (function) = 3628800"),
+    "sieve.zmy": ("", "primes up to 5,000,000: 348513"),
+    "floatmath.zmy": ("", "pendulum angle after 2 s"),
+    "render3d.zmy": ("", "%"),
+    "nocalc_demo.zmy": ("", "atan2(1, -1) = 2.356194"),
+    "temperatures.zmy": ("", "40 C = 104 F"),
 }
+NATIVE = {"sieve.zmy", "floatmath.zmy", "render3d.zmy", "nocalc_demo.zmy", "hello.zmy", "factorial.zmy"}   # these must build as machine code, not fall back to Python
 fails = 0
 for path in sorted(glob.glob(os.path.join(ROOT, "examples", "*.zmy"))):
     name = os.path.basename(path)
@@ -21,6 +27,8 @@ for path in sorted(glob.glob(os.path.join(ROOT, "examples", "*.zmy"))):
         exe = os.path.join(t, "prog")
         b = subprocess.run([sys.executable, ZOOMY, path, "-o", exe], capture_output=True, text=True)
         ok, why = b.returncode == 0 and "[Success]" in b.stdout, b.stdout.strip()[:200] + b.stderr.strip()[:200]
+        if ok and name in NATIVE and "ELF" not in b.stdout:
+            ok, why = False, "fell back to the Python backend: " + b.stdout.strip()[:100]
         if ok and name in RUNS:
             stdin, want = RUNS[name]
             cmd = [sys.executable, exe] if "Python program" in b.stdout else [exe]

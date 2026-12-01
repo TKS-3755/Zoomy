@@ -1,0 +1,27 @@
+(Native float maths: sine, cosine, tangent, arctangent, natural log and exp compile into the ELF, accurate to a few ulp. A compound-interest table, a circle and a pendulum.)
+Let numbers be called year, balance, theta, omega, t and r
+action start:
+    print "pi from arctangent: ", 4 * (arctangent of 1)
+    print "e from exp: ", exp of 1
+    Structurally:
+        set r to (sine of 1.234) ^ 2 + (cosine of 1.234) ^ 2
+    print "sin^2 + cos^2 at 1.234: ", r
+    print "ln of 1000 / ln of 10: ", (natural log of 1000) / (natural log of 10)
+    set balance to 1000
+    for year from 1 to 5:
+        set balance to balance * exp of 0.05
+        Structurally:
+            set r to floor of (balance * 100 + 0.5) / 100
+        print "year ", year, ": ", r
+    Structurally:
+        set r to floor of ((natural log of 2) / 0.05 * 100 + 0.5) / 100
+    print "doubling time at 5% (continuous): ", r, " years"
+    set theta to 0.5
+    set omega to 0
+    set t to 0
+    while t is below 2:
+        Structurally:
+            set omega to omega - 9.81 * (sine of theta) * 0.001
+            set theta to theta + omega * 0.001
+        add 0.001 to t
+    print "pendulum angle after 2 s: ", theta

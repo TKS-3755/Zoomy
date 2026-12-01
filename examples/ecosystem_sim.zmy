@@ -55,8 +55,7 @@ print "=========================================="
 print "        WELCOME TO THE WILDLIFE SIMULATOR"
 print "=========================================="
 print "Initial Forest Census:"
-Let a value be called a_name
-Let a value be called a_energy
+Let values be called a_name and a_energy
 for each a_ in forest:
     set a_name to a_ at "name"
     set a_energy to a_ at "energy"
@@ -106,8 +105,7 @@ for day from 1 to total_days:
 
         (Only living animals can act)
         if a_energy is greater than 0:
-            Let a value be called new_energy
-            Let a value be called loss
+            Let values be called new_energy and loss
             if a_type is "lion":
                 Let a value be called rabbits
                 set rabbits to call get_living_rabbits with forest

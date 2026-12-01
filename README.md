@@ -602,7 +602,7 @@ The test suite is not included in the official release, you have to download the
 
 * `nocalc/` numeric library (written with `Structurally` formulas; compiles to an ELF; `include nocalc's extra` adds exp, hypot, atan2, asin, acos, sinh/cosh/tanh, factorial, gcd, sort, median, cumsum, matrix multiply, polynomial value/integral, trapezoid and Newton root finding)
 * `nodoom/` a small zero-dependency 3D engine written in Zoomy (compiles to an ELF): `gfx.zmy` (framebuffer + depth buffer, pixels, lines, rectangles, 24-bit ANSI / ASCII / PPM output), `render3d.zmy` (camera, meshes: cube, pyramid, sphere, tiled floor; near-plane clipping, back-face culling, Lambert shading, z-buffered triangles), `rays.zmy` (exact DDA grid raycaster with brick textures, fog and wall-sliding collision) and `nodoom.zmy` (interactive demo, `M` switches renderer); `nodoom/preview.png` shows both; `tests/test_nodoom.py` checks it (`include nodoom's render3d`, `include nodoom's rays`)
-* `examples/` example programs: `hello`, `fizzbuzz`, `factorial`, `primes`, `temperatures`, `wordcount`, `guess`, `tictactoe`, `hangman`, `calculator`, `ecosystem_sim`, `python_libs`, `nocalc_demo`, `zoomy5_manual`, a gradient-descent lesson, and the APEX-Z chess engines
+* `examples/` example programs: `hello`, `fizzbuzz`, `factorial`, `primes`, `temperatures`, `wordcount`, `guess`, `tictactoe`, `hangman`, `calculator`, `ecosystem_sim`, `python_libs`, `nocalc_demo`, `sieve` (5 million numbers, native), `floatmath` (native sin/cos/atan/ln/exp), `render3d` (a 3D scene in ASCII art with NoDoom), `zoomy5_manual`, a gradient-descent lesson, and the APEX-Z chess engines
 * `tests/` · `tools/` (`migrate.py`, `zoomy_lsp.py`, `build_playground.py`, `build_runtime.py`, `bench.py`)
 
 **Editors and web**

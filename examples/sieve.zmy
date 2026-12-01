@@ -1,0 +1,18 @@
+(A sieve of Eratosthenes over five million numbers. The array is far bigger than the 4 MB stack, so the compiler keeps it in its own memory region; the program still compiles to a native ELF.)
+Create an array named composite with 5000001 slots
+Let numbers be called i, j, count and last
+action start:
+    set i to 2
+    while i * i is at most 5000000:
+        if item i of composite is 0:
+            set j to i * i
+            while j is at most 5000000:
+                set item j of composite to 1
+                add i to j
+        add 1 to i
+    for k from 2 to 5000000:
+        if item k of composite is 0:
+            add 1 to count
+            set last to k
+    print "primes up to 5,000,000: ", count
+    print "the largest one is ", last

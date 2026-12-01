@@ -1,7 +1,6 @@
 (Zoomy 5: the same language, written the way a manual reads.)
 Create an array named scores
-Let a number be called goal
-Let a number be called passed
+Let numbers be called goal and passed
 
 Please set scores to 72, 88, 95, 40.
 Set goal to fifty.

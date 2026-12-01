@@ -1,17 +1,22 @@
-(Routines are real calls, so recursion works. Variables are global,)
-(so recurse "tail style": do the multiplying before the recursive call.)
-(Variables shared by the whole program)
-Let a number be called acc
-Let a number be called n
+(Two ways to recurse. A function gives back a value, so it can call itself in a formula; a routine shares the program's variables, so it recurses "tail style": multiply first, then call again.)
+Let numbers be called acc and n
+
+define factorial with k:
+    if k is at most 1:
+        give back 1
+    give back k * factorial(k - 1)
 
 routine fact:
-    if n is greater than 1.0:
+    if n is greater than 1:
         multiply acc by n
-        subtract 1.0 from n
+        subtract 1 from n
         run fact
 
 action start:
-    set n to 10.0
-    set acc to 1.0
+    set n to 10
+    set acc to 1
     run fact
-    print "10! = ", acc
+    print "10! (routine)  = ", acc
+    print "10! (function) = ", factorial(10)
+    for k from 12 to 17:
+        print k, "! = ", factorial(k)
