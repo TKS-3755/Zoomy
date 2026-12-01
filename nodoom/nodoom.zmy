@@ -1,79 +1,116 @@
 (=============================================================================)
-(                     NODOOM : ZERO-DEPENDENCY NATIVE DOOM                    )
-(                  Compiles to static x86-64 ELF without libc                 )
+(  NODOOM: a small 3D engine in Zoomy. Two renderers share one framebuffer:   )
+(    - the exact grid raycaster (nodoom/rays.zmy), the classic corridor look   )
+(    - the triangle renderer (nodoom/render3d.zmy): meshes, depth buffer,      )
+(      near-plane clipping, culling and shaded faces                           )
+(  Compiles to a static x86-64 ELF. Needs a terminal with 24-bit colour.       )
 (=============================================================================)
 
-include nodoom's core
-include nodoom/map
-include nodoom/physics
-include nodoom/raycast
+include nodoom's rays
+
+routine build_scene:
+    (a floor, a cube, a pyramid and a sphere for the triangle renderer)
+    run mesh_clear
+    set mesh_ox to 0
+    set mesh_oy to -1
+    set mesh_oz to 6
+    set mesh_size to 8
+    set mesh_nseg to 8
+    set mesh_color to 9079434
+    set mesh_color2 to 6710886
+    run mesh_floor
+    set mesh_ox to -2
+    set mesh_oy to 0
+    set mesh_oz to 6
+    set mesh_rot to 0.6
+    set mesh_size to 1
+    set mesh_color to 13369344
+    run mesh_cube
+    set mesh_ox to 2
+    set mesh_oy to -0.5
+    set mesh_oz to 5
+    set mesh_rot to 0.3
+    set mesh_size to 0.8
+    set mesh_color to 52224
+    run mesh_pyramid
+    set mesh_ox to 0.3
+    set mesh_oy to 0
+    set mesh_oz to 3.2
+    set mesh_size to 0.9
+    set mesh_nseg to 16
+    set mesh_color to 3368703
+    run mesh_sphere
 
 action start:
-    (Allocate arrays on the 4MB stack frame)
-    (array 'wad_map' comes from the library)
-    (array 'screen' comes from the library)
-
-    (Initialize Map and Player State)
-    run load_wad_map
-    set player_x to 2.5
-    set player_y to 2.5
-    set player_angle to 0.0
-    Let a number be called running
-    set running to 1.0
-
-    (ANSI Escape: Clear screen and hide cursor)
+    Let numbers be called mode, running, spin and cmd
+    set gx_w to 96
+    set gx_h to 56
+    run gx_init
+    run ray_demo_map
+    run build_scene
+    set cam_x to 2.5
+    set cam_z to 2.5
+    set cam_y to 1.5
+    set cam_yaw to 0.4
+    set cam_pitch to -0.2
+    set cam_focal to 1.0
+    set gx_cull to 1
+    set light_x to 0.5
+    set light_y to 1
+    set light_z to -0.6
+    set light_ambient to 0.3
+    set mode to 0
+    set running to 1
     write char 27, "[2J", char 27, "[?25l"
-
-    while running is 1.0:
-        (1. Reposition terminal cursor to Home [1;1H])
+    while running is 1:
         write char 27, "[H"
-
-        (2. Cast 40 rays across the horizontal screen columns)
-        set ray_col to 0.0
-        while ray_col is less than 40.0:
-            run cast_single_ray
-            add 1.0 to ray_col
-
-        (3. Blit the 40x20 framebuffer to stdout with frame borders)
-        print "=========================================="
-        Let a number be called r
-        set r to 0.0
-        while r is less than 20.0:
-            write "|"
-            Let a number be called c
-            set c to 0.0
-            while c is less than 40.0:
-                Structurally:
-                    Let a number be called p_idx
-                    set p_idx to r * 40.0 + c
-                Let a number be called out_char
-                load from screen at index p_idx into out_char
-                write char out_char
-                add 1.0 to c
-            print "|"
-            add 1.0 to r
-        print "=========================================="
-        print " [W] Forward  [S] Back  [A/D] Turn  [Q] Exit"
-
-        (4. Handle Input)
-        Let a number be called cmd
+        set gx_clear_col to 6591981
+        run gx_clear
+        if mode is 0:
+            run ray_render
+        else:
+            run cam_setup
+            run render_scene
+        run gx_ansi
+        print "[W/S] move  [A/D] turn  [M] raycaster / 3D scene  [Q] quit"
         read the next character into cmd
         if cmd is 'w':
-            set move_dir to 1.0
-            run try_move_player
+            Structurally:
+                set ray_dx to (sine of cam_yaw) * 0.3
+                set ray_dz to (cosine of cam_yaw) * 0.3
+            if mode is 0:
+                run ray_move
+            else:
+                Structurally:
+                    set cam_x to cam_x + ray_dx
+                    set cam_z to cam_z + ray_dz
         if cmd is 's':
-            set move_dir to -1.0
-            run try_move_player
+            Structurally:
+                set ray_dx to -(sine of cam_yaw) * 0.3
+                set ray_dz to -(cosine of cam_yaw) * 0.3
+            if mode is 0:
+                run ray_move
+            else:
+                Structurally:
+                    set cam_x to cam_x + ray_dx
+                    set cam_z to cam_z + ray_dz
         if cmd is 'a':
-            set rot_dir to -1.0
-            run rotate_player
+            set cam_yaw to cam_yaw - 0.2
         if cmd is 'd':
-            set rot_dir to 1.0
-            run rotate_player
+            set cam_yaw to cam_yaw + 0.2
+        if cmd is 'm':
+            if mode is 0:
+                set mode to 1
+                set cam_x to 0
+                set cam_z to -2
+                set cam_yaw to 0
+            else:
+                set mode to 0
+                set cam_x to 2.5
+                set cam_z to 2.5
+                set cam_yaw to 0.4
         if cmd is 'q':
-            set running to 0.0
-
-    (Restore terminal cursor and exit cleanly)
-    print char 27, "[?25h"
+            set running to 0
+    write char 27, "[0m", char 27, "[?25h"
     print "Exited nodoom safely."
     finish with 0.0

@@ -1,0 +1,232 @@
+(NoDoom rays: an exact grid raycaster (DDA, no stepping error) drawing into the same framebuffer as the 3D renderer, with brick textures, side shading, fog and collision.)
+(The map is ray_mw by ray_mh cells (at most 32 by 32) in ray_map, row z at index z * 32 + x: 0 = empty, 1 to 4 = wall kinds. The camera is cam_x, cam_z (map units) and cam_yaw.)
+
+include nodoom's render3d
+
+Create an array named ray_map with 1024 slots
+Let numbers be called ray_mw, ray_mh, ray_dx, ray_dz, ray_hit and ray_radius
+
+routine ray_demo_map:
+    (a 16 by 16 hall with a pillar block, a corridor wall and two kinds of wall)
+    Let numbers be called rm_x, rm_z and rm_v
+    set ray_mw to 16
+    set ray_mh to 16
+    set rm_z to 0
+    while rm_z is below 16:
+        set rm_x to 0
+        while rm_x is below 16:
+            set rm_v to 0
+            if rm_x is 0:
+                set rm_v to 1
+            if rm_x is 15:
+                set rm_v to 1
+            if rm_z is 0:
+                set rm_v to 2
+            if rm_z is 15:
+                set rm_v to 2
+            if rm_x is 5:
+                if rm_z is at least 4:
+                    if rm_z is at most 10:
+                        set rm_v to 3
+            if rm_x is 10:
+                if rm_z is at least 6:
+                    if rm_z is at most 12:
+                        set rm_v to 4
+            Structurally:
+                store rm_v in ray_map at index rm_z * 32 + rm_x
+            add 1 to rm_x
+        add 1 to rm_z
+
+routine ray_cell:
+    (ray_hit = the wall kind of cell (ray_dx, ray_dz); outside the map counts as wall kind 1)
+    set ray_hit to 1
+    if ray_dx is at least 0:
+        if ray_dx is below ray_mw:
+            if ray_dz is at least 0:
+                if ray_dz is below ray_mh:
+                    Structurally:
+                        Let a number be called rc_i
+                        set rc_i to ray_dz * 32 + ray_dx
+                    load from ray_map at index rc_i into ray_hit
+
+routine ray_move:
+    (moves the camera by (ray_dx, ray_dz) map units, sliding along walls; ray_radius is the body size (0.2 if left at 0))
+    Let numbers be called rv_r, rv_tx, rv_tz, rv_px, rv_pz and rv_ax
+    Let numbers be called rv_sx, rv_sz and rv_ox
+    set rv_r to ray_radius
+    if rv_r is at most 0:
+        set rv_r to 0.2
+    set rv_ax to ray_dx
+    set rv_sz to ray_dz
+    Structurally:
+        set rv_tx to cam_x + rv_ax
+        set rv_tz to cam_z + rv_sz
+    (x first: test the cells at the leading edge in x for the body's two z sides)
+    set rv_sx to rv_r
+    if rv_ax is below 0:
+        set rv_sx to -rv_r
+    set rv_ox to 1
+    Structurally:
+        set ray_dx to floor of (rv_tx + rv_sx)
+        set ray_dz to floor of (cam_z - rv_r)
+    run ray_cell
+    if ray_hit is above 0:
+        set rv_ox to 0
+    Structurally:
+        set ray_dz to floor of (cam_z + rv_r)
+    run ray_cell
+    if ray_hit is above 0:
+        set rv_ox to 0
+    if rv_ox is 1:
+        set cam_x to rv_tx
+    set rv_sx to rv_r
+    if rv_sz is below 0:
+        set rv_sx to -rv_r
+    set rv_ox to 1
+    Structurally:
+        set ray_dz to floor of (rv_tz + rv_sx)
+        set ray_dx to floor of (cam_x - rv_r)
+    run ray_cell
+    if ray_hit is above 0:
+        set rv_ox to 0
+    Structurally:
+        set ray_dx to floor of (cam_x + rv_r)
+    run ray_cell
+    if ray_hit is above 0:
+        set rv_ox to 0
+    if rv_ox is 1:
+        set cam_z to rv_tz
+
+routine ray_render:
+    (draws the view from (cam_x, cam_z) looking along cam_yaw into the framebuffer: sky, floor and textured walls)
+    Let numbers be called rr_c, rr_cx, rr_dx, rr_dz, rr_mx, rr_mz, rr_ddx, rr_ddz, rr_sdx, rr_sdz, rr_stx, rr_stz, rr_side, rr_d and rr_kind
+    Let numbers be called rr_hh, rr_top, rr_bot, rr_y, rr_u, rr_v, rr_t, rr_fog, rr_col, rr_steps, rr_f1, rr_f2, rr_row, rr_yaw_s and rr_yaw_c
+    set rr_yaw_s to sine of cam_yaw
+    set rr_yaw_c to cosine of cam_yaw
+    if cam_focal is at most 0:
+        set cam_focal to 1.2
+    Structurally:
+        set gx_scale to cam_focal * gx_h / 2
+    set rr_c to 0
+    while rr_c is below gx_w:
+        Structurally:
+            set rr_cx to (rr_c + 0.5 - gx_w / 2) / gx_scale
+            set rr_dx to rr_yaw_s + rr_yaw_c * rr_cx
+            set rr_dz to rr_yaw_c - rr_yaw_s * rr_cx
+        set rr_mx to floor of cam_x
+        set rr_mz to floor of cam_z
+        set rr_ddx to 1000000000
+        set rr_ddz to 1000000000
+        if absolute value of rr_dx is above 0.000000001:
+            Structurally:
+                set rr_ddx to absolute value of (1 / rr_dx)
+        if absolute value of rr_dz is above 0.000000001:
+            Structurally:
+                set rr_ddz to absolute value of (1 / rr_dz)
+        if rr_dx is below 0:
+            set rr_stx to -1
+            Structurally:
+                set rr_sdx to (cam_x - rr_mx) * rr_ddx
+        else:
+            set rr_stx to 1
+            Structurally:
+                set rr_sdx to (rr_mx + 1 - cam_x) * rr_ddx
+        if rr_dz is below 0:
+            set rr_stz to -1
+            Structurally:
+                set rr_sdz to (cam_z - rr_mz) * rr_ddz
+        else:
+            set rr_stz to 1
+            Structurally:
+                set rr_sdz to (rr_mz + 1 - cam_z) * rr_ddz
+        set rr_kind to 0
+        set rr_steps to 0
+        set rr_side to 0
+        while rr_kind is 0:
+            if rr_sdx is below rr_sdz:
+                set rr_sdx to rr_sdx + rr_ddx
+                set rr_mx to rr_mx + rr_stx
+                set rr_side to 0
+            else:
+                set rr_sdz to rr_sdz + rr_ddz
+                set rr_mz to rr_mz + rr_stz
+                set rr_side to 1
+            set ray_dx to rr_mx
+            set ray_dz to rr_mz
+            run ray_cell
+            set rr_kind to ray_hit
+            add 1 to rr_steps
+            if rr_steps is above 64:
+                set rr_kind to 1
+        if rr_side is 0:
+            Structurally:
+                set rr_d to rr_sdx - rr_ddx
+        else:
+            Structurally:
+                set rr_d to rr_sdz - rr_ddz
+        if rr_d is below 0.01:
+            set rr_d to 0.01
+        (where on the wall the ray landed, 0 to 1)
+        if rr_side is 0:
+            Structurally:
+                set rr_u to cam_z + rr_d * rr_dz
+        else:
+            Structurally:
+                set rr_u to cam_x + rr_d * rr_dx
+        Structurally:
+            set rr_u to rr_u - floor of rr_u
+            set rr_hh to gx_scale / rr_d
+            set rr_top to gx_h / 2 - rr_hh
+            set rr_bot to gx_h / 2 + rr_hh
+            set rr_fog to 1 / (1 + rr_d * rr_d * 0.015)
+        set rr_row to 0
+        while rr_row is below gx_h:
+            Structurally:
+                set rr_y to rr_row + 0.5
+            if rr_y is below rr_top:
+                (sky: a dark blue that gets lighter near the horizon)
+                Structurally:
+                    set rr_t to rr_y / (gx_h / 2)
+                    set rr_col to floor of (20 + 60 * rr_t) * 65536 + floor of (30 + 70 * rr_t) * 256 + floor of (70 + 110 * rr_t)
+                store 1e30 in gx_z at index rr_row * gx_w + rr_c
+                store rr_col in gx_col at index rr_row * gx_w + rr_c
+            else:
+                if rr_y is above rr_bot:
+                    Structurally:
+                        set rr_t to (rr_y - gx_h / 2) / (gx_h / 2)
+                        set rr_col to floor of (40 + 70 * (1 - rr_t)) * 65536 + floor of (30 + 50 * (1 - rr_t)) * 256 + floor of (20 + 30 * (1 - rr_t))
+                    store 1e30 in gx_z at index rr_row * gx_w + rr_c
+                    store rr_col in gx_col at index rr_row * gx_w + rr_c
+                else:
+                    (wall: brick pattern, 4 courses high)
+                    Structurally:
+                        set rr_v to (rr_y - rr_top) / (rr_bot - rr_top)
+                        set rr_f1 to rr_v * 4 - floor of (rr_v * 4)
+                        set rr_f2 to (rr_u + 0.5 * (floor of (rr_v * 4) mod 2)) * 4
+                        set rr_f2 to rr_f2 - floor of rr_f2
+                    set rr_t to 1.0
+                    if rr_f1 is below 0.09:
+                        set rr_t to 0.55
+                    if rr_f2 is below 0.05:
+                        set rr_t to 0.55
+                    if rr_side is 1:
+                        set rr_t to rr_t * 0.75
+                    set rr_col to 11154000
+                    if rr_kind is 2:
+                        set rr_col to 8421504
+                    if rr_kind is 3:
+                        set rr_col to 4486315
+                    if rr_kind is 4:
+                        set rr_col to 13421568
+                    Structurally:
+                        set gx_tc to rr_col
+                        Let numbers be called rr_r, rr_g and rr_b
+                        set rr_t to rr_t * rr_fog
+                        set rr_r to floor of (gx_tc / 65536)
+                        set rr_g to floor of ((gx_tc - rr_r * 65536) / 256)
+                        set rr_b to gx_tc - rr_r * 65536 - rr_g * 256
+                        set rr_col to floor of (rr_r * rr_t) * 65536 + floor of (rr_g * rr_t) * 256 + floor of (rr_b * rr_t)
+                    store rr_d in gx_z at index rr_row * gx_w + rr_c
+                    store rr_col in gx_col at index rr_row * gx_w + rr_c
+            add 1 to rr_row
+        add 1 to rr_c

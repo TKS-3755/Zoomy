@@ -32,6 +32,7 @@ CHECKS = [
     ("garbage collector", ["tests/test_gc.py"], ZERO, {}, SAME),
     ("multi-variable declarations", ["tests/test_multidecl.py"], ZERO, {}, SAME),
     ("big arrays beyond the stack frame", ["tests/test_bigmem.py"], ZERO, {}, SAME),
+    ("nodoom 3D engine", ["tests/test_nodoom.py"], ZERO, {}, SAME),
     ("native float math (sin cos tan atan ln exp)", ["tests/test_fmath.py"], ZERO, {}, SAME),
     ("fuzz text, lists, tables", ["tests/fuzz_heap.py", "120", "7"], ZERO, {}, ["tests/fuzz_heap.py", "20", "7"]),
     ("voices", ["tests/test_voices.py"], ZERO, {}, SAME),
