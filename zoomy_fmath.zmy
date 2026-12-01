@@ -1,0 +1,234 @@
+(Zoomy 8.1 - float functions for the native and WebAssembly compilers: sine, cosine, tangent, arctangent, natural log and exp, written in Zoomy.)
+(This file is added automatically to a float program that uses one of them and can run natively; the Python backend keeps using Python's math module.)
+(Accuracy: about 1e-16 relative for sine/cosine/tangent (|x| below about 1e6; larger arguments lose digits), arctangent, ln and exp. Special values follow the Python backend:)
+(ln(0) = -infinity, ln(negative) = NaN, exp(x above 709.78) = infinity, exp(x below -745.2) = 0.)
+
+define fm_sincos_core with fm_r, fm_k, fm_c:
+    (r is already in [-pi/4, pi/4]; k = which quadrant; c = 0 for sine, 1 for cosine.  Gives back the signed value.)
+    Let a number be called fm_r2
+    Let a number be called fm_s
+    Let a number be called fm_q
+    Let a number be called fm_use_cos
+    Structurally:
+        set fm_r2 to fm_r * fm_r
+    Structurally:
+        set fm_q to fm_k - 4 * floor of (fm_k / 4)
+    set fm_use_cos to fm_q
+    if fm_c is 1:
+        Structurally:
+            set fm_use_cos to fm_q + 1
+    Structurally:
+        set fm_use_cos to fm_use_cos - 2 * floor of (fm_use_cos / 2)
+    if fm_use_cos is 1:
+        Structurally:
+            set fm_s to 1 + fm_r2 * (-1 / 2 + fm_r2 * (1 / 24 + fm_r2 * (-1 / 720 + fm_r2 * (1 / 40320 + fm_r2 * (-1 / 3628800 + fm_r2 * (1 / 479001600 + fm_r2 * (-1 / 87178291200 + fm_r2 * (1 / 20922789888000 + fm_r2 * (-1 / 6402373705728000)))))))))
+    else:
+        Structurally:
+            set fm_s to fm_r * (1 + fm_r2 * (-1 / 6 + fm_r2 * (1 / 120 + fm_r2 * (-1 / 5040 + fm_r2 * (1 / 362880 + fm_r2 * (-1 / 39916800 + fm_r2 * (1 / 6227020800 + fm_r2 * (-1 / 1307674368000 + fm_r2 * (1 / 355687428096000 + fm_r2 * (-1 / 121645100408832000))))))))))
+    Let a number be called fm_sign
+    set fm_sign to 1
+    if fm_c is 0:
+        if fm_q is at least 2:
+            Structurally:
+                set fm_sign to -1
+    else:
+        if fm_q is 1:
+            Structurally:
+                set fm_sign to -1
+        if fm_q is 2:
+            Structurally:
+                set fm_sign to -1
+    Structurally:
+        give back fm_sign * fm_s
+
+define fm_sin with fm_x:
+    Let a number be called fm_n
+    Let a number be called fm_r
+    if fm_x is 0:
+        give back fm_x
+    Structurally:
+        set fm_n to floor of (fm_x / 1.5707963267948966 + 0.5)
+    Structurally:
+        set fm_r to fm_x - fm_n * 1.57079632673412561417
+    Structurally:
+        set fm_r to fm_r - fm_n * 6.07710050630396597660e-11
+    Structurally:
+        set fm_r to fm_r - fm_n * 2.02226624871116645580e-21
+    Structurally:
+        give back fm_sincos_core(fm_r, fm_n, 0)
+
+define fm_cos with fm_x:
+    Let a number be called fm_n
+    Let a number be called fm_r
+    Structurally:
+        set fm_n to floor of (fm_x / 1.5707963267948966 + 0.5)
+    Structurally:
+        set fm_r to fm_x - fm_n * 1.57079632673412561417
+    Structurally:
+        set fm_r to fm_r - fm_n * 6.07710050630396597660e-11
+    Structurally:
+        set fm_r to fm_r - fm_n * 2.02226624871116645580e-21
+    Structurally:
+        give back fm_sincos_core(fm_r, fm_n, 1)
+
+define fm_tan with fm_x:
+    Let a number be called fm_s
+    Let a number be called fm_c
+    Structurally:
+        set fm_s to fm_sin(fm_x)
+    Structurally:
+        set fm_c to fm_cos(fm_x)
+    Structurally:
+        give back fm_s / fm_c
+
+define fm_atan with fm_x:
+    Let a number be called fm_a
+    Let a number be called fm_neg
+    Let a number be called fm_inv
+    Let a number be called fm_shift
+    Let a number be called fm_t
+    Let a number be called fm_t2
+    Let a number be called fm_s
+    Let a number be called fm_p
+    Let a number be called fm_i
+    Let a number be called fm_res
+    if fm_x is not fm_x:
+        give back fm_x
+    set fm_neg to 0
+    set fm_a to fm_x
+    if fm_a is below 0:
+        set fm_neg to 1
+        Structurally:
+            set fm_a to -fm_a
+    set fm_inv to 0
+    if fm_a is above 1:
+        set fm_inv to 1
+        Structurally:
+            set fm_a to 1 / fm_a
+    set fm_shift to 0
+    if fm_a is above 0.2679491924311227:
+        set fm_shift to 1
+        Structurally:
+            set fm_a to (fm_a * 1.7320508075688772 - 1) / (1.7320508075688772 + fm_a)
+    Structurally:
+        set fm_t2 to fm_a * fm_a
+    set fm_s to fm_a
+    set fm_p to fm_a
+    set fm_i to 1
+    repeat 14 times:
+        Structurally:
+            set fm_p to -fm_p * fm_t2
+        Structurally:
+            set fm_i to fm_i + 2
+        Structurally:
+            set fm_s to fm_s + fm_p / fm_i
+    set fm_res to fm_s
+    if fm_shift is 1:
+        Structurally:
+            set fm_res to fm_res + 0.5235987755982988
+    if fm_inv is 1:
+        Structurally:
+            set fm_res to 1.5707963267948966 - fm_res
+    if fm_neg is 1:
+        Structurally:
+            set fm_res to -fm_res
+    give back fm_res
+
+define fm_exp with fm_x:
+    Let a number be called fm_n
+    Let a number be called fm_r
+    Let a number be called fm_s
+    Let a number be called fm_two
+    Let a number be called fm_half
+    if fm_x is not fm_x:
+        give back fm_x
+    if fm_x is above 709.782712893384:
+        Structurally:
+            give back 1e308 * 10
+    if fm_x is below -745.2:
+        give back 0
+    Structurally:
+        set fm_n to floor of (fm_x / 0.6931471805599453 + 0.5)
+    Structurally:
+        set fm_r to fm_x - fm_n * 0.693147180369123816490
+    Structurally:
+        set fm_r to fm_r - fm_n * 1.90821492927058770002e-10
+    Structurally:
+        set fm_s to 1 + fm_r * (1 + fm_r * (1 / 2 + fm_r * (1 / 6 + fm_r * (1 / 24 + fm_r * (1 / 120 + fm_r * (1 / 720 + fm_r * (1 / 5040 + fm_r * (1 / 40320 + fm_r * (1 / 362880 + fm_r * (1 / 3628800 + fm_r * (1 / 39916800 + fm_r * (1 / 479001600 + fm_r * (1 / 6227020800)))))))))))))
+    set fm_half to fm_n
+    if fm_half is above 1000:
+        set fm_half to 1000
+    if fm_half is below -1000:
+        Structurally:
+            set fm_half to -1000
+    set fm_two to 2 to the power of fm_half
+    Structurally:
+        set fm_s to fm_s * fm_two
+    Structurally:
+        set fm_half to fm_n - fm_half
+    if fm_half is not 0:
+        Structurally:
+            set fm_s to fm_s * (2 to the power of fm_half)
+    give back fm_s
+
+define fm_ln with fm_x:
+    Let a number be called fm_m
+    Let a number be called fm_k
+    Let a number be called fm_z
+    Let a number be called fm_z2
+    Let a number be called fm_s
+    Let a number be called fm_p
+    Let a number be called fm_i
+    if fm_x is not fm_x:
+        give back fm_x
+    if fm_x is below 0:
+        Structurally:
+            give back 0 / 0
+    if fm_x is 0:
+        Structurally:
+            give back -1e308 * 10
+    if fm_x is above 1.7976931348623157e308:
+        give back fm_x
+    set fm_m to fm_x
+    set fm_k to 0
+    while fm_m is below 1e-290:
+        Structurally:
+            set fm_m to fm_m * 1.8446744073709552e19
+        Structurally:
+            set fm_k to fm_k - 64
+    while fm_m is at least 1.8446744073709552e19:
+        Structurally:
+            set fm_m to fm_m / 1.8446744073709552e19
+        Structurally:
+            set fm_k to fm_k + 64
+    while fm_m is at least 4.0:
+        Structurally:
+            set fm_m to fm_m / 2
+        Structurally:
+            set fm_k to fm_k + 1
+    while fm_m is below 0.5:
+        Structurally:
+            set fm_m to fm_m * 2
+        Structurally:
+            set fm_k to fm_k - 1
+    if fm_m is above 1.4142135623730951:
+        Structurally:
+            set fm_m to fm_m / 2
+        Structurally:
+            set fm_k to fm_k + 1
+    Structurally:
+        set fm_z to (fm_m - 1) / (fm_m + 1)
+    Structurally:
+        set fm_z2 to fm_z * fm_z
+    set fm_s to fm_z
+    set fm_p to fm_z
+    set fm_i to 1
+    repeat 16 times:
+        Structurally:
+            set fm_p to fm_p * fm_z2
+        Structurally:
+            set fm_i to fm_i + 2
+        Structurally:
+            set fm_s to fm_s + fm_p / fm_i
+    Structurally:
+        give back fm_k * 0.6931471805599453 + 2 * fm_s
