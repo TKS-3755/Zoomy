@@ -1,0 +1,280 @@
+include nocalc's core
+
+(NoCalc extra: more functions and array routines. Inputs and outputs are plain variables: scalar results land in ex_val.)
+Let a number be called ex_val
+Let a number be called ex_x
+Let a number be called ex_y
+Let a number be called ex_a
+Let a number be called ex_b
+Let a number be called ex_m
+Let a number be called ex_k
+Let a number be called ex_n
+Let a number be called ex_h
+
+routine exp_fn:
+    (ex_val = e ^ x)
+    Structurally:
+        set ex_val to exp of x
+
+routine hypot:
+    (ex_val = sqrt(ex_x^2 + ex_y^2), without overflow for big values)
+    Let a number be called hp_a
+    Let a number be called hp_b
+    set hp_a to absolute value of ex_x
+    set hp_b to absolute value of ex_y
+    if hp_a is less than hp_b:
+        Let a number be called hp_t
+        set hp_t to hp_a
+        set hp_a to hp_b
+        set hp_b to hp_t
+    if hp_a is 0.0:
+        set ex_val to 0.0
+    else:
+        Structurally:
+            Let a number be called hp_r
+            set hp_r to hp_b / hp_a
+            set ex_val to hp_a * square root of (1.0 + hp_r * hp_r)
+
+routine atan2_fn:
+    (ex_val = angle of the point (ex_x, ex_y) in [-pi, pi], like Python's math.atan2(ex_y, ex_x))
+    Let a number be called at_v
+    if ex_x is 0.0:
+        if ex_y is greater than 0.0:
+            set ex_val to pi / 2.0
+        else:
+            if ex_y is less than 0.0:
+                set ex_val to -pi / 2.0
+            else:
+                set ex_val to 0.0
+    else:
+        Structurally:
+            set at_v to arctangent of (ex_y / ex_x)
+        if ex_x is less than 0.0:
+            if ex_y is less than 0.0:
+                Structurally:
+                    set at_v to at_v - pi
+            else:
+                Structurally:
+                    set at_v to at_v + pi
+        set ex_val to at_v
+
+routine asin_fn:
+    (ex_val = arcsine of x, for x in [-1, 1])
+    set ex_y to x
+    Structurally:
+        set ex_x to square root of (1.0 - x * x)
+    run atan2_fn
+
+routine acos_fn:
+    (ex_val = arccosine of x, for x in [-1, 1])
+    set ex_x to x
+    Structurally:
+        set ex_y to square root of (1.0 - x * x)
+    run atan2_fn
+
+routine sinh_fn:
+    Let a number be called sh_e
+    Structurally:
+        set sh_e to exp of x
+        set ex_val to (sh_e - 1.0 / sh_e) / 2.0
+
+routine cosh_fn:
+    Let a number be called ch_e
+    Structurally:
+        set ch_e to exp of x
+        set ex_val to (ch_e + 1.0 / ch_e) / 2.0
+
+routine tanh_fn:
+    Let a number be called th_e
+    if x is greater than 20.0:
+        set ex_val to 1.0
+    else:
+        if x is less than -20.0:
+            set ex_val to -1.0
+        else:
+            Structurally:
+                set th_e to exp of (2.0 * x)
+                set ex_val to (th_e - 1.0) / (th_e + 1.0)
+
+routine factorial_fn:
+    (ex_val = x! for a whole x from 0 to 170)
+    Let a number be called fa_i
+    set ex_val to 1.0
+    set fa_i to 2.0
+    while fa_i is at most x:
+        multiply ex_val by fa_i
+        add 1.0 to fa_i
+
+routine gcd_fn:
+    (ex_val = greatest common divisor of the whole numbers ex_a and ex_b)
+    Let a number be called gc_a
+    Let a number be called gc_b
+    Let a number be called gc_t
+    set gc_a to absolute value of ex_a
+    set gc_b to absolute value of ex_b
+    while gc_b is greater than 0.0:
+        Structurally:
+            set gc_t to gc_a - floor of (gc_a / gc_b) * gc_b
+        set gc_a to gc_b
+        set gc_b to gc_t
+    set ex_val to gc_a
+
+routine sort_array:
+    (sorts the first 'size' numbers of arr, smallest first)
+    Let a number be called so_i
+    Let a number be called so_j
+    Let a number be called so_key
+    Let a number be called so_cur
+    Let a number be called so_go
+    set so_i to 1.0
+    while so_i is less than size:
+        load from arr at index so_i into so_key
+        set so_j to so_i
+        set so_go to 1.0
+        while so_go is 1.0:
+            if so_j is 0.0:
+                set so_go to 0.0
+            else:
+                load from arr at index so_j - 1.0 into so_cur
+                if so_cur is at most so_key:
+                    set so_go to 0.0
+                else:
+                    store so_cur in arr at index so_j
+                    set so_j to so_j - 1.0
+        store so_key in arr at index so_j
+        add 1.0 to so_i
+
+routine median:
+    (ex_val = median of the first 'size' numbers of arr; arr is left sorted)
+    run sort_array
+    Let a number be called md_h
+    Let a number be called md_a
+    Let a number be called md_b
+    Structurally:
+        set md_h to floor of (size / 2.0)
+    load from arr at index md_h into md_a
+    if size is md_h * 2.0:
+        load from arr at index md_h - 1.0 into md_b
+        Structurally:
+            set ex_val to (md_a + md_b) / 2.0
+    else:
+        set ex_val to md_a
+
+routine cumsum:
+    (result_arr[i] = arr[0] + ... + arr[i])
+    Let a number be called cu_i
+    Let a number be called cu_t
+    Let a number be called cu_s
+    set cu_s to 0.0
+    set cu_i to 0.0
+    while cu_i is less than size:
+        load from arr at index cu_i into cu_t
+        add cu_t to cu_s
+        store cu_s in result_arr at index cu_i
+        add 1.0 to cu_i
+
+routine matmul:
+    (result_arr = arr * arr2 where arr is ex_m rows by ex_k columns and arr2 is ex_k by ex_n, all row by row)
+    Let a number be called mm_i
+    Let a number be called mm_j
+    Let a number be called mm_l
+    Let a number be called mm_s
+    Let a number be called mm_a
+    Let a number be called mm_b
+    set mm_i to 0.0
+    while mm_i is less than ex_m:
+        set mm_j to 0.0
+        while mm_j is less than ex_n:
+            set mm_s to 0.0
+            set mm_l to 0.0
+            while mm_l is less than ex_k:
+                Structurally:
+                    Let a number be called mm_ia
+                    Let a number be called mm_ib
+                    set mm_ia to mm_i * ex_k + mm_l
+                    set mm_ib to mm_l * ex_n + mm_j
+                load from arr at index mm_ia into mm_a
+                load from arr2 at index mm_ib into mm_b
+                Structurally:
+                    set mm_s to mm_s + mm_a * mm_b
+                add 1.0 to mm_l
+            Structurally:
+                Let a number be called mm_ir
+                set mm_ir to mm_i * ex_n + mm_j
+            store mm_s in result_arr at index mm_ir
+            add 1.0 to mm_j
+        add 1.0 to mm_i
+
+routine polyval:
+    (ex_val = polynomial at x; the 'size' coefficients in arr go from the highest power down, like numpy.polyval)
+    Let a number be called pv_i
+    Let a number be called pv_c
+    set ex_val to 0.0
+    set pv_i to 0.0
+    while pv_i is less than size:
+        load from arr at index pv_i into pv_c
+        Structurally:
+            set ex_val to ex_val * x + pv_c
+        add 1.0 to pv_i
+
+routine poly_integral:
+    (ex_val = the exact integral of that polynomial from 'start' to 'end')
+    Let a number be called pi_i
+    Let a number be called pi_c
+    Let a number be called pi_p
+    Let a number be called pi_lo
+    Let a number be called pi_hi
+    set ex_val to 0.0
+    set pi_i to 0.0
+    while pi_i is less than size:
+        load from arr at index pi_i into pi_c
+        Structurally:
+            set pi_p to size - pi_i
+            set pi_lo to start ^ pi_p
+            set pi_hi to end ^ pi_p
+            set ex_val to ex_val + pi_c * (pi_hi - pi_lo) / pi_p
+        add 1.0 to pi_i
+
+routine trapezoid:
+    (ex_val = the area under the 'size' samples in arr that lie ex_h apart)
+    Let a number be called tz_i
+    Let a number be called tz_a
+    Let a number be called tz_b
+    set ex_val to 0.0
+    set tz_i to 1.0
+    while tz_i is less than size:
+        load from arr at index tz_i - 1.0 into tz_a
+        load from arr at index tz_i into tz_b
+        Structurally:
+            set ex_val to ex_val + (tz_a + tz_b) * ex_h / 2.0
+        add 1.0 to tz_i
+
+routine newton_root:
+    (finds a root of the polynomial in arr by Newton's method, starting at x; the answer is in ex_val)
+    Let a number be called nr_it
+    Let a number be called nr_f
+    Let a number be called nr_d
+    Let a number be called nr_i
+    Let a number be called nr_c
+    Let a number be called nr_p
+    set nr_it to 0.0
+    while nr_it is less than 100.0:
+        set nr_f to 0.0
+        set nr_d to 0.0
+        set nr_i to 0.0
+        while nr_i is less than size:
+            load from arr at index nr_i into nr_c
+            Structurally:
+                set nr_d to nr_d * x + nr_f
+                set nr_f to nr_f * x + nr_c
+            add 1.0 to nr_i
+        if nr_d is 0.0:
+            set nr_it to 1000.0
+        else:
+            Structurally:
+                set nr_p to nr_f / nr_d
+                set x to x - nr_p
+            if absolute value of nr_p is below 1e-14:
+                set nr_it to 1000.0
+        add 1.0 to nr_it
+    set ex_val to x

@@ -600,7 +600,7 @@ The test suite is not included in the official release, you have to download the
 
 **Libraries and programs**
 
-* `nocalc/` numeric library (written with `Structurally` formulas; compiles to an ELF)
+* `nocalc/` numeric library (written with `Structurally` formulas; compiles to an ELF; `include nocalc's extra` adds exp, hypot, atan2, asin, acos, sinh/cosh/tanh, factorial, gcd, sort, median, cumsum, matrix multiply, polynomial value/integral, trapezoid and Newton root finding)
 * `nodoom/` a zero-dependency native Doom-style raycaster written in Zoomy
 * `examples/` example programs: `hello`, `fizzbuzz`, `factorial`, `primes`, `temperatures`, `wordcount`, `guess`, `tictactoe`, `hangman`, `calculator`, `ecosystem_sim`, `python_libs`, `nocalc_demo`, `zoomy5_manual`, a gradient-descent lesson, and the APEX-Z chess engines
 * `tests/` · `tools/` (`migrate.py`, `zoomy_lsp.py`, `build_playground.py`, `build_runtime.py`, `bench.py`)

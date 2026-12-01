@@ -10,7 +10,7 @@ fails = 0
 def run(body):
     body = re.sub(r'^(    print [^"\n]*)$', lambda m: m.group(1).replace(", ", ', " ", '), body, flags=re.M)
     text = ("include nocalc's creation\ninclude nocalc's statistics\ninclude nocalc's linalg\n"
-            "include nocalc's math\ninclude nocalc's ufuncs\n\nLet a number be called v\n\naction start:\n" + body)
+            "include nocalc's math\ninclude nocalc's ufuncs\ninclude nocalc's extra\n\nLet a number be called v\n\naction start:\n" + body)
     with tempfile.TemporaryDirectory() as t:
         src, exe = os.path.join(t, "t.zmy"), os.path.join(t, "t")
         open(src, "w").write(text)
@@ -67,4 +67,34 @@ for fnm, f in (("add_arrays", lambda a, b: a+b), ("subtract_arrays", lambda a, b
     check(fnm, run(body), [f(a, b) for a, b in zip(A, B)])
 body = uh + "    run absolute_array\n" + "".join(f"    load from arr at index {float(i)!r} into v\n    print v\n" for i in range(n))
 check("absolute_array", run(body), [abs(a) for a in A])
+
+import random
+random.seed(5)
+pts = [(3.0, 4.0), (-3.0, 4.0), (-3.0, -4.0), (3.0, -4.0), (0.0, 2.0), (0.0, -2.0), (0.0, 0.0), (-5.0, 0.0), (1e200, 1e200), (0.1, 1e-3)]
+check("hypot", run("".join(f"    set ex_x to {a!r}\n    set ex_y to {b!r}\n    run hypot\n    print ex_val\n" for a, b in pts)), [math.hypot(a, b) for a, b in pts], 5e-6)
+check("atan2_fn", run("".join(f"    set ex_x to {a!r}\n    set ex_y to {b!r}\n    run atan2_fn\n    print ex_val\n" for a, b in pts)), [math.atan2(b, a) for a, b in pts], 5e-6)
+us = [-1.0, -0.5, 0.0, 0.3, 0.999, 1.0]
+check("asin/acos", run("".join(f"    set x to {u!r}\n    run asin_fn\n    print ex_val\n    run acos_fn\n    print ex_val\n" for u in us)), [v for u in us for v in (math.asin(u), math.acos(u))], 5e-6)
+ws = [-30.0, -2.5, -0.1, 0.0, 0.7, 3.0, 25.0]
+check("exp/sinh/cosh/tanh", run("".join(f"    set x to {u!r}\n    run exp_fn\n    print ex_val\n    run sinh_fn\n    print ex_val\n    run cosh_fn\n    print ex_val\n    run tanh_fn\n    print ex_val\n" for u in ws)),
+      [v for u in ws for v in (math.exp(u), math.sinh(u), math.cosh(u), math.tanh(u))], 5e-6)
+check("factorial/gcd", run("".join(f"    set x to {float(n)!r}\n    run factorial_fn\n    print ex_val\n" for n in (0, 1, 5, 12, 20)) +
+      "".join(f"    set ex_a to {float(a)!r}\n    set ex_b to {float(b)!r}\n    run gcd_fn\n    print ex_val\n" for a, b in ((48, 18), (17, 5), (0, 9), (-12, 18), (100, 100)))),
+      [float(math.factorial(n)) for n in (0, 1, 5, 12, 20)] + [float(math.gcd(a, b)) for a, b in ((48, 18), (17, 5), (0, 9), (-12, 18), (100, 100))], 5e-6)
+for trial in range(4):
+    vals = [round(random.uniform(-50, 50), 2) for _ in range(random.choice([1, 2, 7, 8, 30]))]
+    body = arr("arr", vals) + f"    set size to {float(len(vals))!r}\n    run median\n    print ex_val\n" + "".join(f"    load from arr at index {float(i)!r} into v\n    print v\n" for i in range(len(vals)))
+    srt = sorted(vals); md = srt[len(srt)//2] if len(srt) % 2 else (srt[len(srt)//2-1] + srt[len(srt)//2]) / 2
+    check(f"sort/median n={len(vals)}", run(body), [md] + srt)
+vals = [3.0, 1.0, 4.0, 1.0, 5.0]
+check("cumsum", run(arr("arr", vals) + "    set size to 5.0\n    run cumsum\n" + "".join(f"    load from result_arr at index {float(i)!r} into v\n    print v\n" for i in range(5))), [3.0, 4.0, 8.0, 9.0, 14.0])
+M = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]; N = [7.0, 8.0, 9.0, 10.0, 11.0, 12.0]
+want = [sum(M[i*3+l]*N[l*2+j] for l in range(3)) for i in range(2) for j in range(2)]
+check("matmul 2x3 * 3x2", run(arr("arr", M) + arr("arr2", N) + "    set ex_m to 2.0\n    set ex_k to 3.0\n    set ex_n to 2.0\n    run matmul\n" + "".join(f"    load from result_arr at index {float(i)!r} into v\n    print v\n" for i in range(4))), want)
+co = [2.0, -3.0, 0.5, 4.0]
+body = arr("arr", co) + "    set size to 4.0\n    set x to 1.5\n    run polyval\n    print ex_val\n    set start to -1.0\n    set end to 2.0\n    run poly_integral\n    print ex_val\n"
+pw = lambda t: sum(c * t**(3-i) for i, c in enumerate(co)); ig = lambda t: sum(c * t**(4-i) / (4-i) for i, c in enumerate(co))
+check("polyval / poly_integral", run(body), [pw(1.5), ig(2.0) - ig(-1.0)])
+check("trapezoid", run(arr("arr", [0.0, 1.0, 4.0, 9.0]) + "    set size to 4.0\n    set ex_h to 0.5\n    run trapezoid\n    print ex_val\n"), [0.5 * (0.5 + 2.5 + 6.5)])
+check("newton_root x^2-2", run(arr("arr", [1.0, 0.0, -2.0]) + "    set size to 3.0\n    set x to 1.0\n    run newton_root\n    print ex_val\n"), [math.sqrt(2)], 5e-6)
 print(f"\n{fails} failure(s)"); sys.exit(1 if fails else 0)
