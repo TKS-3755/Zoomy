@@ -1,0 +1,195 @@
+(NoDoom graphics: a framebuffer with a depth buffer, drawing primitives and three ways to show it (24-bit colour in a terminal, ASCII art, a PPM image).)
+(Colours are one number: red * 65536 + green * 256 + blue. The screen is gx_w by gx_h pixels, at most 160 by 100.)
+
+Create an array named gx_col with 16000 slots
+Create an array named gx_z with 16000 slots
+
+Let numbers be called gx_w, gx_h, gx_clear_col, gx_px, gx_py, gx_pz, gx_pc, gx_x0, gx_y0, gx_x1, gx_y1 and gx_sum
+
+routine gx_init:
+    (call once: set the size before, e.g. set gx_w to 80 and gx_h to 48)
+    if gx_w is below 1:
+        set gx_w to 64
+    if gx_h is below 1:
+        set gx_h to 32
+    if gx_w is above 160:
+        set gx_w to 160
+    if gx_h is above 100:
+        set gx_h to 100
+
+routine gx_clear:
+    (fills the screen with gx_clear_col and resets the depth)
+    Let numbers be called gc_i and gc_n
+    Structurally:
+        set gc_n to gx_w * gx_h
+    set gc_i to 0
+    while gc_i is below gc_n:
+        store gx_clear_col in gx_col at index gc_i
+        store 1e30 in gx_z at index gc_i
+        add 1 to gc_i
+
+routine gx_put:
+    (draws pixel (gx_px, gx_py) in colour gx_pc if depth gx_pz is nearer than what is there)
+    Let numbers be called gp_i and gp_old
+    if gx_px is at least 0:
+        if gx_px is below gx_w:
+            if gx_py is at least 0:
+                if gx_py is below gx_h:
+                    Structurally:
+                        set gp_i to gx_py * gx_w + gx_px
+                    load from gx_z at index gp_i into gp_old
+                    if gx_pz is below gp_old:
+                        store gx_pz in gx_z at index gp_i
+                        store gx_pc in gx_col at index gp_i
+
+routine gx_get:
+    (gx_pc = the colour at (gx_px, gx_py), or -1 outside the screen)
+    Let a number be called gg_i
+    set gx_pc to -1
+    if gx_px is at least 0:
+        if gx_px is below gx_w:
+            if gx_py is at least 0:
+                if gx_py is below gx_h:
+                    Structurally:
+                        set gg_i to gx_py * gx_w + gx_px
+                    load from gx_col at index gg_i into gx_pc
+
+routine gx_rect:
+    (fills the rectangle from (gx_x0, gx_y0) to (gx_x1, gx_y1) in colour gx_pc, depth 0 = on top)
+    Let numbers be called gr_x and gr_y
+    set gx_pz to 0
+    set gr_y to gx_y0
+    while gr_y is at most gx_y1:
+        set gr_x to gx_x0
+        while gr_x is at most gx_x1:
+            set gx_px to gr_x
+            set gx_py to gr_y
+            run gx_put
+            add 1 to gr_x
+        add 1 to gr_y
+
+routine gx_line:
+    (a line from (gx_x0, gx_y0) to (gx_x1, gx_y1) in colour gx_pc, depth 0)
+    Let numbers be called gl_dx, gl_dy, gl_n, gl_i and gl_c
+    Structurally:
+        set gl_dx to gx_x1 - gx_x0
+        set gl_dy to gx_y1 - gx_y0
+    set gl_n to absolute value of gl_dx
+    if absolute value of gl_dy is above gl_n:
+        set gl_n to absolute value of gl_dy
+    set gl_c to gx_pc
+    set gx_pz to 0
+    set gl_i to 0
+    while gl_i is at most gl_n:
+        if gl_n is 0:
+            set gx_px to gx_x0
+            set gx_py to gx_y0
+        else:
+            Structurally:
+                set gx_px to floor of (gx_x0 + gl_dx * gl_i / gl_n + 0.5)
+                set gx_py to floor of (gx_y0 + gl_dy * gl_i / gl_n + 0.5)
+        set gx_pc to gl_c
+        run gx_put
+        add 1 to gl_i
+
+routine gx_checksum:
+    (gx_sum = a number that changes when any pixel changes)
+    Let numbers be called gk_i, gk_n and gk_c
+    set gx_sum to 0
+    Structurally:
+        set gk_n to gx_w * gx_h
+    set gk_i to 0
+    while gk_i is below gk_n:
+        load from gx_col at index gk_i into gk_c
+        Structurally:
+            set gx_sum to gx_sum + gk_c * ((gk_i mod 97) + 1)
+            set gx_sum to gx_sum mod 1000000007
+        add 1 to gk_i
+
+routine gx_ansi:
+    (shows the screen in a terminal with 24-bit colour; two pixel rows per text row (half blocks), so pixels are square)
+    Let numbers be called ga_r, ga_x, ga_t, ga_b and ga_i
+    set ga_r to 0
+    while ga_r is below gx_h:
+        set ga_x to 0
+        while ga_x is below gx_w:
+            Structurally:
+                set ga_i to ga_r * gx_w + ga_x
+            load from gx_col at index ga_i into ga_t
+            set ga_b to ga_t
+            if ga_r + 1 is below gx_h:
+                load from gx_col at index ga_i + gx_w into ga_b
+            Structurally:
+                Let numbers be called ga_tr, ga_tg, ga_tb, ga_br, ga_bg and ga_bb
+                set ga_tr to floor of (ga_t / 65536)
+                set ga_tg to floor of ((ga_t - ga_tr * 65536) / 256)
+                set ga_br to floor of (ga_b / 65536)
+                set ga_bg to floor of ((ga_b - ga_br * 65536) / 256)
+                set ga_tb to ga_t - ga_tr * 65536 - ga_tg * 256
+                set ga_bb to ga_b - ga_br * 65536 - ga_bg * 256
+            write char 27, "[38;2;", ga_tr, ";", ga_tg, ";", ga_tb, "m"
+            write char 27, "[48;2;", ga_br, ";", ga_bg, ";", ga_bb, "m"
+            write "▀"
+            add 1 to ga_x
+        print char 27, "[0m"
+        add 2 to ga_r
+
+routine gx_ascii:
+    (shows the screen as text: brightness picks a character from " .:-=+*#%@"; two pixel columns share nothing, so use gx_h about half of gx_w)
+    Let numbers be called gs_r, gs_x, gs_c, gs_l and gs_i
+    set gs_r to 0
+    while gs_r is below gx_h:
+        set gs_x to 0
+        while gs_x is below gx_w:
+            Structurally:
+                set gs_i to gs_r * gx_w + gs_x
+            load from gx_col at index gs_i into gs_c
+            Structurally:
+                Let numbers be called gs_rr and gs_gg
+                set gs_rr to floor of (gs_c / 65536)
+                set gs_gg to floor of ((gs_c - gs_rr * 65536) / 256)
+                set gs_l to floor of ((gs_rr * 0.3 + gs_gg * 0.59 + (gs_c - gs_rr * 65536 - gs_gg * 256) * 0.11) / 25.6)
+            if gs_l is above 9:
+                set gs_l to 9
+            if gs_l is 0:
+                write " "
+            if gs_l is 1:
+                write "."
+            if gs_l is 2:
+                write ":"
+            if gs_l is 3:
+                write "-"
+            if gs_l is 4:
+                write "="
+            if gs_l is 5:
+                write "+"
+            if gs_l is 6:
+                write "*"
+            if gs_l is 7:
+                write "#"
+            if gs_l is 8:
+                write "%"
+            if gs_l is 9:
+                write "@"
+            add 1 to gs_x
+        print ""
+        add 1 to gs_r
+
+routine gx_ppm:
+    (writes the screen as a plain-text PPM image to the output; save it with > frame.ppm)
+    Let numbers be called gm_i, gm_n and gm_c
+    print "P3"
+    print gx_w, " ", gx_h
+    print 255
+    Structurally:
+        set gm_n to gx_w * gx_h
+    set gm_i to 0
+    while gm_i is below gm_n:
+        load from gx_col at index gm_i into gm_c
+        Structurally:
+            Let numbers be called gm_r, gm_g and gm_b
+            set gm_r to floor of (gm_c / 65536)
+            set gm_g to floor of ((gm_c - gm_r * 65536) / 256)
+            set gm_b to gm_c - gm_r * 65536 - gm_g * 256
+        print gm_r, " ", gm_g, " ", gm_b
+        add 1 to gm_i

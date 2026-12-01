@@ -1,0 +1,524 @@
+(NoDoom 3D: camera, meshes, near-plane clipping, back-face culling, Lambert shading and a z-buffered triangle rasterizer.)
+(World: x to the right, y up, z forward. Yaw turns right (about y), pitch looks up. Triangles are drawn on the gx_ framebuffer.)
+
+include nodoom's gfx
+
+Create an array named mesh_v with 12000 slots
+Create an array named mesh_f with 16000 slots
+Create an array named gx_cin with 16 slots
+Create an array named gx_cout with 24 slots
+
+Let numbers be called mesh_nv, mesh_nf, mesh_ox, mesh_oy, mesh_oz, mesh_rot, mesh_last, mesh_color, mesh_p, mesh_q, mesh_r, mesh_nseg, mesh_color2, mesh_lx, mesh_ly and mesh_lz
+
+Let numbers be called cam_x, cam_y, cam_z, cam_yaw, cam_pitch, cam_focal, cam_near, light_x, light_y, light_z, light_ambient, gx_cull and gx_tris
+
+Let numbers be called gx_rx, gx_ry, gx_rz, gx_ux, gx_uy, gx_uz, gx_fx, gx_fy, gx_fz, gx_scale, mesh_size, gx_nout and gx_tc
+
+Let numbers be called tr_x0, tr_y0, tr_i0, tr_x1, tr_y1, tr_i1, tr_x2, tr_y2 and tr_i2
+
+routine mesh_clear:
+    set mesh_nv to 0
+    set mesh_nf to 0
+    set mesh_ox to 0
+    set mesh_oy to 0
+    set mesh_oz to 0
+    set mesh_rot to 0
+
+routine mesh_vertex:
+    (adds the point (mesh_lx, mesh_ly, mesh_lz), turned by mesh_rot about y and moved by (mesh_ox, mesh_oy, mesh_oz); the index is in mesh_last)
+    Let numbers be called mv_c, mv_s, mv_x and mv_z
+    set mv_c to cosine of mesh_rot
+    set mv_s to sine of mesh_rot
+    Structurally:
+        set mv_x to mesh_ox + mesh_lx * mv_c + mesh_lz * mv_s
+        set mv_z to mesh_oz - mesh_lx * mv_s + mesh_lz * mv_c
+    Structurally:
+        Let a number be called mv_b
+        set mv_b to mesh_nv * 3
+    store mv_x in mesh_v at index mv_b
+    store mesh_oy + mesh_ly in mesh_v at index mv_b + 1
+    store mv_z in mesh_v at index mv_b + 2
+    set mesh_last to mesh_nv
+    add 1 to mesh_nv
+
+routine mesh_tri:
+    (adds the triangle mesh_p, mesh_q, mesh_r (vertex numbers) in mesh_color, turned so that it faces away from the object's centre (mesh_ox, mesh_oy, mesh_oz))
+    Let numbers be called mt_b, mt_ax, mt_ay, mt_az, mt_bx, mt_by, mt_bz, mt_cx, mt_cy, mt_cz and mt_t
+    if mesh_nf is below 4000:
+        Structurally:
+            set mt_b to mesh_p * 3
+        load from mesh_v at index mt_b into mt_ax
+        load from mesh_v at index mt_b + 1 into mt_ay
+        load from mesh_v at index mt_b + 2 into mt_az
+        Structurally:
+            set mt_b to mesh_q * 3
+        load from mesh_v at index mt_b into mt_bx
+        load from mesh_v at index mt_b + 1 into mt_by
+        load from mesh_v at index mt_b + 2 into mt_bz
+        Structurally:
+            set mt_b to mesh_r * 3
+        load from mesh_v at index mt_b into mt_cx
+        load from mesh_v at index mt_b + 1 into mt_cy
+        load from mesh_v at index mt_b + 2 into mt_cz
+        Structurally:
+            Let numbers be called mt_nx, mt_ny and mt_nz
+            set mt_nx to (mt_by - mt_ay) * (mt_cz - mt_az) - (mt_bz - mt_az) * (mt_cy - mt_ay)
+            set mt_ny to (mt_bz - mt_az) * (mt_cx - mt_ax) - (mt_bx - mt_ax) * (mt_cz - mt_az)
+            set mt_nz to (mt_bx - mt_ax) * (mt_cy - mt_ay) - (mt_by - mt_ay) * (mt_cx - mt_ax)
+            set mt_t to mt_nx * ((mt_ax + mt_bx + mt_cx) / 3 - mesh_ox) + mt_ny * ((mt_ay + mt_by + mt_cy) / 3 - mesh_oy) + mt_nz * ((mt_az + mt_bz + mt_cz) / 3 - mesh_oz)
+        Structurally:
+            set mt_b to mesh_nf * 4
+        store mesh_p in mesh_f at index mt_b
+        if mt_t is below 0:
+            store mesh_r in mesh_f at index mt_b + 1
+            store mesh_q in mesh_f at index mt_b + 2
+        else:
+            store mesh_q in mesh_f at index mt_b + 1
+            store mesh_r in mesh_f at index mt_b + 2
+        store mesh_color in mesh_f at index mt_b + 3
+        add 1 to mesh_nf
+
+routine mesh_quad:
+    (adds the four vertices mesh_p, mesh_q, mesh_r and mesh_last as two triangles, in order around the quad)
+    Let numbers be called mq_a, mq_b, mq_c and mq_d
+    set mq_a to mesh_p
+    set mq_b to mesh_q
+    set mq_c to mesh_r
+    set mq_d to mesh_last
+    run mesh_tri
+    set mesh_p to mq_a
+    set mesh_q to mq_c
+    set mesh_r to mq_d
+    run mesh_tri
+
+routine mesh_cube:
+    (a box centred on (mesh_ox, mesh_oy, mesh_oz), turned by mesh_rot, with half sizes mesh_size in every direction; colour mesh_color)
+    Let numbers be called mc_v0 and mc_s
+    set mc_s to mesh_size
+    set mc_v0 to mesh_nv
+    Structurally:
+        set mesh_lx to -mc_s
+        set mesh_ly to -mc_s
+        set mesh_lz to -mc_s
+    run mesh_vertex
+    set mesh_lx to mc_s
+    run mesh_vertex
+    set mesh_ly to mc_s
+    run mesh_vertex
+    Structurally:
+        set mesh_lx to -mc_s
+    run mesh_vertex
+    Structurally:
+        set mesh_ly to -mc_s
+        set mesh_lz to mc_s
+    run mesh_vertex
+    set mesh_lx to mc_s
+    run mesh_vertex
+    set mesh_ly to mc_s
+    run mesh_vertex
+    Structurally:
+        set mesh_lx to -mc_s
+    run mesh_vertex
+    (vertices 0..3 are the back face (z = -s), 4..7 the front face, both counted around)
+    set mesh_p to mc_v0
+    set mesh_q to mc_v0 + 1
+    set mesh_r to mc_v0 + 2
+    set mesh_last to mc_v0 + 3
+    run mesh_quad
+    set mesh_p to mc_v0 + 4
+    set mesh_q to mc_v0 + 5
+    set mesh_r to mc_v0 + 6
+    set mesh_last to mc_v0 + 7
+    run mesh_quad
+    set mesh_p to mc_v0
+    set mesh_q to mc_v0 + 1
+    set mesh_r to mc_v0 + 5
+    set mesh_last to mc_v0 + 4
+    run mesh_quad
+    set mesh_p to mc_v0 + 3
+    set mesh_q to mc_v0 + 2
+    set mesh_r to mc_v0 + 6
+    set mesh_last to mc_v0 + 7
+    run mesh_quad
+    set mesh_p to mc_v0
+    set mesh_q to mc_v0 + 3
+    set mesh_r to mc_v0 + 7
+    set mesh_last to mc_v0 + 4
+    run mesh_quad
+    set mesh_p to mc_v0 + 1
+    set mesh_q to mc_v0 + 2
+    set mesh_r to mc_v0 + 6
+    set mesh_last to mc_v0 + 5
+    run mesh_quad
+
+routine mesh_pyramid:
+    (a square pyramid: base half size mesh_size at the bottom (y = mesh_oy - mesh_size), the tip 2 * mesh_size higher)
+    Let numbers be called mp_v0 and mp_s
+    set mp_s to mesh_size
+    set mp_v0 to mesh_nv
+    Structurally:
+        set mesh_ly to -mp_s
+        set mesh_lx to -mp_s
+        set mesh_lz to -mp_s
+    run mesh_vertex
+    set mesh_lx to mp_s
+    run mesh_vertex
+    set mesh_lz to mp_s
+    run mesh_vertex
+    Structurally:
+        set mesh_lx to -mp_s
+    run mesh_vertex
+    set mesh_lx to 0
+    set mesh_lz to 0
+    set mesh_ly to mp_s
+    run mesh_vertex
+    set mesh_p to mp_v0
+    set mesh_q to mp_v0 + 1
+    set mesh_r to mp_v0 + 4
+    run mesh_tri
+    set mesh_p to mp_v0 + 1
+    set mesh_q to mp_v0 + 2
+    run mesh_tri
+    set mesh_p to mp_v0 + 2
+    set mesh_q to mp_v0 + 3
+    run mesh_tri
+    set mesh_p to mp_v0 + 3
+    set mesh_q to mp_v0
+    run mesh_tri
+    set mesh_p to mp_v0
+    set mesh_q to mp_v0 + 1
+    set mesh_r to mp_v0 + 2
+    set mesh_last to mp_v0 + 3
+    run mesh_quad
+
+routine mesh_sphere:
+    (a sphere of radius mesh_size with mesh_nseg segments (6 to 24))
+    Let numbers be called ms_n, ms_i, ms_j, ms_v0, ms_phi, ms_th, ms_a, ms_b, ms_c and ms_d
+    set ms_n to mesh_nseg
+    if ms_n is below 6:
+        set ms_n to 6
+    if ms_n is above 24:
+        set ms_n to 24
+    set ms_v0 to mesh_nv
+    (rings 0..n, each with n vertices; the poles are rings of repeated points)
+    set ms_i to 0
+    while ms_i is at most ms_n:
+        set ms_j to 0
+        while ms_j is below ms_n:
+            Structurally:
+                set ms_phi to ms_i * 3.141592653589793 / ms_n
+                set ms_th to ms_j * 6.283185307179586 / ms_n
+                set mesh_lx to mesh_size * (sine of ms_phi) * (cosine of ms_th)
+                set mesh_ly to mesh_size * (cosine of ms_phi)
+                set mesh_lz to mesh_size * (sine of ms_phi) * (sine of ms_th)
+            run mesh_vertex
+            add 1 to ms_j
+        add 1 to ms_i
+    set ms_i to 0
+    while ms_i is below ms_n:
+        set ms_j to 0
+        while ms_j is below ms_n:
+            Structurally:
+                set ms_a to ms_v0 + ms_i * ms_n + ms_j
+                set ms_b to ms_v0 + ms_i * ms_n + ((ms_j + 1) mod ms_n)
+                set ms_c to ms_v0 + (ms_i + 1) * ms_n + ((ms_j + 1) mod ms_n)
+                set ms_d to ms_v0 + (ms_i + 1) * ms_n + ms_j
+            if ms_i is above 0:
+                set mesh_p to ms_a
+                set mesh_q to ms_b
+                set mesh_r to ms_c
+                run mesh_tri
+            if ms_i is below ms_n - 1:
+                set mesh_p to ms_a
+                set mesh_q to ms_c
+                set mesh_r to ms_d
+                run mesh_tri
+            add 1 to ms_j
+        add 1 to ms_i
+
+routine mesh_floor:
+    (a flat floor at y = mesh_oy: mesh_size half size, mesh_nseg by mesh_nseg tiles (1 to 16), alternating mesh_color and mesh_color2)
+    Let numbers be called mf_n, mf_i, mf_j, mf_t, mf_a, mf_cx and mf_cz
+    set mf_n to mesh_nseg
+    if mf_n is below 1:
+        set mf_n to 1
+    if mf_n is above 16:
+        set mf_n to 16
+    set mf_a to mesh_color
+    set mf_cx to mesh_ox
+    set mf_cz to mesh_oz
+    set mesh_oy to mesh_oy - 1
+    set mesh_ly to 1
+    set mf_i to 0
+    while mf_i is below mf_n:
+        set mf_j to 0
+        while mf_j is below mf_n:
+            if mesh_nf is below 3990:
+                Structurally:
+                    set mesh_ox to mf_cx - mesh_size + (mf_i * 2 + 1) * mesh_size / mf_n
+                    set mesh_oz to mf_cz - mesh_size + (mf_j * 2 + 1) * mesh_size / mf_n
+                    set mf_t to (mf_i + mf_j) mod 2
+                if mf_t is 0:
+                    set mesh_color to mf_a
+                else:
+                    set mesh_color to mesh_color2
+                Structurally:
+                    Let a number be called mf_h
+                    set mf_h to mesh_size / mf_n
+                    set mesh_lx to -mf_h
+                    set mesh_lz to -mf_h
+                run mesh_vertex
+                set mesh_p to mesh_last
+                set mesh_lx to mf_h
+                run mesh_vertex
+                set mesh_q to mesh_last
+                set mesh_lz to mf_h
+                run mesh_vertex
+                set mesh_r to mesh_last
+                Structurally:
+                    set mesh_lx to -mf_h
+                run mesh_vertex
+                run mesh_quad
+            add 1 to mf_j
+        add 1 to mf_i
+    set mesh_color to mf_a
+
+
+routine cam_setup:
+    (call after changing the camera or the light: computes the camera axes, the pixel scale and the unit light vector)
+    Let numbers be called cs_cy, cs_sy, cs_cp, cs_sp and cs_l
+    if cam_focal is at most 0:
+        set cam_focal to 1.2
+    if cam_near is at most 0:
+        set cam_near to 0.05
+    set cs_cy to cosine of cam_yaw
+    set cs_sy to sine of cam_yaw
+    set cs_cp to cosine of cam_pitch
+    set cs_sp to sine of cam_pitch
+    Structurally:
+        set gx_fx to cs_sy * cs_cp
+        set gx_fy to cs_sp
+        set gx_fz to cs_cy * cs_cp
+        set gx_rx to cs_cy
+        set gx_ry to 0
+        set gx_rz to -cs_sy
+        set gx_ux to -cs_sy * cs_sp
+        set gx_uy to cs_cp
+        set gx_uz to -cs_cy * cs_sp
+        set gx_scale to cam_focal * gx_h / 2
+        set cs_l to square root of (light_x * light_x + light_y * light_y + light_z * light_z)
+    if cs_l is below 0.000001:
+        set light_x to 0.4
+        set light_y to 0.8
+        set light_z to -0.45
+        set cs_l to 1.0
+        Structurally:
+            set cs_l to square root of (light_x * light_x + light_y * light_y + light_z * light_z)
+    Structurally:
+        set light_x to light_x / cs_l
+        set light_y to light_y / cs_l
+        set light_z to light_z / cs_l
+
+routine gx_tri:
+    (draws the screen-space triangle (tr_x0, tr_y0, tr_i0), (tr_x1, ...), (tr_x2, ...) in colour gx_tc; tr_i is 1 / depth)
+    Let numbers be called gt_minx, gt_maxx, gt_miny, gt_maxy, gt_area, gt_px, gt_py, gt_w0, gt_w1, gt_w2, gt_iz, gt_i and gt_old
+    Structurally:
+        set gt_area to (tr_x1 - tr_x0) * (tr_y2 - tr_y0) - (tr_x2 - tr_x0) * (tr_y1 - tr_y0)
+    if absolute value of gt_area is above 0.000000001:
+        set gt_minx to tr_x0
+        if tr_x1 is below gt_minx:
+            set gt_minx to tr_x1
+        if tr_x2 is below gt_minx:
+            set gt_minx to tr_x2
+        set gt_maxx to tr_x0
+        if tr_x1 is above gt_maxx:
+            set gt_maxx to tr_x1
+        if tr_x2 is above gt_maxx:
+            set gt_maxx to tr_x2
+        set gt_miny to tr_y0
+        if tr_y1 is below gt_miny:
+            set gt_miny to tr_y1
+        if tr_y2 is below gt_miny:
+            set gt_miny to tr_y2
+        set gt_maxy to tr_y0
+        if tr_y1 is above gt_maxy:
+            set gt_maxy to tr_y1
+        if tr_y2 is above gt_maxy:
+            set gt_maxy to tr_y2
+        set gt_minx to floor of gt_minx
+        set gt_miny to floor of gt_miny
+        set gt_maxx to ceiling of gt_maxx
+        set gt_maxy to ceiling of gt_maxy
+        if gt_minx is below 0:
+            set gt_minx to 0
+        if gt_miny is below 0:
+            set gt_miny to 0
+        if gt_maxx is above gx_w - 1:
+            set gt_maxx to gx_w - 1
+        if gt_maxy is above gx_h - 1:
+            set gt_maxy to gx_h - 1
+        set gt_py to gt_miny
+        while gt_py is at most gt_maxy:
+            set gt_px to gt_minx
+            while gt_px is at most gt_maxx:
+                Structurally:
+                    Let numbers be called gt_cx and gt_cy
+                    set gt_cx to gt_px + 0.5
+                    set gt_cy to gt_py + 0.5
+                    set gt_w0 to ((tr_x1 - gt_cx) * (tr_y2 - gt_cy) - (tr_x2 - gt_cx) * (tr_y1 - gt_cy)) / gt_area
+                    set gt_w1 to ((tr_x2 - gt_cx) * (tr_y0 - gt_cy) - (tr_x0 - gt_cx) * (tr_y2 - gt_cy)) / gt_area
+                    set gt_w2 to 1 - gt_w0 - gt_w1
+                if gt_w0 is at least -0.000000001:
+                    if gt_w1 is at least -0.000000001:
+                        if gt_w2 is at least -0.000000001:
+                            Structurally:
+                                set gt_iz to gt_w0 * tr_i0 + gt_w1 * tr_i1 + gt_w2 * tr_i2
+                                set gt_i to gt_py * gx_w + gt_px
+                            load from gx_z at index gt_i into gt_old
+                            if gt_iz is above 0:
+                                Structurally:
+                                    Let a number be called gt_d
+                                    set gt_d to 1 / gt_iz
+                                if gt_d is below gt_old:
+                                    store gt_d in gx_z at index gt_i
+                                    store gx_tc in gx_col at index gt_i
+                add 1 to gt_px
+            add 1 to gt_py
+        add 1 to gx_tris
+
+routine gx_clip_near:
+    (clips the view-space triangle in gx_cin against the near plane; the polygon (3 or 4 points, or none) is left in gx_cout, gx_nout points)
+    Let numbers be called gn_i, gn_j, gn_ax, gn_ay, gn_az, gn_bx, gn_by, gn_bz, gn_da, gn_db and gn_t
+    set gx_nout to 0
+    set gn_i to 0
+    while gn_i is below 3:
+        set gn_j to (gn_i + 1) mod 3
+        load from gx_cin at index gn_i * 3 into gn_ax
+        load from gx_cin at index gn_i * 3 + 1 into gn_ay
+        load from gx_cin at index gn_i * 3 + 2 into gn_az
+        load from gx_cin at index gn_j * 3 into gn_bx
+        load from gx_cin at index gn_j * 3 + 1 into gn_by
+        load from gx_cin at index gn_j * 3 + 2 into gn_bz
+        Structurally:
+            set gn_da to gn_az - cam_near
+            set gn_db to gn_bz - cam_near
+        if gn_da is at least 0:
+            store gn_ax in gx_cout at index gx_nout * 3
+            store gn_ay in gx_cout at index gx_nout * 3 + 1
+            store gn_az in gx_cout at index gx_nout * 3 + 2
+            add 1 to gx_nout
+        set gn_t to 0
+        if gn_da is at least 0:
+            if gn_db is below 0:
+                set gn_t to 1
+        if gn_da is below 0:
+            if gn_db is at least 0:
+                set gn_t to 1
+        if gn_t is 1:
+            Structurally:
+                set gn_t to gn_da / (gn_da - gn_db)
+                store gn_ax + (gn_bx - gn_ax) * gn_t in gx_cout at index gx_nout * 3
+                store gn_ay + (gn_by - gn_ay) * gn_t in gx_cout at index gx_nout * 3 + 1
+                store cam_near in gx_cout at index gx_nout * 3 + 2
+            add 1 to gx_nout
+        add 1 to gn_i
+
+routine gx_draw_view_tri:
+    (clips and draws the view-space triangle in gx_cin in colour gx_tc)
+    Let numbers be called gv_k, gv_m, gv_x, gv_y and gv_z
+    run gx_clip_near
+    set gv_k to 1
+    while gv_k is below gx_nout - 1:
+        set gv_m to 0
+        while gv_m is below 3:
+            if gv_m is 0:
+                set gv_z to 0
+            if gv_m is 1:
+                set gv_z to gv_k
+            if gv_m is 2:
+                set gv_z to gv_k + 1
+            load from gx_cout at index gv_z * 3 into gv_x
+            load from gx_cout at index gv_z * 3 + 1 into gv_y
+            load from gx_cout at index gv_z * 3 + 2 into gv_z
+            Structurally:
+                set gv_x to gx_w / 2 + gv_x / gv_z * gx_scale
+                set gv_y to gx_h / 2 - gv_y / gv_z * gx_scale
+                set gv_z to 1 / gv_z
+            if gv_m is 0:
+                set tr_x0 to gv_x
+                set tr_y0 to gv_y
+                set tr_i0 to gv_z
+            if gv_m is 1:
+                set tr_x1 to gv_x
+                set tr_y1 to gv_y
+                set tr_i1 to gv_z
+            if gv_m is 2:
+                set tr_x2 to gv_x
+                set tr_y2 to gv_y
+                set tr_i2 to gv_z
+            add 1 to gv_m
+        run gx_tri
+        add 1 to gv_k
+
+routine render_scene:
+    (draws every triangle of the mesh: culling, Lambert light, near clipping, z-buffer; call cam_setup first)
+    Let numbers be called rs_f, rs_b, rs_c, rs_k, rs_ax, rs_ay, rs_az, rs_bx, rs_by, rs_bz, rs_cx, rs_cy, rs_cz, rs_nx, rs_ny, rs_nz, rs_l, rs_face, rs_s, rs_r, rs_g, rs_bl, rs_dx, rs_dy and rs_dz
+    set rs_f to 0
+    while rs_f is below mesh_nf:
+        Structurally:
+            set rs_b to rs_f * 4
+        load from mesh_f at index rs_b into rs_c
+        load from mesh_f at index rs_b + 1 into rs_k
+        load from mesh_f at index rs_b + 2 into rs_face
+        load from mesh_f at index rs_b + 3 into gx_tc
+        Structurally:
+            set rs_b to rs_c * 3
+        load from mesh_v at index rs_b into rs_ax
+        load from mesh_v at index rs_b + 1 into rs_ay
+        load from mesh_v at index rs_b + 2 into rs_az
+        Structurally:
+            set rs_b to rs_k * 3
+        load from mesh_v at index rs_b into rs_bx
+        load from mesh_v at index rs_b + 1 into rs_by
+        load from mesh_v at index rs_b + 2 into rs_bz
+        Structurally:
+            set rs_b to rs_face * 3
+        load from mesh_v at index rs_b into rs_cx
+        load from mesh_v at index rs_b + 1 into rs_cy
+        load from mesh_v at index rs_b + 2 into rs_cz
+        Structurally:
+            set rs_nx to (rs_by - rs_ay) * (rs_cz - rs_az) - (rs_bz - rs_az) * (rs_cy - rs_ay)
+            set rs_ny to (rs_bz - rs_az) * (rs_cx - rs_ax) - (rs_bx - rs_ax) * (rs_cz - rs_az)
+            set rs_nz to (rs_bx - rs_ax) * (rs_cy - rs_ay) - (rs_by - rs_ay) * (rs_cx - rs_ax)
+            set rs_l to square root of (rs_nx * rs_nx + rs_ny * rs_ny + rs_nz * rs_nz)
+            set rs_s to rs_nx * (cam_x - rs_ax) + rs_ny * (cam_y - rs_ay) + rs_nz * (cam_z - rs_az)
+        set rs_dx to 1
+        if rs_s is below 0:
+            if gx_cull is 1:
+                set rs_dx to 0
+        if rs_l is above 0.000000001:
+            if rs_dx is 1:
+                Structurally:
+                    set rs_dy to rs_nx * light_x + rs_ny * light_y + rs_nz * light_z
+                    set rs_dz to rs_dy / rs_l
+                if rs_s is below 0:
+                    set rs_dz to -rs_dz
+                if rs_dz is below 0:
+                    set rs_dz to 0
+                Structurally:
+                    set rs_dz to light_ambient + (1 - light_ambient) * rs_dz
+                    set rs_r to floor of (gx_tc / 65536)
+                    set rs_g to floor of ((gx_tc - rs_r * 65536) / 256)
+                    set rs_bl to gx_tc - rs_r * 65536 - rs_g * 256
+                    set gx_tc to floor of (rs_r * rs_dz) * 65536 + floor of (rs_g * rs_dz) * 256 + floor of (rs_bl * rs_dz)
+                    store (rs_ax - cam_x) * gx_rx + (rs_ay - cam_y) * gx_ry + (rs_az - cam_z) * gx_rz in gx_cin at index 0
+                    store (rs_ax - cam_x) * gx_ux + (rs_ay - cam_y) * gx_uy + (rs_az - cam_z) * gx_uz in gx_cin at index 1
+                    store (rs_ax - cam_x) * gx_fx + (rs_ay - cam_y) * gx_fy + (rs_az - cam_z) * gx_fz in gx_cin at index 2
+                    store (rs_bx - cam_x) * gx_rx + (rs_by - cam_y) * gx_ry + (rs_bz - cam_z) * gx_rz in gx_cin at index 3
+                    store (rs_bx - cam_x) * gx_ux + (rs_by - cam_y) * gx_uy + (rs_bz - cam_z) * gx_uz in gx_cin at index 4
+                    store (rs_bx - cam_x) * gx_fx + (rs_by - cam_y) * gx_fy + (rs_bz - cam_z) * gx_fz in gx_cin at index 5
+                    store (rs_cx - cam_x) * gx_rx + (rs_cy - cam_y) * gx_ry + (rs_cz - cam_z) * gx_rz in gx_cin at index 6
+                    store (rs_cx - cam_x) * gx_ux + (rs_cy - cam_y) * gx_uy + (rs_cz - cam_z) * gx_uz in gx_cin at index 7
+                    store (rs_cx - cam_x) * gx_fx + (rs_cy - cam_y) * gx_fy + (rs_cz - cam_z) * gx_fz in gx_cin at index 8
+                run gx_draw_view_tri
+        add 1 to rs_f

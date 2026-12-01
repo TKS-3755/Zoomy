@@ -1,15 +1,7 @@
 include nocalc's core
 
 (NoCalc extra: more functions and array routines. Inputs and outputs are plain variables: scalar results land in ex_val.)
-Let a number be called ex_val
-Let a number be called ex_x
-Let a number be called ex_y
-Let a number be called ex_a
-Let a number be called ex_b
-Let a number be called ex_m
-Let a number be called ex_k
-Let a number be called ex_n
-Let a number be called ex_h
+Let numbers be called ex_val, ex_x, ex_y, ex_a, ex_b, ex_m, ex_k, ex_n and ex_h
 
 routine exp_fn:
     (ex_val = e ^ x)
@@ -18,8 +10,7 @@ routine exp_fn:
 
 routine hypot:
     (ex_val = sqrt(ex_x^2 + ex_y^2), without overflow for big values)
-    Let a number be called hp_a
-    Let a number be called hp_b
+    Let numbers be called hp_a and hp_b
     set hp_a to absolute value of ex_x
     set hp_b to absolute value of ex_y
     if hp_a is less than hp_b:
@@ -107,9 +98,7 @@ routine factorial_fn:
 
 routine gcd_fn:
     (ex_val = greatest common divisor of the whole numbers ex_a and ex_b)
-    Let a number be called gc_a
-    Let a number be called gc_b
-    Let a number be called gc_t
+    Let numbers be called gc_a, gc_b and gc_t
     set gc_a to absolute value of ex_a
     set gc_b to absolute value of ex_b
     while gc_b is greater than 0.0:
@@ -121,11 +110,7 @@ routine gcd_fn:
 
 routine sort_array:
     (sorts the first 'size' numbers of arr, smallest first)
-    Let a number be called so_i
-    Let a number be called so_j
-    Let a number be called so_key
-    Let a number be called so_cur
-    Let a number be called so_go
+    Let numbers be called so_i, so_j, so_key, so_cur and so_go
     set so_i to 1.0
     while so_i is less than size:
         load from arr at index so_i into so_key
@@ -147,9 +132,7 @@ routine sort_array:
 routine median:
     (ex_val = median of the first 'size' numbers of arr; arr is left sorted)
     run sort_array
-    Let a number be called md_h
-    Let a number be called md_a
-    Let a number be called md_b
+    Let numbers be called md_h, md_a and md_b
     Structurally:
         set md_h to floor of (size / 2.0)
     load from arr at index md_h into md_a
@@ -162,9 +145,7 @@ routine median:
 
 routine cumsum:
     (result_arr[i] = arr[0] + ... + arr[i])
-    Let a number be called cu_i
-    Let a number be called cu_t
-    Let a number be called cu_s
+    Let numbers be called cu_i, cu_t and cu_s
     set cu_s to 0.0
     set cu_i to 0.0
     while cu_i is less than size:
@@ -175,12 +156,7 @@ routine cumsum:
 
 routine matmul:
     (result_arr = arr * arr2 where arr is ex_m rows by ex_k columns and arr2 is ex_k by ex_n, all row by row)
-    Let a number be called mm_i
-    Let a number be called mm_j
-    Let a number be called mm_l
-    Let a number be called mm_s
-    Let a number be called mm_a
-    Let a number be called mm_b
+    Let numbers be called mm_i, mm_j, mm_l, mm_s, mm_a and mm_b
     set mm_i to 0.0
     while mm_i is less than ex_m:
         set mm_j to 0.0
@@ -189,8 +165,7 @@ routine matmul:
             set mm_l to 0.0
             while mm_l is less than ex_k:
                 Structurally:
-                    Let a number be called mm_ia
-                    Let a number be called mm_ib
+                    Let numbers be called mm_ia and mm_ib
                     set mm_ia to mm_i * ex_k + mm_l
                     set mm_ib to mm_l * ex_n + mm_j
                 load from arr at index mm_ia into mm_a
@@ -207,8 +182,7 @@ routine matmul:
 
 routine polyval:
     (ex_val = polynomial at x; the 'size' coefficients in arr go from the highest power down, like numpy.polyval)
-    Let a number be called pv_i
-    Let a number be called pv_c
+    Let numbers be called pv_i and pv_c
     set ex_val to 0.0
     set pv_i to 0.0
     while pv_i is less than size:
@@ -219,11 +193,7 @@ routine polyval:
 
 routine poly_integral:
     (ex_val = the exact integral of that polynomial from 'start' to 'end')
-    Let a number be called pi_i
-    Let a number be called pi_c
-    Let a number be called pi_p
-    Let a number be called pi_lo
-    Let a number be called pi_hi
+    Let numbers be called pi_i, pi_c, pi_p, pi_lo and pi_hi
     set ex_val to 0.0
     set pi_i to 0.0
     while pi_i is less than size:
@@ -237,9 +207,7 @@ routine poly_integral:
 
 routine trapezoid:
     (ex_val = the area under the 'size' samples in arr that lie ex_h apart)
-    Let a number be called tz_i
-    Let a number be called tz_a
-    Let a number be called tz_b
+    Let numbers be called tz_i, tz_a and tz_b
     set ex_val to 0.0
     set tz_i to 1.0
     while tz_i is less than size:
@@ -251,12 +219,7 @@ routine trapezoid:
 
 routine newton_root:
     (finds a root of the polynomial in arr by Newton's method, starting at x; the answer is in ex_val)
-    Let a number be called nr_it
-    Let a number be called nr_f
-    Let a number be called nr_d
-    Let a number be called nr_i
-    Let a number be called nr_c
-    Let a number be called nr_p
+    Let numbers be called nr_it, nr_f, nr_d, nr_i, nr_c and nr_p
     set nr_it to 0.0
     while nr_it is less than 100.0:
         set nr_f to 0.0
