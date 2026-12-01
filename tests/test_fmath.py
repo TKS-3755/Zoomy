@@ -39,4 +39,4 @@ for g, w in zip(got, want):
 py = subprocess.run([sys.executable, os.path.join(ROOT, "zoomy.py"), src, "--python", "--run"], capture_output=True, text=True).stdout.split()
 if len(py) != len(vals) or max(abs(float(a) - b) / max(abs(b), 1.0) for a, b in zip(py, vals)) > 1e-11:
     fails += 1; print("FAIL native and Python backends differ")
-print("fmath: %d failures" % fails); sys.exit(1 if fails else 0)
+print("%d failures (native float math)" % fails); sys.exit(1 if fails else 0)
