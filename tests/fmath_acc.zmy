@@ -1,0 +1,17 @@
+(Prints sine, cosine, tangent, arctangent, ln and exp of a grid of numbers, each scaled so that 15+ digits show; tests/test_fmath.py compares with Python's math module.)
+Let numbers be called i, x, z, w and v
+action start:
+    set i to 0
+    while i is below 3000:
+        Structurally:
+            set x to i * 0.0137 - 20.0
+            set z to (i + 1) * 0.37
+            set w to x / 4.0
+        Structurally:
+            print (sine of x) * 1e14
+            print (cosine of x) * 1e14
+            print (tangent of x) * 1e11
+            print (arctangent of (x * 3.0)) * 1e14
+            print (natural log of z) * 1e14
+            print (exp of w) * 1e12
+        set i to i + 1
