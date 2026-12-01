@@ -2971,6 +2971,29 @@ class Program:
             text = f.read()
         self.stmts = self.stmts + self._load_text(text, path, HERE)
 
+    def _add_float_math(self):
+        """Zoomy 8.1: sine, cosine, tangent, arctangent, natural log and exp of a float become calls of zoomy_fmath.zmy so that the
+        program can compile natively / to WebAssembly.  Returns an undo function (used when the program turns out not to be native anyway:
+        the Python backend keeps using Python's math module)."""
+        found = []
+        for s in all_stmts(self.stmts):
+            for e in stmt_exprs(s):
+                walk(e, lambda x: found.append(x) if x[0] == "fn" and x[1] in FM_MATH else None)
+        if not found:
+            return None
+        saved = [(x, list(x)) for x in found]; old_stmts = self.stmts
+        for x in found:
+            x[:] = ["call", ["var", FM_MATH[x[1]]], x[2], []]
+        path = os.path.join(HERE, "zoomy_fmath.zmy")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        self.stmts = self.stmts + self._load_text(text, path, HERE)
+        def undo():
+            for x, orig in saved:
+                x[:] = orig
+            self.stmts = old_stmts
+        return undo
+
     def _decide_numbers(self):
         """integers or floats: the command line wins over the file; the default is floats"""
         cli = {True: "int", False: "float"}.get(self.ints_cli, self.ints_cli)
@@ -2979,8 +3002,11 @@ class Program:
         self.uns = mode == "uint"
         self.big = mode == "big"
         self.bd = mode == "bigdec"                  # Zoomy 7: Big Decimals, 1024-bit binary floating point
+        self.fm_undo = None
         if self.bd:
             self._add_bd_math()
+        elif not self.ints and not self.big:
+            self.fm_undo = self._add_float_math()
         self._fold_constants()
         bitops = []
         for s in all_stmts(self.stmts):
@@ -3042,6 +3068,9 @@ class Program:
                 names[s[2]] = s
         self.funcs = names
         self.native_ok = self.native_ok and self._native_analysis() and self._native_block(self.stmts) and self._char_vars_ok()
+        if self.fm_undo and not self.native_ok:         # not a native program anyway: Python's own math functions are better
+            self.fm_undo(); self.fm_undo = None
+            self.native_ok = False
         self.big_native_ok = (self.big or self.bd) and self.native_ok     # Big Numbers / Big Decimals: may be lowered onto the machine-code / WebAssembly compilers
         if self.big or self.bd:
             self.native_ok = False                                # (the compilers themselves only know 64-bit numbers)
@@ -3338,6 +3367,7 @@ FN_TEMPLATES = {
 }
 BD_FN_TEMPLATES = {"sqrt": "_bd_sqrt({0})", "floor": "_bd_floor({0})", "ceil": "_bd_ceil({0})", "round": "_bd_round({0})",
                    "rem": "_bd_rem({0}, {1})", "first": "_zix({0}, 0)", "count": "(({1}).count({0}))"}
+FM_MATH = {"sin": "fm_sin", "cos": "fm_cos", "tan": "fm_tan", "atan": "fm_atan", "ln": "fm_ln", "exp": "fm_exp"}
 BD_MATH = {"sin": "bdm_sin", "cos": "bdm_cos", "tan": "bdm_tan", "atan": "bdm_atan", "ln": "bdm_ln", "exp": "bdm_exp"}
 BD_NO_FN = {"rounded", "format"}
 INT_FN_TEMPLATES = {"sqrt": "_zisqrt({0})", "floor": "{0}", "ceil": "{0}", "round": "{0}", "rem": "_zirem({0}, {1})",
