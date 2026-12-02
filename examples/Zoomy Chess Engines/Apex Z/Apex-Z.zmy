@@ -8689,6 +8689,7 @@ routine uci_go:
     Let a number be called alloc
     Let a number be called hard
     Let a number be called limit
+    Let a number be called gn
     Let a number be called slot
     Let a number be called book_mv
     Let a number be called kind
@@ -8699,6 +8700,7 @@ routine uci_go:
     set mtg to 0
     set mt to 0
     set dp to 0
+    set gn to 0
     while tok_end is 0:
         run read_token
         if tok_end is 0 and tok_isnum is 0:
@@ -8724,6 +8726,9 @@ routine uci_go:
             else if tok_hash is 1761699212:
                 run read_token
                 set dp to tok_num
+            else if tok_hash is 434004152:
+                run read_token
+                set gn to tok_num
     set mytime to wt
     set myinc to wi
     if uside is -1:
@@ -8766,6 +8771,9 @@ routine uci_go:
         set soft_stop to search_start + floor of (alloc * 45 / 100)
         set soft_ms to floor of (alloc * 45 / 100)
         set hard_ms to hard
+    if gn is greater than 0:
+        set hard_nodes to gn                  (go nodes N: stop after N nodes on the main thread; use Threads 1 for a repeatable search)
+        set limit to 20
     if dp is greater than 0:
         set limit to dp
     if limit is greater than 20:
