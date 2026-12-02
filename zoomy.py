@@ -721,7 +721,7 @@ class Asm:
 
     # -- workers (Zoomy 5.5): shared memory and processes ----------------------------------
     W_OPS = {
-        "xor edi, edi": b'\x31\xff', "mov edx, 3": b'\xba\x03\x00\x00\x00', "mov r10d, 33": b'\x41\xba\x21\x00\x00\x00',
+        "xor edi, edi": b'\x31\xff', "mov edx, 3": b'\xba\x03\x00\x00\x00', "mov r10d, 33": b'\x41\xba\x21\x00\x00\x00', "mov r10d, 16417": b'\x41\xba\x21\x40\x00\x00',
         "mov r8, -1": b'\x49\xc7\xc0\xff\xff\xff\xff', "xor r9d, r9d": b'\x45\x31\xc9', "mov r15, rax": b'\x49\x89\xc7',
         "mov esi, 9": b'\xbe\x09\x00\x00\x00', "mov rdi, -1": b'\x48\xc7\xc7\xff\xff\xff\xff',
         "mov rdi, rax": b'\x48\x89\xc7', "mov rsi, rax": b'\x48\x89\xc6', "xor esi, esi": b'\x31\xf6', "xor edx, edx": b'\x31\xd2', "xor r10d, r10d": b'\x45\x31\xd2',
@@ -733,12 +733,12 @@ class Asm:
     def shared_prologue(self):
         """mmap(0, @SHARED@, READ|WRITE, SHARED|ANONYMOUS, -1, 0) -> r15 (every forked worker sees the same pages)"""
         self.w("xor edi, edi")
-        self.code += b'\xbe'
+        self.code += b'\x48\xbe'                     # mov rsi, imm64: the region may be bigger than 4 GB
         self.shared_patch = len(self.code)
-        self.code += b'\0\0\0\0'
-        self.text.append("    mov esi, @SHARED@")
+        self.code += b'\0\0\0\0\0\0\0\0'
+        self.text.append("    mov rsi, @SHARED@")
         self.w("mov edx, 3")
-        self.w("mov r10d, 33")
+        self.w("mov r10d, 16417")                      # MAP_SHARED | MAP_ANONYMOUS | MAP_NORESERVE
         self.w("mov r8, -1")
         self.w("xor r9d, r9d")
         self.mov_eax(9)
@@ -747,7 +747,7 @@ class Asm:
 
     def patch_shared(self, nbytes):
         if getattr(self, "shared_patch", None) is not None:
-            self.code[self.shared_patch:self.shared_patch + 4] = struct.pack('<I', nbytes)
+            self.code[self.shared_patch:self.shared_patch + 8] = struct.pack('<Q', nbytes)
             self.text = [ln.replace("@SHARED@", str(nbytes)) for ln in self.text]
 
     def mov_esi(self, v):
@@ -1068,6 +1068,14 @@ class Compiler:
             raise ZoomyError(f"array '{name}' is used before 'allocate array {name} with N slots'", node.file, node.line)
         return self.arrays[name]
 
+    def _place_big(self, name, size, node):
+        """an array in the mmap'd region. Addresses are [r15 + index*8 + start] with a 32-bit start, so every array must START
+        below 2 GB; the region itself can be as big as the machine allows, so the last array may be far bigger than 2 GB."""
+        if 8 * self.sh_slots > (2 << 30) - 8:
+            raise ZoomyError("the arrays declared before this one already fill 2 GB; declare the biggest array last (only an array's start must lie below 2 GB)", node.file, node.line)
+        self.arrays[name] = (SharedOff(8 * self.sh_slots), size)
+        self.sh_slots += size
+
     def allocate(self, name, size, node, shared=False):
         self._check_name(name, node)
         if size < 1:
@@ -1079,17 +1087,11 @@ class Compiler:
                 raise ZoomyError(f"array '{name}' was already allocated with {self.arrays[name][1]} slots", node.file, node.line)
             return
         if shared:
-            self.arrays[name] = (SharedOff(8 * self.sh_slots), size)
-            self.sh_slots += size
-            if self.sh_slots * 8 > (2 << 30):
-                raise ZoomyError("the shared arrays need more than 2 GB", node.file, node.line)
+            self._place_big(name, size, node)
             return
         if (self.slots + size) * 8 > MAX_FRAME_BYTES and not self.uses_workers:
             # too big for the stack frame: keep it in the mmap'd region instead (no workers, so nothing is shared by accident)
-            self.arrays[name] = (SharedOff(8 * self.sh_slots), size)
-            self.sh_slots += size
-            if self.sh_slots * 8 > (2 << 30):
-                raise ZoomyError("the program's big arrays need more than 2 GB", node.file, node.line)
+            self._place_big(name, size, node)
             return
         self.slots += size
         self.arrays[name] = (-8 * self.slots, size)
@@ -1838,6 +1840,8 @@ class AstCompiler(Compiler):
             if e[1] == "len":
                 a.mov_ri(0, size)
             else:
+                if isinstance(base, SharedOff) and int(base) + 8 * (0 if e[1] == "first" else size - 1) >= (2 << 30) - 8:
+                    raise ZoomyError("'first of' / 'last of' an array that is bigger than 2 GB is not supported yet; use item N of it", None, None)
                 a.mem_load(0, SharedOff(int(base) + 8 * (0 if e[1] == "first" else size - 1)) if isinstance(base, SharedOff) else base + 8 * (0 if e[1] == "first" else size - 1))
         elif k == "fn" and e[1] == "rem":
             self.two_r(e[2][0], e[2][1])
@@ -2010,7 +2014,9 @@ class AstCompiler(Compiler):
         if key[0] == "num":
             v = int(key[1])
             if 0 <= v < size:
-                return SharedOff(int(base) + 8 * v) if isinstance(base, SharedOff) else base + 8 * v
+                if isinstance(base, SharedOff):
+                    return SharedOff(int(base) + 8 * v) if int(base) + 8 * v < (2 << 30) - 8 else None
+                return base + 8 * v
         return None
 
     def load_elem(self, name, key):
@@ -3427,6 +3433,7 @@ USAGE = """Usage: python3 zoomy.py <program.zmy> [options]      (Zoomy 8)
   --ints       use 64-bit integers instead of floats (same as 'from now on, use integers instead of floats' at the top)
   --unroll[=N] optimization: a 'for' with whole-number bounds written out and at most N repeats (default 16) is
                compiled as straight-line copies of its body (native backend; stop/skip inside keep the loop)
+  --heap-slots N  size of the native heap for text, lists and tables (default 100000000 slots; also ZOOMY_HEAP_SLOTS)
   --regs       optimization: keep the four most used variables in CPU registers (rbx, r12, r13, r14) instead of memory
   --unsigned   use unsigned 64-bit integers (same as 'from now on, use unsigned integers instead of floats' at the top)
   --big        use Big Numbers: whole numbers of 1024 bits (same as 'from now on, use Big Numbers instead of floats'; all backends)
@@ -3823,6 +3830,14 @@ def main(argv=None):
             except ValueError:
                 print(f"[Error] --unroll=N needs a whole number, like --unroll=16")
                 return 1
+        elif arg == "--heap-slots" or arg.startswith("--heap-slots="):
+            val = arg.split("=", 1)[1] if "=" in arg else (argv[i + 1] if i + 1 < len(argv) else "")
+            if "=" not in arg:
+                i += 1                                      # consumed the next word
+            if not val.isdigit() or not 1000000 <= int(val) <= 268000000:
+                print("[Error] --heap-slots N needs a whole number from 1,000,000 to 268,000,000 (the default is 100,000,000)")
+                return 1
+            os.environ["ZOOMY_HEAP_SLOTS"] = val
         elif arg == "--regs":
             global REGS
             REGS = True

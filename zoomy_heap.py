@@ -13,6 +13,22 @@ import zoomy_py
 from zoomy_py import ZoomyError, all_stmts
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_HEAP_SLOTS = 100000000
+
+
+def heap_slots():
+    """slots in the native heap for text, lists and tables (default 100,000,000 = 800 MB of address space per array; only used pages take memory)"""
+    try:
+        return min(268000000, max(1000000, int(os.environ.get("ZOOMY_HEAP_SLOTS", DEFAULT_HEAP_SLOTS))))     # both arrays must start below 2 GB
+    except ValueError:
+        return DEFAULT_HEAP_SLOTS
+
+
+def gc_start():
+    """the collector first runs when this many slots are used: 24% of the heap (24,000,000 slots by default)"""
+    return heap_slots() * 24 // 100
+
+
 LIB_FILE = os.environ.get("ZOOMY_HEAP_LIB") or os.path.join(HERE, "zoomy_heap.zmy")
 LIB_LITS = ["nan", "inf", "-inf", "0", "e", "empty table", "table with ", " and ", " as ", "yes", "no", "[", "]", ", ", "\"",
             "e-", "e+", "nothing", "\\\\", "\\\"", "\\n", "\\t", "empty list"]
@@ -93,9 +109,20 @@ def library():
     global _LIB
     if _LIB is None:
         path = LIB_FILE
+        if heap_slots() != DEFAULT_HEAP_SLOTS:        # ZOOMY_HEAP_SLOTS=N or --heap-slots N: a smaller or bigger native heap
+            import tempfile
+            text = open(path, encoding="utf-8").read()
+            text = text.replace(f"{DEFAULT_HEAP_SLOTS} slots", f"{heap_slots()} slots")
+            text = text.replace("99999990", str(heap_slots() - 10))
+            text = text.replace("if i is below 24000000:\n            set i to 24000000", f"if i is below {gc_start()}:\n            set i to {gc_start()}")
+            tmp = tempfile.NamedTemporaryFile("w", suffix=".zmy", delete=False, encoding="utf-8")
+            tmp.write(text)
+            tmp.close()
+            path = tmp.name
         if os.environ.get("ZOOMY_GC_STRESS"):         # tests: collect at every safe point
             import tempfile
             text = open(path, encoding="utf-8").read()
+            text = text.replace(f"if i is below {gc_start()}:\n            set i to {gc_start()}", "if i is below 0:\n            set i to 0")
             text = text.replace("if i is below 24000000:\n            set i to 24000000", "if i is below 0:\n            set i to 0")
             tmp = tempfile.NamedTemporaryFile("w", suffix=".zmy", delete=False, encoding="utf-8")
             tmp.write(text)
@@ -1098,7 +1125,7 @@ class Lower:
                 init.append(["set", 1, mem(num(addr + 1 + i)), num(ord(ch))])
         init[0] = ["set", 1, mem(num(1)), num(self.pool_end)]
         init.append(["set", 1, mem(num(6)), num(self.pool_end)])
-        init.append(["set", 1, mem(num(3)), num(self.pool_end + (0 if os.environ.get("ZOOMY_GC_STRESS") else 24000000))])
+        init.append(["set", 1, mem(num(3)), num(self.pool_end + (0 if os.environ.get("ZOOMY_GC_STRESS") else gc_start()))])
         if self.pool_end > 3_000_000:
             raise Unsupported("too much literal text")
         return library() + out_defs + init + main
