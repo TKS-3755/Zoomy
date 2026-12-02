@@ -60,6 +60,10 @@ Create an array named u_took with 72 slots
 Create an array named u_ep with 72 slots
 Create an array named u_special with 72 slots
 Create an array named u_hash with 72 slots
+Create an array named u_phash with 72 slots
+(correction history: how far the search result tends to be from the static evaluation, per side and pawn structure; in 1/256 cp)
+Create a shared array named corr_hist with 32768 slots
+Create a shared array named corr_stat with 8 slots
 Create an array named u_castle with 288 slots
 
 (--- Opening book (loaded from apexz_book.txt) ---)
@@ -180,7 +184,7 @@ Let a number be called qmode
 (1 = all pruning on, 0 = plain alpha-beta)
 Let a number be called pruning
 (the position's hash, kept up to date by apply_move and undo_move)
-Let a number be called hash_pieces
+Let numbers be called hash_pieces and pawn_hash
 Let a number be called game_n
 (see feature)
 Let a number be called feat
@@ -2815,7 +2819,7 @@ define evaluate_q with side and alpha and beta:
 (A number that identifies the position  - pieces, castling rights, en passant,)
 (who moves.  Sums of random numbers stay exact in a Zoomy number.)
 define scan_hash:
-    Let a number be called total
+    Let numbers be called total and ptotal
     Let a number be called sq
     Let a number be called piece
     for r from 0 to 7:
@@ -2824,6 +2828,9 @@ define scan_hash:
             set piece to item sq of board
             if piece is not 0:
                 add item (((piece + 6) * 120) + sq) of zob to total
+                if piece is 1 or piece is -1:
+                    add item (((piece + 6) * 120) + sq) of zob to ptotal
+    set pawn_hash to ptotal
     give back total
 
 (The key of the current position: the piece hash plus castling rights, en passant)
@@ -2916,6 +2923,15 @@ define apply_move with ply and src and dst:
     set item ply of u_special to special
     (keep the piece hash up to date)
     set item ply of u_hash to hash_pieces
+    set item ply of u_phash to pawn_hash
+    if kind is 1:
+        subtract item (((moving + 6) * 120) + src) of zob from pawn_hash
+        if final is moving:
+            add item (((final + 6) * 120) + dst) of zob to pawn_hash
+    if took is 1 or took is -1:
+        subtract item (((took + 6) * 120) + dst) of zob from pawn_hash
+    if special is 3:
+        subtract item ((((0 - moving) + 6) * 120) + dst - (10 * moving)) of zob from pawn_hash
     subtract item (((moving + 6) * 120) + src) of zob from hash_pieces
     if took is not 0:
         subtract item (((took + 6) * 120) + dst) of zob from hash_pieces
@@ -2980,6 +2996,7 @@ define undo_move with ply and src and dst:
         set item (dst - (10 * moving)) of board to -1 * moving
     set ep_sq to item ply of u_ep
     set hash_pieces to item ply of u_hash
+    set pawn_hash to item ply of u_phash
     for i from 0 to 3:
         set item i of castle to item ((ply * 4) + i) of u_castle
     set nn_cur to ply
@@ -3100,7 +3117,7 @@ define see with src and dst:
     give back item 0 of see_g
 
 define quiesce with ply and alpha and beta and side:
-    Let a number be called stand
+    Let numbers be called stand and corr_q
     Let a number be called count
     Let a number be called base
     Let a number be called slot
@@ -3112,6 +3129,12 @@ define quiesce with ply and alpha and beta and side:
     add 1 to nodes
     set nn_stm to side
     set stand to side * evaluate_q(side, alpha, beta)
+    if feature(1073741824) is 1 and feature(536870912) is 1:
+        (the same pawn-structure correction as in the main search, so leaves and pruning agree)
+        set corr_q to pawn_hash mod 16384
+        if side is -1:
+            add 16384 to corr_q
+        add floor of ((item corr_q of corr_hist) / 256) to stand
     if ply is at least max_ply:
         give back stand
     if stand is at least beta:
@@ -5662,7 +5685,7 @@ define search with ply and depth and alpha and beta and side and nullok:
     Let a number be called pc_i
     Let a number be called pc_base
     Let a number be called pc_mv
-    Let a number be called sv
+    Let numbers be called sv, corr_i, raw_stand and best_q
     add 1 to nodes
     if aborted is 1:
         give back 0
@@ -5775,9 +5798,17 @@ define search with ply and depth and alpha and beta and side and nullok:
     set stand to 0
     set improving to 0
     set item ply of ev_stack to -1000000
+    set raw_stand to -1000000
     if checked is 0 and ply is greater than 1 and pruning is not 0:
         set nn_stm to side
         set stand to side * evaluate()
+        set raw_stand to stand
+        if feature(536870912) is 1:
+            (correction history: add what the search has learned about positions with this pawn structure)
+            set corr_i to pawn_hash mod 16384
+            if side is -1:
+                add 16384 to corr_i
+            add floor of ((item corr_i of corr_hist) / 256) to stand
         set item ply of ev_stack to stand
         set rfp_d to 3
         set rfp_m to 120
@@ -5879,6 +5910,7 @@ define search with ply and depth and alpha and beta and side and nullok:
     set base to (ply - 1) * 256
     set best to -999999
     set best_move to 0
+    set best_q to 1
     set played to 0
     set stage to 0
     set mi to 0
@@ -6089,6 +6121,7 @@ define search with ply and depth and alpha and beta and side and nullok:
         if score is greater than best:
             set best to score
             set best_move to (src * 128) + dst
+            set best_q to quiet
             if ply is 1:
                 set best_from to src
                 set best_to to dst
@@ -6132,6 +6165,30 @@ define search with ply and depth and alpha and beta and side and nullok:
         if checked is 1:
             give back ply - 80000
         give back 0
+
+    (--- learn from the result: correction history ---)
+    if feature(536870912) is 1 and aborted is 0 and checked is 0 and raw_stand is greater than -900000 and best_q is 1 and item ply of excl is 0:
+        if best is greater than -70000 and best is less than 70000 and not (best is at least beta0 and best is at most stand) and not (best is at most alpha0 and best is at least stand):
+            set sv to best - raw_stand
+            add 1 to item 0 of corr_stat
+            add absolute value of sv to item 1 of corr_stat
+            add absolute value of (best - stand) to item 2 of corr_stat
+            if sv is greater than 200:
+                set sv to 200
+            if sv is less than -200:
+                set sv to -200
+            set corr_i to pawn_hash mod 16384
+            if side is -1:
+                add 16384 to corr_i
+            set hslot to depth + 1
+            if hslot is greater than 16:
+                set hslot to 16
+            set sv to floor of ((((item corr_i of corr_hist) * (256 - hslot)) + (sv * 256 * hslot)) / 256)
+            if sv is greater than 25600:
+                set sv to 25600
+            if sv is less than -25600:
+                set sv to -25600
+            set item corr_i of corr_hist to sv
 
     (--- remember the result ---)
     if depth is at least 2 and use(1) is 1 and best is greater than -70000 and best is less than 70000 and item ply of excl is 0:
@@ -8404,7 +8461,7 @@ routine uci_hello:
     print "option name Threads type spin default ", ncores, " min 1 max 1024"
     print "option name OwnBook type check default true"
     print "option name Hash type spin default 64 min 1 max 256"
-    print "option name Features type spin default 21233615 min 0 max 536870911"
+    print "option name Features type spin default 21233615 min 0 max 2147483647"
     print "option name SyzygyPath type string default <empty>"
     print "option name SyzygyProbeDepth type spin default 1 min 1 max 100"
     print "option name SyzygyProbeLimit type spin default 7 min 0 max 7"
@@ -8801,6 +8858,8 @@ routine uci_go:
     if best_from is 0:
         print "bestmove 0000"
     else:
+        if feature(536870912) is 1 and item 0 of corr_stat is greater than 0:
+            print "info string correction n ", item 0 of corr_stat, " mean |search - raw eval| ", floor of (item 1 of corr_stat * 100 / item 0 of corr_stat), " /100 cp, |search - corrected| ", floor of (item 2 of corr_stat * 100 / item 0 of corr_stat), " /100 cp"
         write "bestmove "
         call show_square with best_from
         call show_square with best_to

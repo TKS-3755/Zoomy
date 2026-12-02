@@ -47,3 +47,10 @@ G. **ProbCut and multi-cut re-tune** (both exist and are off or marginal): tune 
 4. Ideas A, C, E (cheap, mostly parameters/logic), then B (needs logging + training), then D.
 5. Eval terms (section 4) in parallel with games because they use the other core's idle time.
 6. Every result goes in `depth_benchmark.md` or this file, including the ones that failed.
+
+## Results log (fixed nodes, 1 thread, `nnue/sprt.py`, colour-swapped pairs, base = Features 21233615)
+| experiment | Features bit | games | result | decision |
+|---|---|---|---|---|
+| 1.1 correction history, pruning only (pawn-keyed, per side, 16384 slots, weight min(depth+1,16)/256, cap 100 cp) | 536870912 | 2000 @20k nodes | -10.4 +- 12.4 | off |
+| 1.1b same, also in quiescence stand-pat | 536870912 + 1073741824 | 2000 @20k nodes | -0.5 +- 12.5 | neutral, off. Offline metric: mean abs(search - eval) fell from 29.2 to 23.9 cp (-18 %), but that did not become strength at this node count |
+Lesson: the correction must be applied everywhere the eval is used (leaves and pruning), otherwise the tree is inconsistent. 20k nodes is shallow for a table that has to learn; re-test at 100k+ nodes before discarding.
