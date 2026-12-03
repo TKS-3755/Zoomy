@@ -22,3 +22,10 @@ Thumbs.db
 # Apex-Z NNUE nets / training data
 *.nnue
 nnue/data/
+
+# Stray build/training output
+/md
+/data/
+work/
+*.zmy.txt
+*.svg.txt

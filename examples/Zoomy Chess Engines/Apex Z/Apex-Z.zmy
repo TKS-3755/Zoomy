@@ -2786,11 +2786,8 @@ define nn_copy with ply:
 
 define feature with bit:
     Let a number be called q
-    set q to feat
-    bitwise and q with bit
-    if q is not 0:
-        give back 1
-    give back 0
+    set q to floor of (feat / bit)
+    give back q mod 2
 
 define evaluate_hce:
     if feature(512) is 1:
@@ -2859,11 +2856,8 @@ define position_key with side:
 (plain alpha-beta with quiescence.  use gives 1 when a technique is on.)
 define use with bit:
     Let a number be called q
-    set q to pruning
-    bitwise and q with bit
-    if q is not 0:
-        give back 1
-    give back 0
+    set q to floor of (pruning / bit)
+    give back q mod 2
 
 (1 when side still has a knight, bishop, rook or queen.)
 define has_pieces with side:
