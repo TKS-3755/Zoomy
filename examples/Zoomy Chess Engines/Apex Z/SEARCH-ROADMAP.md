@@ -54,3 +54,6 @@ G. **ProbCut and multi-cut re-tune** (both exist and are off or marginal): tune 
 | 1.1 correction history, pruning only (pawn-keyed, per side, 16384 slots, weight min(depth+1,16)/256, cap 100 cp) | 536870912 | 2000 @20k nodes | -10.4 +- 12.4 | off |
 | 1.1b same, also in quiescence stand-pat | 536870912 + 1073741824 | 2000 @20k nodes | -0.5 +- 12.5 | neutral, off. Offline metric: mean abs(search - eval) fell from 29.2 to 23.9 cp (-18 %), but that did not become strength at this node count |
 Lesson: the correction must be applied everywhere the eval is used (leaves and pruning), otherwise the tree is inconsistent. 20k nodes is shallow for a table that has to learn; re-test at 100k+ nodes before discarding.
+| 1.2a expected-cut-node reduction +1 (is_cut flag flipped parent to child) | 2147483648 | 2000 @20k nodes | -9.6 +- 12.5 | off |
+| 1.2b reduce +1 when the TT move is a capture | 4294967296 | 2000 @20k nodes | about -3 +- 13 (see log) | off |
+Reading: the engine's reduction table has already been tuned against its own history/improving terms; extra textbook reductions do not add anything measurable here. The measurement floor at 2000 games is about +-12 Elo, so only effects bigger than that can be found: next, speed (nps), time management and eval terms, where gains are larger than +-12.

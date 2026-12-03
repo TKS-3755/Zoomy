@@ -61,6 +61,8 @@ Create an array named u_ep with 72 slots
 Create an array named u_special with 72 slots
 Create an array named u_hash with 72 slots
 Create an array named u_phash with 72 slots
+(is_cut: 1 when the node at this ply is expected to fail high (a cut node); flips from parent to child like in other engines)
+Create an array named is_cut with 80 slots
 (correction history: how far the search result tends to be from the static evaluation, per side and pawn structure; in 1/256 cp)
 Create a shared array named corr_hist with 32768 slots
 Create a shared array named corr_stat with 8 slots
@@ -5685,7 +5687,7 @@ define search with ply and depth and alpha and beta and side and nullok:
     Let a number be called pc_i
     Let a number be called pc_base
     Let a number be called pc_mv
-    Let numbers be called sv, corr_i, raw_stand and best_q
+    Let numbers be called sv, corr_i, raw_stand, best_q and my_cut
     add 1 to nodes
     if aborted is 1:
         give back 0
@@ -5727,6 +5729,9 @@ define search with ply and depth and alpha and beta and side and nullok:
     set beta0 to beta
     set nh to feature(8192)
     set ctx_at_c1 to item ply of ctx_at
+    set my_cut to item ply of is_cut
+    if ply is 1 or beta - alpha is greater than 1:
+        set my_cut to 0
     set nq to 0
     set nc to 0
 
@@ -5842,6 +5847,7 @@ define search with ply and depth and alpha and beta and side and nullok:
                     set nr to 2 + floor of (depth / 4) + floor of ((stand - beta) / 180)
                     if nr is greater than 2 + floor of (depth / 4) + 3:
                         set nr to 2 + floor of (depth / 4) + 3
+                set item (ply + 1) of is_cut to 1 - my_cut
                 set score to 0 - search(ply + 1, depth - 1 - nr, 0 - beta, 1 - beta, 0 - side, 0)
                 set nn_cur to ply
                 set ep_sq to saved_ep
@@ -5899,6 +5905,7 @@ define search with ply and depth and alpha and beta and side and nullok:
                 set item (ply + 1) of ctx_at to ctxm
                 set score to 0 - quiesce(ply + 1, 0 - rbeta, 1 - rbeta, 0 - side)
                 if score is at least rbeta:
+                    set item (ply + 1) of is_cut to 1 - my_cut
                     set score to 0 - search(ply + 1, depth - 4, 0 - rbeta, 1 - rbeta, 0 - side, 1)
                 call undo_move with ply and src and dst
                 if aborted is 1:
@@ -6061,6 +6068,7 @@ define search with ply and depth and alpha and beta and side and nullok:
         set item (ply + 1) of prev_move to (src * 128) + dst
         set item (ply + 1) of ctx_at to ctxm
         if played is 0:
+            set item (ply + 1) of is_cut to 1 - my_cut
             set score to 0 - search(ply + 1, depth - 1 + (sext * (1 - played)), 0 - beta, 0 - alpha, 0 - side, 1)
         else:
             set cut to 0
@@ -6098,6 +6106,16 @@ define search with ply and depth and alpha and beta and side and nullok:
                         set cut to depth - 2
                     if cut is less than 0:
                         set cut to 0
+                if feature(2147483648) is 1 and my_cut is 1:
+                    add 1 to cut
+                if feature(4294967296) is 1 and tt_best is not 0:
+                    if item (tt_best mod 128) of board is not 0:
+                        add 1 to cut
+                if feature(2147483648) is 1 or feature(4294967296) is 1:
+                    if cut is greater than depth - 2:
+                        set cut to depth - 2
+                    if cut is less than 1:
+                        set cut to 1
                 if feature(32) is 1:
                     set hslot to (src * 120) + dst
                     if item hslot of history is greater than 2500:
@@ -6108,10 +6126,13 @@ define search with ply and depth and alpha and beta and side and nullok:
                 set cut to 1
                 if depth is at least 6 and played is at least 8:
                     set cut to 2
+            set item (ply + 1) of is_cut to 1
             set score to 0 - search(ply + 1, depth - 1 - cut, 0 - alpha - 1, 0 - alpha, 0 - side, 1)
             if score is greater than alpha and cut is greater than 0:
+                set item (ply + 1) of is_cut to 1 - my_cut
                 set score to 0 - search(ply + 1, depth - 1, 0 - alpha - 1, 0 - alpha, 0 - side, 1)
             if score is greater than alpha and score is less than beta:
+                set item (ply + 1) of is_cut to 0
                 set score to 0 - search(ply + 1, depth - 1, 0 - beta, 0 - alpha, 0 - side, 1)
         call undo_move with ply and src and dst
         if aborted is 1:
@@ -8461,7 +8482,7 @@ routine uci_hello:
     print "option name Threads type spin default ", ncores, " min 1 max 1024"
     print "option name OwnBook type check default true"
     print "option name Hash type spin default 64 min 1 max 256"
-    print "option name Features type spin default 21233615 min 0 max 2147483647"
+    print "option name Features type spin default 21233615 min 0 max 8589934591"
     print "option name SyzygyPath type string default <empty>"
     print "option name SyzygyProbeDepth type spin default 1 min 1 max 100"
     print "option name SyzygyProbeLimit type spin default 7 min 0 max 7"
