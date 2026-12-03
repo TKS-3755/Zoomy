@@ -734,6 +734,15 @@ class Asm:
         ix, self.ixr = self.ixr, 0
         return ix
 
+    def lea_rr(self, dst, base, index=None, disp=0):
+        """dst = base + index + disp  (lea; no flags, no rax)"""
+        rex = 0x48 | ((dst >> 3) << 2) | ((0 if index is None else index >> 3) << 1) | (base >> 3)
+        mod = 0x00 if disp == 0 and (base & 7) != 5 else (0x40 if -128 <= disp < 128 else 0x80)
+        sib = ((0x20 if index is None else (index & 7) << 3)) | (base & 7)
+        raw = bytes([rex, 0x8d, mod | ((dst & 7) << 3) | 4, sib]) + (b"" if mod == 0 else bytes([disp & 0xff]) if mod == 0x40 else _d32(disp))
+        t = REG_NAMES[base] + ("" if index is None else "+" + REG_NAMES[index]) + (f"{disp:+d}" if disp else "")
+        self._emit(raw, f"lea {REG_NAMES[dst]}, [{t}]")
+
     def cmp_r_imm(self, r, n):
         if -128 <= n < 128:
             self._emit(bytes([0x48 | (r >> 3), 0x83, 0xf8 | (r & 7), n & 0xff]), f"cmp {REG_NAMES[r]}, {n}")
@@ -2309,6 +2318,15 @@ class AstCompiler(Compiler):
             if l[0] == "var" and l[1] == name and self.opnd(r) is not None:
                 d = self.var(name, n, write=True)
                 return a.ivar("add" if e[1] in ("plus", "add") else "sub", d, self.srcop(self.opnd(r)))
+        if e[0] == "bin" and e[1] in ("plus", "add", "minus", "sub") and not os.environ.get("ZOOMY_NO_LEA"):
+            d = a.src(self.var(name, n, write=True))
+            lo, ro = self.opnd(e[2]), self.opnd(e[3])
+            if d[0] == "reg" and lo is not None and ro is not None and lo[0] == "var" and a.src(lo[1])[0] == "reg":
+                plus = e[1] in ("plus", "add")
+                if ro[0] == "var" and plus and a.src(ro[1])[0] == "reg":
+                    return a.lea_rr(d[1], a.src(lo[1])[1], a.src(ro[1])[1])
+                if ro[0] == "imm" and abs(ro[1]) < (1 << 30):
+                    return a.lea_rr(d[1], a.src(lo[1])[1], None, ro[1] if plus else -ro[1])
         self.exr(e)
         a.put(self.var(name, n, write=True), 0)
 
@@ -3330,16 +3348,40 @@ class AstCompiler(Compiler):
         mine = self.leaf_map.get(name)
         if mine:                                              # a leaf function keeps its busiest variables in scratch registers
             a.regmap = {**saved_map, **mine}
+        merged = name not in self.recursive and not os.environ.get("ZOOMY_NO_MERGE")
+        params = f[3]
+        if merged:                                            # not recursive: entry code and body in one piece (no extra call and ret)
+            cregs = sorted(set(mine.values()) & {3, 12, 13, 14}) if mine else []
+            a.label(f"F_{name}")
+            for r in cregs:
+                a.push_r(r)
+            for j, d in enumerate([self.var(p, self.node, write=True) for p in params]):
+                off = 8 * len(cregs) + 8 * (len(params) - j)
+                if self.ints:
+                    a.load_rsp(0, off)
+                    a.put(d, 0)
+                else:
+                    a.load_x_rsp(0, off)
+                    a.store_x(d, 0)
         t0 = len(a.text)
         a.label(f"F_{name}_body")
         self.blk(f[4])
         a.label(f"F_{name}_ret")
-        a.ret()
+        if merged:
+            for r in reversed(cregs):
+                a.pop_r(r)
+            a.ret_imm(8 * len(params))
+        else:
+            a.ret()
         if a.counts is not None:
             body = "\n".join(a.text[t0:])
             a.callee_ok[name] = name not in self.recursive and not re.search(r"\.byte|\b(rbx|r12|r13|r14|ebx|r12d|r13d|r14d)\b", body)
             a.leaf_ok[name] = not re.search(r"\bcall\b|syscall|\brep\b|\.byte|\b(rsi|rdi|esi|edi|r8|r9|r10|r11|r8d|r9d|r10d|r11d)\b", body)
-        params = f[3]
+        if merged:
+            a.regmap = saved_map
+            a.scope = None
+            self.cur_fn, self.cur_temps = None, None
+            return
         local_slots = [self.var(p, self.node, write=True) for p in params]
         saved = []
         if name in self.recursive:
