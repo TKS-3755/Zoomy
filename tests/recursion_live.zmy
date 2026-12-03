@@ -1,0 +1,32 @@
+from now on, use integers instead of floats
+Let numbers be called r1, r2 and r3
+define fib with n:
+    Let numbers be called a, b and c
+    if n is less than 2:
+        give back n
+    set a to n * 3
+    set b to fib(n - 1)
+    set c to fib(n - 2)
+    give back b + c + a - n * 3
+define walk with n and acc:
+    Let numbers be called i, t and keep
+    set keep to acc + 1
+    set t to 0
+    for i from 1 to n:
+        set t to t + i + keep
+        if i is 2:
+            set t to t + walk(n - 2, t)
+    give back t + keep
+define sumdown with n:
+    Let numbers be called x and y
+    set x to n
+    while x is greater than 0:
+        set y to sumdown(x - 1)
+        set x to x - 2
+        set y to y + x
+    give back y + n
+action start:
+    set r1 to fib(18)
+    set r2 to walk(9, 1)
+    set r3 to sumdown(11)
+    print r1, r2, r3

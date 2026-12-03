@@ -330,6 +330,7 @@ def _mem(d):
 
 CALLEEREGS = bool(os.environ.get("ZOOMY_CALLEEREGS"))                    # off by default: it did not pay for itself on the chess engine
 CALLEE_MIN = int(os.environ.get("ZOOMY_CALLEE_MIN", "16"))
+LEAF_CALLEE_MIN = int(os.environ.get("ZOOMY_LEAF_CALLEE_MIN", "8"))
 LEAFREGS = not os.environ.get("ZOOMY_NO_LEAFREGS")                       # scratch registers for the variables of leaf functions
 REGS = bool(os.environ.get("ZOOMY_REGS"))     # --regs: keep the most used variables in rbx, r12, r13, r14
 UNROLL = 0          # --unroll[=N]: write loops with a few fixed repeats out as straight-line code
@@ -360,6 +361,7 @@ class Asm:
         self.weight_fn = lambda: 1
         self.code = bytearray()
         self.text = []
+        self.chk = {}                # register number -> the size it was bounds-checked against (see _track)
         self.labels = {}
         self.fixups = []             # (position of rel32, label, addend)
         self.strings = []            # (label, bytes)
@@ -367,9 +369,50 @@ class Asm:
         self.label_count = 0
 
     # -- plumbing ------------------------------------------------------------
+    _ALIAS = {}
+    for _n, _r in (("ax", "rax"), ("cx", "rcx"), ("dx", "rdx"), ("bx", "rbx"), ("si", "rsi"), ("di", "rdi"), ("sp", "rsp"), ("bp", "rbp")):
+        for _p in ("r", "e", ""):
+            _ALIAS[_p + _n] = _r
+        _ALIAS[_n[0] + "l" if _n[1] == "x" else _n + "l"] = _r
+    for _i in range(8, 16):
+        for _p in ("", "d", "w", "b"):
+            _ALIAS[f"r{_i}{_p}"] = f"r{_i}"
+    _NOWRITE = {"cmp", "test", "push", "nop", "jmp_", "ucomisd", "comisd"}
+
+    def _raw(self, line):
+        self.text.append(line)
+        self.chk.clear()
+
+    def _track(self, text):
+        """which registers hold an index that was already bounds-checked, valid until the next label, call or write to that register"""
+        chk = self.chk
+        if not chk:
+            return
+        parts = text.split(None, 1)
+        op = parts[0]
+        if op in self._NOWRITE or (op[0] == "j" and op != "jmp"):
+            return
+        if op in ("jmp", "call", "ret", "syscall", "rep", "idiv", "div", "mul", "imul", "cqo", "cdq", "xchg", "xadd", "cmpxchg", "leave") or op.startswith(".") or len(parts) == 1:
+            chk.clear()
+            return
+        if op == "imul" and "," in parts[1]:
+            pass
+        dest = parts[1].split(",", 1)[0].strip()
+        if dest.startswith("[") or "ptr" in dest:
+            return
+        r = self._ALIAS.get(dest)
+        if r is None:
+            if dest.startswith("xmm"):
+                return
+            chk.clear()                                       # something unusual: forget everything
+        else:
+            for k in [k for k in chk if REG_NAMES.get(k) == r]:
+                del chk[k]
+
     def _emit(self, raw, text):
         self.code += raw
         self.text.append("    " + text)
+        self._track(text)
 
     def new_label(self, prefix="L"):
         self.label_count += 1
@@ -378,6 +421,7 @@ class Asm:
     def label(self, name):
         self.labels[name] = len(self.code)
         self.text.append(f"{name}:")
+        self.chk.clear()
 
     def _rel32(self, label, addend=0):
         self.fixups.append((len(self.code), label, addend))
@@ -753,7 +797,7 @@ class Asm:
         self.code += b'\x48\xbe'                     # mov rsi, imm64: the region may be bigger than 4 GB
         self.shared_patch = len(self.code)
         self.code += b'\0\0\0\0\0\0\0\0'
-        self.text.append("    mov rsi, @SHARED@")
+        self._raw("    mov rsi, @SHARED@")
         self.w("mov edx, 3")
         self.w("mov r10d, 16417")                      # MAP_SHARED | MAP_ANONYMOUS | MAP_NORESERVE
         self.w("mov r8, -1")
@@ -836,6 +880,7 @@ class Asm:
         self.code += opcode
         self._rel32(label, addend)
         self.text.append("    " + text)
+        self._track(text)
 
     def ret(self):
         self._emit(b'\xc3', "ret")
@@ -878,12 +923,12 @@ class Asm:
     def lea_rdi_label(self, label):
         self.code += b'\x48\x8d\x3d'
         self._rel32(label)
-        self.text.append(f"    lea rdi, [rip+{label}]")
+        self._raw(f"    lea rdi, [rip+{label}]")
 
     def lea_rsi_label(self, label):
         self.code += b'\x48\x8d\x35'
         self._rel32(label)
-        self.text.append(f"    lea rsi, [rip+{label}]")
+        self._raw(f"    lea rsi, [rip+{label}]")
 
     def string(self, data):
         label = f".S{len(self.strings)}"
@@ -891,10 +936,10 @@ class Asm:
         return label
 
     def align_call_extern(self, name):               # gcc mode only: keep the C stack 16-byte aligned
-        self.text.append("    mov r12, rsp")
-        self.text.append("    and rsp, -16")
-        self.text.append(f"    call {name}")
-        self.text.append("    mov rsp, r12")
+        self._raw("    mov r12, rsp")
+        self._raw("    and rsp, -16")
+        self._raw(f"    call {name}")
+        self._raw("    mov rsp, r12")
 
     # -- prologue (patched once the frame size is known) ----------------------------
     def prologue(self):
@@ -903,13 +948,13 @@ class Asm:
         self.code += b'\x48\x81\xec'
         self.frame_patch_1 = len(self.code)
         self.code += b'\0\0\0\0'
-        self.text.append("    sub rsp, @FRAME@")
+        self._raw("    sub rsp, @FRAME@")
         self._emit(b'\x48\x89\xe7', "mov rdi, rsp")
         self._emit(b'\x31\xc0', "xor eax, eax")
         self.code += b'\xb9'
         self.frame_patch_2 = len(self.code)
         self.code += b'\0\0\0\0'
-        self.text.append("    mov ecx, @QWORDS@")
+        self._raw("    mov ecx, @QWORDS@")
         self._emit(b'\xf3\x48\xab', "rep stosq")
 
     def patch_frame(self, frame):
@@ -1474,6 +1519,92 @@ class AstCompiler(Compiler):
                 glob.update(st[2])
         return (names - glob) - {"input_ok"}
 
+    def needs_saving(self, f, names):
+        """Zoomy 8.2: the local variables of a recursive function that must survive a recursive call: those that are still live
+        (read later before being set again) when the call is made.  The rest need no push/pop around the call.
+        A backward liveness pass over the structured body; every approximation errs towards saving."""
+        if os.environ.get("ZOOMY_NO_LIVESAVE"):
+            return set(names)
+        rec, names, need = self.recursive, set(names), set()
+        BODY = {"while": 3, "repeat": 3, "foreach": 4, "for": 6}
+
+        def reads(n):
+            out = set()
+
+            def go(x):
+                if isinstance(x, str):
+                    if x in names:
+                        out.add(x)
+                elif isinstance(x, list):
+                    for c in x[1:] if x and isinstance(x[0], str) else x:
+                        go(c)
+            go(n)
+            return out
+
+        def has_call(n):
+            if not isinstance(n, list):
+                return False
+            if n[:1] == ["call"] and len(n) > 1 and isinstance(n[1], list) and n[1][:1] == ["var"] and n[1][1] in rec:
+                return True
+            if n[:1] == ["run"] and len(n) > 2 and n[2] in rec:
+                return True
+            return any(has_call(c) for c in n if isinstance(c, list))
+
+        def note(frag, live_after):
+            if has_call(frag):
+                need.update(live_after & names)
+
+        def header(st):                              # the parts of a statement that are not nested blocks
+            b = BODY.get(st[0])
+            if st[0] == "if":
+                return [st[2]]
+            if b is not None:
+                return [c for i, c in enumerate(st) if i != b]
+            return [st]
+
+        ctx = []
+
+        def block(stmts, out):
+            for st in reversed(stmts):
+                out = stmt(st, out)
+            return out
+
+        def stmt(st, out):
+            k = st[0]
+            if k == "if":
+                rc = reads(st[2])
+                t = block(st[3], out)
+                e = block(st[4], out) if st[4] else out
+                live = rc | t | e
+                note(st[2], live | out)
+                return live
+            if k in BODY:
+                head, hdr = set(), reads(header(st))
+                while True:
+                    ctx.append(out | head)
+                    new = block(st[BODY[k]], out | head | hdr) | hdr
+                    ctx.pop()
+                    if new <= head:
+                        break
+                    head |= new
+                note(header(st), out | head)
+                return out | head
+            if k == "set" and isinstance(st[2], list) and st[2][:1] == ["var"] and len(st) == 4 and st[2][1] in names:
+                live = (out - {st[2][1]}) | reads(st[3])
+                note(st[3], live)
+                return live
+            if k == "return":
+                live = reads(st)
+                note(st, live)
+                return live
+            if k in ("stop", "skip"):
+                return (ctx[-1] if ctx else out) | out
+            live = out | reads(st)
+            note(st, live)
+            return live
+        block(f[4], set())
+        return need
+
     # -- helpers
     def at(self, st):
         self.node = _At(self.prog.file, st[1])
@@ -2026,8 +2157,10 @@ class AstCompiler(Compiler):
         if o is not None and o[0] == "var":
             s = a.src(o[1])
             if s[0] == "reg":                                 # the index already sits in a register: check it there and use it
-                a.cmp_r_imm(s[1], size)
-                a.jump_rt("jae", RT_INDEX_ERR)
+                if a.chk.get(s[1], 1 << 62) > size:               # not yet checked against a size this small
+                    a.cmp_r_imm(s[1], size)
+                    a.jump_rt("jae", RT_INDEX_ERR)
+                    a.chk[s[1]] = size
                 a.ixr = s[1]
                 return
         self.exr(key)
@@ -3210,7 +3343,7 @@ class AstCompiler(Compiler):
         local_slots = [self.var(p, self.node, write=True) for p in params]
         saved = []
         if name in self.recursive:
-            names = sorted(self.locals_of(f))
+            names = sorted(self.needs_saving(f, self.locals_of(f)))
             saved = [self.vars[v] for v in names if v in self.vars] + list(self.cur_temps)
             saved = list(dict.fromkeys(saved))
         a.label(f"F_{name}")
@@ -3518,6 +3651,9 @@ def allocate_leaf_registers(comp):
         if a1.leaf_ok.get(fname):
             if own:
                 leaf_map[fname] = {d: r for (n, d), r in zip(own, (8, 9, 10, 11, 6, 7))}
+                if a1.callee_ok.get(fname) and not os.environ.get("ZOOMY_NO_LEAFCALLEE"):   # more hot variables than scratch registers: borrow rbx, r12-r14 (the entry stub saves them)
+                    extra = [(n, d) for n, d in own[6:] if n >= LEAF_CALLEE_MIN][:4]
+                    leaf_map[fname].update({d: r for (n, d), r in zip(extra, (3, 12, 13, 14))})
         elif a1.callee_ok.get(fname) and CALLEEREGS:
             hot = [(n, d) for n, d in own if n >= CALLEE_MIN][:4]
             if hot:
