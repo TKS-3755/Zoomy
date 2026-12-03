@@ -3046,7 +3046,112 @@ class Program:
                                  f"(write 'from now on, use floats instead of integers' at the top to use fractions)",
                                  self.file, bad[0][0])
 
+    INLINE_KINDS = {"num", "var", "bin", "neg", "fn", "bitop", "index"}
+    INLINE_FNS = {"floor", "ceiling", "ceil", "abs", "sqrt"}
+
+    def _inline_small(self):
+        """Zoomy 8.2: a tiny `define` (only `set` statements on its own variables, then `give back VALUE`) is expanded where it is
+        called with plain variables or numbers, so `feature(2097152)` becomes a shift and a mask instead of a call.
+        ZOOMY_NO_INLINE=1 turns it off."""
+        if os.environ.get("ZOOMY_NO_INLINE"):
+            return
+        cand = {}
+        for s in self.stmts:
+            if s[0] != "define" or not s[4] or s[4][-1][0] != "return" or s[4][-1][2] is None:
+                continue
+            params = list(s[3])
+            env, ok, size = {}, True, 0
+
+            def sub(e):
+                nonlocal ok, size
+                if not isinstance(e, list) or not e:
+                    return e
+                size += 1
+                k = e[0]
+                if k not in self.INLINE_KINDS:
+                    ok = False
+                    return e
+                if k == "var":
+                    return env[e[1]] if e[1] in env else e
+                if k == "num":
+                    return e
+                if k == "fn":
+                    if e[1] not in self.INLINE_FNS or len(e[2]) != 1:
+                        ok = False
+                    return ["fn", e[1], [sub(a) for a in e[2]]]
+                if k == "bin":
+                    return ["bin", e[1], sub(e[2]), sub(e[3])]
+                if k == "neg":
+                    return ["neg", sub(e[1])]
+                if k == "bitop":
+                    return [e[0], e[1], sub(e[2]), sub(e[3]) if e[3] is not None else None] + list(e[4:])
+                ok = False                                  # index: not worth the risk of an array that is also a local name
+                return e
+            for st in s[4][:-1]:
+                if st[0] != "set" or st[2][0] != "var" or st[2][1] in params or len(st) != 4:
+                    ok = False
+                    break
+                env[st[2][1]] = sub(st[3])
+            if not ok:
+                continue
+            expr = sub(s[4][-1][2])
+            if not ok or size > 60:
+                continue
+            free = set()
+
+            def names(e):
+                if isinstance(e, list) and e:
+                    if e[0] == "var" and len(e) == 2:
+                        free.add(e[1])
+                    for c in e[1:]:
+                        if isinstance(c, list):
+                            names(c)
+            names(expr)
+            cand[s[2]] = (params, expr, free - set(params))
+        if not cand:
+            return
+
+        def subst(e, m):
+            if not isinstance(e, list) or not e:
+                return e
+            if e[0] == "var" and len(e) == 2:
+                return m.get(e[1], e)
+            return [subst(c, m) if isinstance(c, list) else c for c in e]
+
+        def walk(n, caller_locals):
+            if not isinstance(n, list):
+                return n
+            if n and n[0] in ("define", "routine") and len(n) >= 4:
+                body_idx = 4 if n[0] == "define" else 3
+                loc = set(n[3]) if n[0] == "define" else set()
+                glob = set()
+                for st in all_stmts(n[body_idx]):
+                    loc.update(assigned_names(st))
+                    if st[0] == "global":
+                        glob.update(st[2])
+                caller_locals = loc - glob
+            if n and n[0] in ("callstore", "exprstmt"):
+                for j, c in enumerate(n):
+                    if isinstance(c, list) and c[:1] == ["call"]:      # the call itself must stay a call
+                        c[2] = [walk(a, caller_locals) for a in c[2]]
+                    elif isinstance(c, list):
+                        n[j] = walk(c, caller_locals)
+                return n
+            for i, c in enumerate(n):
+                if isinstance(c, list):
+                    n[i] = walk(c, caller_locals)
+            if n and n[0] == "call" and len(n) == 4 and isinstance(n[1], list) and n[1][:1] == ["var"] and n[1][1] in cand and not n[3]:
+                params, expr, free = cand[n[1][1]]
+                args = n[2]
+                if len(args) == len(params) and all(isinstance(a, list) and a and (a[0] == "num" or (a[0] == "var" and len(a) == 2)) for a in args) \
+                        and not (free & caller_locals):
+                    return subst(expr, dict(zip(params, args)))
+            return n
+        for i, st in enumerate(self.stmts):
+            self.stmts[i] = walk(st, set())
+
     def _finish(self):
+        self._inline_small()
         self._decide_numbers()
         actions = [s for s in self.stmts if s[0] == "action"]
         top = [s for s in self.stmts if s[0] not in ("action", "routine", "define", "use", "usefrom", "extern")]

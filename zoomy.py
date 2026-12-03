@@ -673,39 +673,56 @@ class Asm:
         self._emit(bytes([rex, 0x89]) + m, f"mov qword ptr {self._ms(d)}, {REG_NAMES[reg]}")
 
     @staticmethod
-    def _ix(reg, d):
-        """(rex, modrm+sib+disp32) of  [base + rax*8 + d]"""
+    def _ix(reg, d, ix=0):
+        """(rex, modrm+sib+disp32) of  [base + <ix>*8 + d]   (ix = the index register, rax unless a checked variable register is used)"""
         if isinstance(d, SharedOff):
-            return 0x48 | (reg >> 3) << 2 | 1, bytes([0x84 | (reg & 7) << 3, 0xc7]) + _d32(int(d))
-        return 0x48 | (reg >> 3) << 2, bytes([0x84 | (reg & 7) << 3, 0xc5]) + _d32(d)
+            return 0x48 | (reg >> 3) << 2 | (ix >> 3) << 1 | 1, bytes([0x84 | (reg & 7) << 3, 0xc7 | (ix & 7) << 3]) + _d32(int(d))
+        return 0x48 | (reg >> 3) << 2 | (ix >> 3) << 1, bytes([0x84 | (reg & 7) << 3, 0xc5 | (ix & 7) << 3]) + _d32(d)
 
     @staticmethod
-    def _ixs(d):
-        return f"[r15+rax*8+{int(d)}]" if isinstance(d, SharedOff) else f"[rbp+rax*8{d:+d}]"
+    def _ixs(d, ix=0):
+        n = REG_NAMES[ix]
+        return f"[r15+{n}*8+{int(d)}]" if isinstance(d, SharedOff) else f"[rbp+{n}*8{d:+d}]"
 
-    def idx_load(self, reg, d):                    # reg = array element at index rax
-        rex, m = self._ix(reg, d)
-        self._emit(bytes([rex, 0x8b]) + m, f"mov {REG_NAMES[reg]}, qword ptr {self._ixs(d)}")
+    ixr = 0          # the register that holds the (already checked) index of the next idx_* instruction; back to rax afterwards
+
+    def _take_ix(self):
+        ix, self.ixr = self.ixr, 0
+        return ix
+
+    def cmp_r_imm(self, r, n):
+        if -128 <= n < 128:
+            self._emit(bytes([0x48 | (r >> 3), 0x83, 0xf8 | (r & 7), n & 0xff]), f"cmp {REG_NAMES[r]}, {n}")
+        else:
+            self._emit(bytes([0x48 | (r >> 3), 0x81, 0xf8 | (r & 7)]) + _d32(n), f"cmp {REG_NAMES[r]}, {n}")
+
+    def idx_load(self, reg, d):                    # reg = array element at index rax (or the register in ixr)
+        ix = self._take_ix()
+        rex, m = self._ix(reg, d, ix)
+        self._emit(bytes([rex, 0x8b]) + m, f"mov {REG_NAMES[reg]}, qword ptr {self._ixs(d, ix)}")
 
     def idx_store(self, d, reg):                   # array element at index rax = reg
-        rex, m = self._ix(reg, d)
-        self._emit(bytes([rex, 0x89]) + m, f"mov qword ptr {self._ixs(d)}, {REG_NAMES[reg]}")
+        ix = self._take_ix()
+        rex, m = self._ix(reg, d, ix)
+        self._emit(bytes([rex, 0x89]) + m, f"mov qword ptr {self._ixs(d, ix)}, {REG_NAMES[reg]}")
 
     def idx_store_imm(self, d, v):
-        rex, m = self._ix(0, d)
-        self._emit(bytes([rex, 0xc7]) + m + _d32(v), f"mov qword ptr {self._ixs(d)}, {v}")
+        ix = self._take_ix()
+        rex, m = self._ix(0, d, ix)
+        self._emit(bytes([rex, 0xc7]) + m + _d32(v), f"mov qword ptr {self._ixs(d, ix)}, {v}")
 
     def idx_alu(self, op, d, src):                 # op [array element at index rax], src   (src: imm or reg)
         kind, v = src
+        ix = self._take_ix()
         if kind == "imm":
-            rex, m = self._ix(ALU_EXT[op], d)
+            rex, m = self._ix(ALU_EXT[op], d, ix)
             if -128 <= v < 128:
-                self._emit(bytes([rex, 0x83]) + m + bytes([v & 0xff]), f"{op} qword ptr {self._ixs(d)}, {v}")
+                self._emit(bytes([rex, 0x83]) + m + bytes([v & 0xff]), f"{op} qword ptr {self._ixs(d, ix)}, {v}")
             else:
-                self._emit(bytes([rex, 0x81]) + m + _d32(v), f"{op} qword ptr {self._ixs(d)}, {v}")
+                self._emit(bytes([rex, 0x81]) + m + _d32(v), f"{op} qword ptr {self._ixs(d, ix)}, {v}")
         else:
-            rex, m = self._ix(v, d)
-            self._emit(bytes([rex, ALU_MR[op]]) + m, f"{op} qword ptr {self._ixs(d)}, {REG_NAMES[v]}")
+            rex, m = self._ix(v, d, ix)
+            self._emit(bytes([rex, ALU_MR[op]]) + m, f"{op} qword ptr {self._ixs(d, ix)}, {REG_NAMES[v]}")
 
     def push_r(self, reg):
         self._emit((b'\x41' if reg > 7 else b'') + bytes([0x50 | (reg & 7)]), f"push {REG_NAMES[reg]}")
@@ -2005,6 +2022,14 @@ class AstCompiler(Compiler):
     def key_to_rax(self, key, size):
         """rax = a checked array index"""
         a = self.asm
+        o = self.opnd(key)
+        if o is not None and o[0] == "var":
+            s = a.src(o[1])
+            if s[0] == "reg":                                 # the index already sits in a register: check it there and use it
+                a.cmp_r_imm(s[1], size)
+                a.jump_rt("jae", RT_INDEX_ERR)
+                a.ixr = s[1]
+                return
         self.exr(key)
         a.cmp_rax_imm(size)
         a.jump_rt("jae", RT_INDEX_ERR)
@@ -3858,6 +3883,7 @@ def main(argv=None):
         elif arg == "--explain":
             explain = True
         elif arg == "--trace" or arg.startswith("--trace="):
+            os.environ["ZOOMY_NO_INLINE"] = "1"          # a trace must show every line of every function
             try:
                 trace = int(arg.split("=", 1)[1]) if "=" in arg else 200
             except ValueError:
