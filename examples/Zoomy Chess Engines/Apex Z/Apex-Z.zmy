@@ -63,6 +63,8 @@ Create an array named u_hash with 72 slots
 Create an array named u_phash with 72 slots
 (is_cut: 1 when the node at this ply is expected to fail high (a cut node); flips from parent to child like in other engines)
 Create an array named is_cut with 80 slots
+(self-calibrating reductions: tries, re-searches and the learned +-2 adjustment for each depth / move-number bucket)
+Create arrays named lmr_n, lmr_r, lmr_adj, lmr_t and lmr_u, with 128 slots
 (correction history: how far the search result tends to be from the static evaluation, per side and pawn structure; in 1/256 cp)
 Create a shared array named corr_hist with 32768 slots
 Create a shared array named corr_stat with 8 slots
@@ -2784,8 +2786,11 @@ define nn_copy with ply:
 
 define feature with bit:
     Let a number be called q
-    set q to floor of (feat / bit)
-    give back q mod 2
+    set q to feat
+    bitwise and q with bit
+    if q is not 0:
+        give back 1
+    give back 0
 
 define evaluate_hce:
     if feature(512) is 1:
@@ -2854,8 +2859,11 @@ define position_key with side:
 (plain alpha-beta with quiescence.  use gives 1 when a technique is on.)
 define use with bit:
     Let a number be called q
-    set q to floor of (pruning / bit)
-    give back q mod 2
+    set q to pruning
+    bitwise and q with bit
+    if q is not 0:
+        give back 1
+    give back 0
 
 (1 when side still has a knight, bishop, rook or queen.)
 define has_pieces with side:
@@ -5687,7 +5695,7 @@ define search with ply and depth and alpha and beta and side and nullok:
     Let a number be called pc_i
     Let a number be called pc_base
     Let a number be called pc_mv
-    Let numbers be called sv, corr_i, raw_stand, best_q and my_cut
+    Let numbers be called sv, corr_i, raw_stand, best_q, my_cut, lb and trend
     add 1 to nodes
     if aborted is 1:
         give back 0
@@ -6106,12 +6114,37 @@ define search with ply and depth and alpha and beta and side and nullok:
                         set cut to depth - 2
                     if cut is less than 0:
                         set cut to 0
+                if feature(8589934592) is 1 and ply is at least 3 and item (ply - 2) of ev_stack is greater than -900000:
+                    (continuous version of "improving": how much better is this side than two plies ago?)
+                    set trend to stand - item (ply - 2) of ev_stack
+                    if trend is greater than 80:
+                        subtract 1 from cut
+                    else if trend is less than -80:
+                        add 1 to cut
+                if feature(17179869184) is 1:
+                    set lb to depth
+                    if lb is greater than 15:
+                        set lb to 15
+                    set lb to lb * 8
+                    if played is at least 28:
+                        add 5 to lb
+                    else if played is at least 18:
+                        add 4 to lb
+                    else if played is at least 12:
+                        add 3 to lb
+                    else if played is at least 8:
+                        add 2 to lb
+                    else if played is at least 5:
+                        add 1 to lb
+                    add item lb of lmr_adj to cut
+                if feature(34359738368) is 1 and cut is at least 2:
+                    subtract 1 from cut
                 if feature(2147483648) is 1 and my_cut is 1:
                     add 1 to cut
                 if feature(4294967296) is 1 and tt_best is not 0:
                     if item (tt_best mod 128) of board is not 0:
                         add 1 to cut
-                if feature(2147483648) is 1 or feature(4294967296) is 1:
+                if feature(2147483648) is 1 or feature(4294967296) is 1 or feature(8589934592) is 1 or feature(17179869184) is 1 or feature(34359738368) is 1:
                     if cut is greater than depth - 2:
                         set cut to depth - 2
                     if cut is less than 1:
@@ -6128,6 +6161,20 @@ define search with ply and depth and alpha and beta and side and nullok:
                     set cut to 2
             set item (ply + 1) of is_cut to 1
             set score to 0 - search(ply + 1, depth - 1 - cut, 0 - alpha - 1, 0 - alpha, 0 - side, 1)
+            if feature(17179869184) is 1 and cut is greater than 0 and sv is at least 0 and depth is at least 3 and played is at least 3 and quiet is 1 and checked is 0:
+                add 1 to item lb of lmr_n
+                add 1 to item lb of lmr_t
+                if score is greater than alpha:
+                    add 1 to item lb of lmr_r
+                    add 1 to item lb of lmr_u
+                if item lb of lmr_n is at least 128:
+                    (aim for 10 to 30 percent of the reduced searches failing high: reduce less when too many do, more when too few do)
+                    if item lb of lmr_r * 100 is greater than 30 * item lb of lmr_n and item lb of lmr_adj is greater than -2:
+                        subtract 1 from item lb of lmr_adj
+                    else if item lb of lmr_r * 100 is less than 10 * item lb of lmr_n and item lb of lmr_adj is less than 2:
+                        add 1 to item lb of lmr_adj
+                    set item lb of lmr_n to 0
+                    set item lb of lmr_r to 0
             if score is greater than alpha and cut is greater than 0:
                 set item (ply + 1) of is_cut to 1 - my_cut
                 set score to 0 - search(ply + 1, depth - 1, 0 - alpha - 1, 0 - alpha, 0 - side, 1)
@@ -8482,7 +8529,7 @@ routine uci_hello:
     print "option name Threads type spin default ", ncores, " min 1 max 1024"
     print "option name OwnBook type check default true"
     print "option name Hash type spin default 64 min 1 max 256"
-    print "option name Features type spin default 21233615 min 0 max 8589934591"
+    print "option name Features type spin default 21233615 min 0 max 1099511627775"
     print "option name SyzygyPath type string default <empty>"
     print "option name SyzygyProbeDepth type spin default 1 min 1 max 100"
     print "option name SyzygyProbeLimit type spin default 7 min 0 max 7"
@@ -8879,6 +8926,14 @@ routine uci_go:
     if best_from is 0:
         print "bestmove 0000"
     else:
+        if feature(17179869184) is 1:
+            for k from 0 to 15:
+                if item (k * 8) of lmr_t is greater than 0 or item (k * 8 + 1) of lmr_t is greater than 0:
+                    write "info string lmr depth ", k
+                    for m from 0 to 5:
+                        if item (k * 8 + m) of lmr_t is greater than 20:
+                            write "  m", m, ": ", floor of (item (k * 8 + m) of lmr_u * 100 / item (k * 8 + m) of lmr_t), "% of ", item (k * 8 + m) of lmr_t, " adj ", item (k * 8 + m) of lmr_adj
+                    print ""
         if feature(536870912) is 1 and item 0 of corr_stat is greater than 0:
             print "info string correction n ", item 0 of corr_stat, " mean |search - raw eval| ", floor of (item 1 of corr_stat * 100 / item 0 of corr_stat), " /100 cp, |search - corrected| ", floor of (item 2 of corr_stat * 100 / item 0 of corr_stat), " /100 cp"
         write "bestmove "

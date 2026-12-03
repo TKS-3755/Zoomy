@@ -55,5 +55,9 @@ G. **ProbCut and multi-cut re-tune** (both exist and are off or marginal): tune 
 | 1.1b same, also in quiescence stand-pat | 536870912 + 1073741824 | 2000 @20k nodes | -0.5 +- 12.5 | neutral, off. Offline metric: mean abs(search - eval) fell from 29.2 to 23.9 cp (-18 %), but that did not become strength at this node count |
 Lesson: the correction must be applied everywhere the eval is used (leaves and pruning), otherwise the tree is inconsistent. 20k nodes is shallow for a table that has to learn; re-test at 100k+ nodes before discarding.
 | 1.2a expected-cut-node reduction +1 (is_cut flag flipped parent to child) | 2147483648 | 2000 @20k nodes | -9.6 +- 12.5 | off |
-| 1.2b reduce +1 when the TT move is a capture | 4294967296 | 2000 @20k nodes | about -3 +- 13 (see log) | off |
+| 1.2b reduce +1 when the TT move is a capture | 4294967296 | 2000 @20k nodes | -1.9 +- 12.5 | off |
+| E eval-trend reduction (+-1 when the eval rose/fell by 80 cp over two plies; continuous `improving`) | 8589934592 | 2000 @20k nodes | +1.2 +- 12.3 | neutral, off |
+| A self-calibrating LMR (per depth/move-number bucket, target 10-30 % re-search) | 17179869184 | 1220 @20k nodes | -36.9 +- 16.1 (H0 accepted) | rejected. Measured re-search rates are only 0-8 % in nearly every bucket, so the target pushed everything toward MORE reduction |
+| LMR one ply less for late moves | 34359738368 | 800 @20k nodes (interrupted) | -11.7 +- 19.6 | off |
+Also: `feature()`/`use()` now use bitwise and instead of divide+mod (identical search, about +1 % nps). Profile (sampled with gdb + `zoomy.py --map`): search 20 %, pick_best 13 %, eval and movegen the rest.
 Reading: the engine's reduction table has already been tuned against its own history/improving terms; extra textbook reductions do not add anything measurable here. The measurement floor at 2000 games is about +-12 Elo, so only effects bigger than that can be found: next, speed (nps), time management and eval terms, where gains are larger than +-12.

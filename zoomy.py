@@ -3434,6 +3434,7 @@ USAGE = """Usage: python3 zoomy.py <program.zmy> [options]      (Zoomy 8)
   --unroll[=N] optimization: a 'for' with whole-number bounds written out and at most N repeats (default 16) is
                compiled as straight-line copies of its body (native backend; stop/skip inside keep the loop)
   --heap-slots N  size of the native heap for text, lists and tables (default 100000000 slots; also ZOOMY_HEAP_SLOTS)
+  --map FILE   write the address of every routine and function to FILE (for profiling with gdb)
   --regs       optimization: keep the four most used variables in CPU registers (rbx, r12, r13, r14) instead of memory
   --unsigned   use unsigned 64-bit integers (same as 'from now on, use unsigned integers instead of floats' at the top)
   --big        use Big Numbers: whole numbers of 1024 bits (same as 'from now on, use Big Numbers instead of floats'; all backends)
@@ -3798,6 +3799,7 @@ def main(argv=None):
         print(USAGE)
         return 0 if argv else 1
     out_name, run, show_asm, force_gcc, src = None, False, False, False, None
+    map_file = None
     backend, show_py, prog_args, ints = "auto", False, [], None
     wasm_mode, wasm_depth = None, None
     explain, trace = False, 0
@@ -3871,6 +3873,12 @@ def main(argv=None):
             i += 1
         elif arg == "--asm":
             show_asm = True
+        elif arg == "--map":
+            if i + 1 >= len(argv):
+                print("[Error] --map needs a file name, like --map engine.map")
+                return 1
+            map_file = argv[i + 1]
+            i += 1
         elif arg == "--gcc":
             force_gcc = True
         elif arg.startswith("-"):
@@ -3939,6 +3947,16 @@ def main(argv=None):
             print(f"[Success] Dynamically-linked native executable created: {out_name}")
         else:
             image = build_elf(asm)
+            if map_file:                                 # address of every routine / function, for profilers and debuggers
+                with open(map_file, "w") as mf:
+                    entries = []
+                    for nm, off in asm.labels.items():
+                        if nm.endswith("_body") and nm.startswith("F_"):
+                            entries.append((ELF_BASE + ELF_HEADERS + off, nm[:-5]))        # the body is where a function's code starts
+                        elif nm.startswith("R_") or (nm.startswith("F_") and not nm.endswith("_ret") and (nm + "_body") not in asm.labels):
+                            entries.append((ELF_BASE + ELF_HEADERS + off, nm))
+                    for addr, name in sorted(entries):
+                        mf.write(f"{addr:x} {name}\n")
             with open(out_name, "wb") as f:
                 f.write(image)
             os.chmod(out_name, 0o755)
