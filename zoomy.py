@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Zoomy 5.5 - an English-like language ("pseudocode that compiles"): native x86-64 Linux programs, or a standalone Python file.
+Zoomy - an English-like language ("pseudocode that compiles"): native x86-64 Linux programs, or a standalone Python file.
+(The version is VERSION below, printed by --version; CHANGELOG.md lists what each version added.)
 
     python3 zoomy.py program.zmy                 compile to ./program
     python3 zoomy.py program.zmy -o app --run    compile to ./app and run it
@@ -22,7 +23,7 @@ import subprocess
 import sys
 import tempfile
 
-VERSION = "8.1"
+VERSION = "8.2"
 
 # =============================================================================
 # Errors

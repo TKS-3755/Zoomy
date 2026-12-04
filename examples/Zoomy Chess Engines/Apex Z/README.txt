@@ -1,7 +1,18 @@
-APEX-Z v6.0 (written in Zoomy 6.1)
-Build:  python3 zoomy.py Apex-Z.zmy --native -o apexz      (zoomy5/ is in zoomy6.1.zip)
-Run:    ./apexz            console game; type uci (or uciok) at the first prompt for UCI mode
-UCI options: Threads, Hash (1-256 MB), OwnBook, Features (sum of feature bits, see the header of Apex-Z.zmy; default 262095)
+APEX-Z 7.1  - a chess engine written in Zoomy
+==============================================
+(What each version added: CHANGELOG.md at the top of the repository.  The engine's own
+history and the list of Features bits are in the header of Apex-Z.zmy.)
+
+Build:   python3 ../../../zoomy.py Apex-Z.zmy --native -o apexz
+Run:     ./apexz            console game; type uci (or uciok) at the first prompt for UCI mode
+UCI options: Threads, Hash (1-256 MB), OwnBook, Features (sum of feature bits; default 21233615)
 Put apexz_book.txt (and optionally book.bin, a Polyglot book) next to the binary.
-depth_benchmark.csv / .md : time to reach depth 12..20 in the opening, Kiwipete and an endgame.
-source/ : every intermediate version and the patch scripts that produced it from v5.0.
+
+Files
+  Apex-Z.zmy          the engine (search, evaluation, NNUE reader, Syzygy prober)
+  SEARCH-ROADMAP.md   search experiments: what was tried, measured and kept or dropped
+  depth_benchmark.md  time to reach depth 12..20 in the opening, Kiwipete and an endgame
+  apexz_bench/        match scripts and results (RESULTS.md, RESULTS_v6.3.md)
+  nnue/               network training and testing tools (sprt.py is the A/B tester)
+  tablebase_dev/      Syzygy prober development and checks
+  pg_test.py          Polyglot book check

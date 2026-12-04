@@ -34,6 +34,7 @@ CHECKS = [
     ("big arrays beyond the stack frame", ["tests/test_bigmem.py"], ZERO, {}, SAME),
     ("nodoom 3D engine", ["tests/test_nodoom.py"], ZERO, {}, SAME),
     ("recursion and speedups", ["tests/test_recursion_live.py"], ZERO, {}, SAME),
+    ("version numbers agree", ["tests/test_versions.py"], ZERO, {}, SAME),
     ("native float math (sin cos tan atan ln exp)", ["tests/test_fmath.py"], ZERO, {}, SAME),
     ("fuzz text, lists, tables", ["tests/fuzz_heap.py", "120", "7"], ZERO, {}, ["tests/fuzz_heap.py", "20", "7"]),
     ("voices", ["tests/test_voices.py"], ZERO, {}, SAME),

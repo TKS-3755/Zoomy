@@ -1,0 +1,47 @@
+# Changelog
+
+Two products live in this repository and each has its own version number:
+
+* **Zoomy**, the language and compiler. The version is `VERSION` in `zoomy.py` (`python3 zoomy.py --version`) and the title of `README.md`.
+* **APEX-Z**, the chess engine in `examples/Zoomy Chess Engines/Apex Z/`. The version is in the header of `Apex-Z.zmy`, in the UCI name (`id name`), in the console banner and in that folder's `README.txt`.
+
+`tests/test_versions.py` fails when any of these disagree, so a release means: change the number, add an entry here, run the suite.
+
+## Zoomy 8.2 (2026-12-03)
+
+Speed and memory; programs compile to the same results as before.
+
+* Native arrays larger than the 4 MB frame spill into a shared mmap region; arrays may be larger than 2 GB (only the start must lie below 2 GB); the native heap size is configurable (`--heap-slots`, `ZOOMY_HEAP_SLOTS`).
+* `--map FILE` writes the address of every function, for profiling with a sampler.
+* Tiny `define` functions (set statements, then one `give back`) are expanded at the call (`ZOOMY_NO_INLINE=1` turns it off; `--trace` turns it off).
+* Leaf functions with many hot variables also use rbx and r12-r14; array indexes held in a register are checked once and not again until the register changes; `lea` for register additions; non-recursive functions skip the extra call and return in their entry code.
+* Recursive functions save only the variables that are still live at a recursive call (`ZOOMY_NO_LIVESAVE=1` turns it off).
+* Measured on APEX-Z, same node counts: about 1.01 to 1.16 million nodes per second on the test machine (+11 to 15 %).
+* Libraries: NoCalc `extra.zmy`; NoDoom 3D renderer (`gfx`, `render3d`, `rays`); modernised examples.
+* New tests: big memory, NoCalc extra, NoDoom, examples, recursion and speedups.
+
+## Zoomy 8.1
+
+Native `sin cos tan atan ln exp` of floats through `zoomy_fmath.zmy` (accuracy test `tests/test_fmath.py`).
+
+## Zoomy 6.3 and earlier
+
+6.3 general 64-bit integer instructions and the register code generator; 6.1 integer mode; 5.6 unsigned integers; 5.5 workers (shared memory, processes), integer mode and the bitwise statements. Older history is not recorded here.
+
+## APEX-Z 7.1
+
+Static exchange evaluation (SEE) prunes losing captures and late losing captures are reduced: +45 +- 39 Elo over 200 games, on by default.
+
+Since 7.1, in the source but off by default (UCI `Features`, see the header of `Apex-Z.zmy`): `go nodes N`, pawn hash, correction history, node-type reductions, eval trend, self-calibrating reductions. None of the first group measured stronger at 20k nodes; see `SEARCH-ROADMAP.md` for the log.
+
+## APEX-Z 7.0
+
+Optional NNUE (HalfKAv2). Not measurably stronger than 6.2, so off by default. `Features` 1048576 lifts the 22 ply limit to 60; 2097152 is a modern pruning set (neither measured stronger, both off).
+
+## APEX-Z 6.x
+
+6.0: tapered evaluation, safe mobility, king safety, pawn cache; two-entry TT buckets with ageing and a `Hash` option; history with gravity, continuation and capture history; staged move generation; singular extensions with multi-cut and double extensions; PV-stability and node-based time control; automatic depth (14 / 13 / 17 plies); optional PEXT tables.
+
+## APEX-Z 2.1 to 5
+
+2.1 rewrite on Zoomy 5.1 (loops, functions, recursion); 3.0 real search (iterative deepening, aspiration windows, PVS, TT, null move, LMR/LMP, futility, razoring, check extensions, quiescence, killers and history); 3.1 richer evaluation, mate-distance pruning, internal iterative reduction; 4 UCI and Polyglot books; 5 magic bitboards.

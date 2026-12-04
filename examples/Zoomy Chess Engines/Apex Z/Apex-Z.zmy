@@ -3,31 +3,33 @@ from now on, use integers instead of floats
 (                  APEX-Z  - v7.1 : NATIVE ZOOMY CHESS ENGINE                  )
 (          Compiles to a zero-dependency static x86-64 Linux ELF              )
 (                                                                             )
-(  v2.1 was the Zoomy 5.1 rewrite: loops, functions with parameters and       )
-(  recursion.  v3.0 adds a real search: iterative deepening, aspiration       )
-(  windows, principal-variation search, a transposition table, null-move      )
-(  pruning, late-move reductions and pruning, futility, reverse-futility and   )
-(  razoring, check extensions, a quiescence search with delta and SEE         )
-(  pruning, and killer / history move ordering.  v3.1 adds a much richer       )
-(  evaluation: pawn structure, passed pawns, bishop pair, rook files, king     )
-(  safety and endgame kings, drawn endings; mate distance pruning and          )
-(  internal iterative reduction.  v4: UCI and Polyglot books.  v5: magic          )
-(  bitboards.  v6.0: tapered evaluation with safe mobility, king safety and a   )
-(  pawn cache; two-entry TT buckets with ageing and a Hash option; history      )
-(  gravity, continuation history and capture history shared between the         )
-(  helper threads, staged move generation; singular extensions with multi-cut  )
-(  and double extensions; PV-stability and node-based time control; automatic   )
-(  depth 14 / 13 / 17 plies opening / middlegame / endgame, optional PEXT      )
-(  v7.1: static exchange evaluation (SEE) prunes losing captures and late losing   )
-(  captures are reduced, +45 +- 39 Elo over 200 games, on by default.            )
-(  v7.0 (Zoomy 8.1): an optional NNUE (HalfKAv2) that adds to the evaluation, see   )
-(  the NNUE section and the nnue folder; Features 1048576 lifts the 22 ply search   )
-(  limit to 60, 2097152 is a modern pruning set - neither measured stronger, so   )
-(  both are off.  The UCI option Features is a sum of bits: 1 2 4 8 64 128     )
-(  the older search features, 256 singular, 512 tapered eval, 1024 safe       )
-(  mobility, 2048 king safety, 4096 pawn cache, 8192 new history, 16384 staged  )
-(  moves, 32768 double extensions, 65536 node-based time, 131072 PV stability,  )
-(  524288 PEXT, needs BMI2.                                                    )
+(  Versions, oldest first.  CHANGELOG.md at the top of the repository has more.)
+(  v2.1  the Zoomy 5.1 rewrite: loops, functions with parameters, recursion.   )
+(  v3.0  a real search: iterative deepening, aspiration windows, PVS, a TT,    )
+(        null move, late-move reductions and pruning, futility, razoring,      )
+(        check extensions, quiescence with delta and SEE pruning, killers and  )
+(        history.  v3.1 a richer evaluation: pawn structure, passed pawns,      )
+(        bishop pair, rook files, king safety, endgame kings, drawn endings,   )
+(        mate distance pruning, internal iterative reduction.                  )
+(  v4    UCI and Polyglot books.      v5  magic bitboards.                      )
+(  v6.0  tapered evaluation, safe mobility, king safety, pawn cache; two-entry )
+(        TT buckets with ageing and a Hash option; history gravity,            )
+(        continuation and capture history; staged move generation; singular    )
+(        extensions with multi-cut and double extensions; PV-stability and     )
+(        node-based time; automatic depth 14 / 13 / 17 plies; optional PEXT.   )
+(  v7.0  an optional NNUE, HalfKAv2, that adds to the evaluation; see the      )
+(        NNUE section and the nnue folder.  Features 1048576 lifts the 22 ply  )
+(        search limit to 60 and 2097152 is a modern pruning set; neither       )
+(        measured stronger, so both are off.                                   )
+(  v7.1  static exchange evaluation (SEE) prunes losing captures and late      )
+(        losing captures are reduced: +45 +- 39 Elo over 200 games, default.   )
+(                                                                             )
+(  The UCI option Features is a sum of bits: 1 2 4 8 64 128 the older search    )
+(  features, 256 singular, 512 tapered eval, 1024 safe mobility, 2048 king     )
+(  safety, 4096 pawn cache, 8192 new history, 16384 staged moves, 32768 double )
+(  extensions, 65536 node-based time, 131072 PV stability, 524288 PEXT and    )
+(  needs BMI2, 4194304 SEE.  The experimental bits above 2^28 are listed     )
+(  where they are tested, near the search.  Default 21233615.                 )
 (=============================================================================)
 
 (--- 1. Mailbox board  - 10x12: playable squares are 21..28, 31..38, ... 91..98 ---)
@@ -129,8 +131,8 @@ Create an array named game_keys with 512 slots
 Create an array named prev_move with 72 slots
 (a good reply to each move)
 Create a shared array named counter with 15400 slots
-Create a shared array named killer1 with 72 slots
-Create a shared array named killer2 with 72 slots
+Create an array named killer1 with 72 slots
+Create an array named killer2 with 72 slots
 Create a shared array named history with 14400 slots
 (continuation history: 833 contexts = piece (13) * square (64) + 1, 0 means no move;)
 (ch1[previous * 833 + this], ch2 the same for the move two plies back)
@@ -1549,7 +1551,8 @@ define score_moves with ply and side and tt_best:
                 add floor of ((item ((((item src of board) + 6) * 448) + (victim * 64) + (item dst of m2b)) of caph) / 32) to value
             if attacker is greater than victim:
                 if attacked(dst, -1 * side) is 1:
-                    subtract 5000 from value
+                    if feature(68719476736) is 0 or see(src, dst) is less than 0:
+                        subtract 5000 from value
         else if attacker is 1 and dst is ep_sq:
             set value to 10099
         else if attacker is 1 and (dst is at least 91 or dst is at most 28) and feature(16384) is 1:
@@ -3121,7 +3124,7 @@ define see with src and dst:
     give back item 0 of see_g
 
 define quiesce with ply and alpha and beta and side:
-    Let numbers be called stand and corr_q
+    Let numbers be called stand, corr_q and qchk
     Let a number be called count
     Let a number be called base
     Let a number be called slot
@@ -3133,6 +3136,9 @@ define quiesce with ply and alpha and beta and side:
     add 1 to nodes
     set nn_stm to side
     set stand to side * evaluate_q(side, alpha, beta)
+    set qchk to 0
+    if feature(137438953472) is 1 and ply is less than max_ply:
+        set qchk to in_check(side)
     if feature(1073741824) is 1 and feature(536870912) is 1:
         (the same pawn-structure correction as in the main search, so leaves and pruning agree)
         set corr_q to pawn_hash mod 16384
@@ -3141,16 +3147,21 @@ define quiesce with ply and alpha and beta and side:
         add floor of ((item corr_q of corr_hist) / 256) to stand
     if ply is at least max_ply:
         give back stand
-    if stand is at least beta:
+    if stand is at least beta and qchk is 0:
         give back stand
-    if use(256) is 1 and stand + 1000 is less than alpha:
+    if use(256) is 1 and stand + 1000 is less than alpha and qchk is 0:
         give back alpha
-    if stand is greater than alpha:
+    if stand is greater than alpha and qchk is 0:
         set alpha to stand
-    set qmode to 1
+    if qchk is 1:
+        set qmode to 0                  (in check: every evasion, no standing pat)
+    else:
+        set qmode to 1
     call generate with ply and side
     set qmode to 0
     set count to item ply of mv_count
+    if qchk is 1 and count is 0:
+        give back ply - 80000
     call score_moves with ply and side and 0
     set base to (ply - 1) * 256
     for i from 0 to count - 1:
@@ -3158,7 +3169,7 @@ define quiesce with ply and alpha and beta and side:
         set slot to base + i
         set src to item slot of mv_from
         set dst to item slot of mv_to
-        if use(256) is 1:
+        if use(256) is 1 and qchk is 0:
             set victim to item dst of board
             calculate the absolute value of victim and store the result in victim
             set gain to item victim of piece_value
@@ -5767,7 +5778,7 @@ define search with ply and depth and alpha and beta and side and nullok:
     set tt_d to 0
     set tt_bound to 3
     set tt_sc to 0
-    if depth is at least 2 and use(1) is 1:
+    if (depth is at least 2 or (depth is 1 and feature(274877906944) is 1)) and use(1) is 1:
         set slot_t to (key mod tt_buckets) * 2
         set ent to item slot_t of tt_a
         set tt_ok to 0
@@ -5786,7 +5797,13 @@ define search with ply and depth and alpha and beta and side and nullok:
             set tt_bound to ent mod 4
             set ent to floor of (ent / 4)
             set tt_sc to floor of (ent / 256) - 100000
-            if ply is greater than 1 and tt_d is at least depth and item ply of excl is 0:
+            if feature(549755813888) is 1:
+                (mate scores are stored as distance from this position)
+                if tt_sc is at least 70000:
+                    subtract ply from tt_sc
+                else if tt_sc is at most -70000:
+                    add ply to tt_sc
+            if ply is greater than 1 and tt_d is at least depth and item ply of excl is 0 and (feature(1099511627776) is 0 or beta - alpha is at most 1):
                 if tt_bound is 0:
                     give back tt_sc
                 if tt_bound is 1 and tt_sc is greater than alpha:
@@ -6141,8 +6158,8 @@ define search with ply and depth and alpha and beta and side and nullok:
                 if feature(2147483648) is 1 or feature(4294967296) is 1 or feature(8589934592) is 1 or feature(17179869184) is 1 or feature(34359738368) is 1:
                     if cut is greater than depth - 2:
                         set cut to depth - 2
-                    if cut is less than 1:
-                        set cut to 1
+                    if cut is less than 0:
+                        set cut to 0
                 if feature(32) is 1:
                     set hslot to (src * 120) + dst
                     if item hslot of history is greater than 2500:
@@ -6253,14 +6270,20 @@ define search with ply and depth and alpha and beta and side and nullok:
             set item corr_i of corr_hist to sv
 
     (--- remember the result ---)
-    if depth is at least 2 and use(1) is 1 and best is greater than -70000 and best is less than 70000 and item ply of excl is 0:
+    if (depth is at least 2 or (depth is 1 and feature(274877906944) is 1)) and use(1) is 1 and (feature(549755813888) is 1 or (best is greater than -70000 and best is less than 70000)) and item ply of excl is 0:
+        set tscore to best
+        if feature(549755813888) is 1:
+            if best is at least 70000:
+                add ply to tscore
+            else if best is at most -70000:
+                subtract ply from tscore
         set bound to 0
         if best is at most alpha0:
             set bound to 2
         if best is at least beta0:
             set bound to 1
         if aborted is 0:
-            set ent to best_move + (16384 * ((depth mod 64) + (64 * (bound + (4 * (tt_age + (256 * (best + 100000))))))))
+            set ent to best_move + (16384 * ((depth mod 64) + (64 * (bound + (4 * (tt_age + (256 * (tscore + 100000))))))))
             set slot_t to (key mod tt_buckets) * 2
             set e0 to item slot_t of tt_a
             set e1 to item (slot_t + 1) of tt_a
@@ -8523,7 +8546,7 @@ routine uci_hello:
     print "option name Threads type spin default ", ncores, " min 1 max 1024"
     print "option name OwnBook type check default true"
     print "option name Hash type spin default 64 min 1 max 256"
-    print "option name Features type spin default 21233615 min 0 max 1099511627775"
+    print "option name Features type spin default 21233615 min 0 max 17592186044415"
     print "option name SyzygyPath type string default <empty>"
     print "option name SyzygyProbeDepth type spin default 1 min 1 max 100"
     print "option name SyzygyProbeLimit type spin default 7 min 0 max 7"

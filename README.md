@@ -25,7 +25,7 @@ I would like you to conclude the program with 0
 
 ---
 
-# Zoomy 8.1
+# Zoomy 8.2
 _Pseudocode that compiles._
 
 **A programming language that reads like English.**
