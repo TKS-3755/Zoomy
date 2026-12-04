@@ -14,7 +14,7 @@ Two ways to build, one code generator:
                (or with --gcc): the same code is emitted as assembly text and
                linked with gcc so you can call libm / libc functions.
 
-See README.md for the language reference.
+See docs/LANGUAGE.md for the language reference (README.md is the overview).
 """
 import os
 import re

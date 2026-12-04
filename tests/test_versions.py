@@ -1,6 +1,6 @@
 """One number per product, written everywhere it appears: this test fails when the places disagree.
 Zoomy (the compiler): VERSION in zoomy.py = --version = the title of README.md = the newest 'Zoomy x.y' entry of CHANGELOG.md.
-APEX-Z (the engine): the header and console banner of Apex-Z.zmy, its UCI name, its README.txt, the README.md section and the
+APEX-Z (the engine): the header and console banner of Apex-Z.zmy, its UCI name, its README.txt, the docs/APEX-Z.md section and the
 newest 'APEX-Z x.y' entry of CHANGELOG.md.  Comments in the code that say 'Zoomy x.y' may not name a version newer than the compiler."""
 import os, re, subprocess, sys
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -16,6 +16,7 @@ ver = re.search(r'^VERSION = "([^"]+)"', rd("zoomy.py"), re.M).group(1)
 out = subprocess.run([sys.executable, os.path.join(root, "zoomy.py"), "--version"], capture_output=True, text=True).stdout.strip()
 check("zoomy.py --version", out, f"Zoomy {ver}")
 check("README.md title", (re.search(r"^# Zoomy (\S+)", rd("README.md"), re.M) or [0, None])[1], ver)
+check("README.md badge", (re.search(r"badge/Zoomy-(\d+\.\d+)-", rd("README.md")) or [0, None])[1], ver)
 log = rd("CHANGELOG.md")
 check("CHANGELOG newest Zoomy entry", re.search(r"^## Zoomy (\d+\.\d+)", log, re.M).group(1), ver)
 key = lambda v: tuple(int(x) for x in v.split("."))
@@ -30,7 +31,7 @@ ev = re.search(r"APEX-Z\s+- v(\d+\.\d+) : NATIVE", src).group(1)
 check("engine UCI name", re.search(r'id name APEX-Z (\S+)"', src).group(1), ev)
 check("engine console banner", re.search(r"APEX-Z \(v(\d+\.\d+)\) : CHESS ENGINE", src).group(1), ev)
 check("engine README.txt", re.match(r"APEX-Z (\S+)", rd(*eng, "README.txt")).group(1), ev)
-check("engine README.md section", re.search(r"## APEX-Z chess engine\s+v(\d+\.\d+)", rd("README.md")).group(1), ev)
+check("docs/APEX-Z.md section", re.search(r"## APEX-Z chess engine\s+v(\d+\.\d+)", rd("docs", "APEX-Z.md")).group(1), ev)
 check("CHANGELOG newest APEX-Z entry", re.search(r"^## APEX-Z (\d+\.\d+)", log, re.M).group(1), ev)
 print(f"\n{len(fails)} failure(s)")
 sys.exit(1 if fails else 0)

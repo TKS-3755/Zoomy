@@ -5644,6 +5644,7 @@ define search with ply and depth and alpha and beta and side and nullok:
     Let a number be called tt_best
     Let a number be called bound
     Let a number be called tscore
+    Let a number be called nd
     Let a number be called stand
     Let a number be called count
     Let a number be called base
@@ -5836,16 +5837,18 @@ define search with ply and depth and alpha and beta and side and nullok:
         set item ply of ev_stack to stand
         set rfp_d to 3
         set rfp_m to 120
-        if feature(2097152) is 1:
-            (modern search: is the static evaluation better than two plies ago, for the same side?)
+        if feature(2097152) is 1 or feature(4398046511104) is 1:
+            (modern search: reverse futility over more plies with a smaller margin)
             set rfp_d to 8
             set rfp_m to 85
+        if feature(2097152) is 1 or feature(4398046511104) is 1 or feature(8796093022208) is 1:
+            (is the static evaluation better than two plies ago, for the same side?)
             if ply is at least 3:
                 if item (ply - 2) of ev_stack is greater than -900000 and stand is greater than item (ply - 2) of ev_stack:
                     set improving to 1
         if use(2) is 1 and depth is at most rfp_d and beta is less than 70000 and beta is greater than -70000:
             set gain to stand - (rfp_m * depth)
-            if feature(2097152) is 1 and improving is 1:
+            if (feature(2097152) is 1 or feature(4398046511104) is 1) and improving is 1:
                 add 40 to gain
             if gain is at least beta:
                 give back gain
@@ -5862,7 +5865,7 @@ define search with ply and depth and alpha and beta and side and nullok:
                 if nn_on is 1:
                     call nn_copy with ply
                 set nr to 2
-                if feature(2097152) is 1:
+                if feature(2097152) is 1 or feature(2199023255552) is 1:
                     set nr to 2 + floor of (depth / 4) + floor of ((stand - beta) / 180)
                     if nr is greater than 2 + floor of (depth / 4) + 3:
                         set nr to 2 + floor of (depth / 4) + 3
@@ -5893,6 +5896,8 @@ define search with ply and depth and alpha and beta and side and nullok:
             else if sbeta is at least beta:
                 give back sbeta
             else if feature(32768) is 1 and tt_sc is at least beta:
+                set sext to -1
+            else if feature(70368744177664) is 1 and tt_sc is at most alpha and my_cut is 1:
                 set sext to -1
 
     (ProbCut: a good capture that still beats beta by a margin in a shallower search will beat it here)
@@ -6062,11 +6067,15 @@ define search with ply and depth and alpha and beta and side and nullok:
             if use(16) is 1 and depth is at most 2 and stand + (150 * depth) is at most alpha:
                 skip
             set lmp_n to 4 + (depth * depth)
-            if feature(2097152) is 1 and improving is 0:
+            if (feature(2097152) is 1 or feature(8796093022208) is 1) and improving is 0:
                 set lmp_n to floor of (lmp_n / 2) + 1
             if use(32) is 1 and depth is at most 3 and played is at least lmp_n:
                 skip
 
+        if feature(17592186044416) is 1 and quiet is 1 and checked is 0 and played is greater than 0 and ply is greater than 1 and pruning is not 0 and depth is at most 4 and best is greater than -70000:
+            set hslot to (src * 120) + dst
+            if item hslot of history is less than 0 - (450 * depth):
+                skip
         if feature(4194304) is 1 and checked is 0 and played is greater than 0 and ply is greater than 1 and pruning is not 0 and best is greater than -70000:
             if quiet is 0 and took is not 0 and depth is at most 6:
                 if see(src, dst) is less than 0 - (120 * depth):
@@ -6188,7 +6197,14 @@ define search with ply and depth and alpha and beta and side and nullok:
                     set item lb of lmr_r to 0
             if score is greater than alpha and cut is greater than 0:
                 set item (ply + 1) of is_cut to 1 - my_cut
-                set score to 0 - search(ply + 1, depth - 1, 0 - alpha - 1, 0 - alpha, 0 - side, 1)
+                set nd to depth - 1
+                if feature(35184372088832) is 1:
+                    (the reduced search found more than expected: look one ply deeper; barely more: one shallower)
+                    if score is greater than best + 40 and best is greater than -70000:
+                        add 1 to nd
+                    else if score is less than best + (depth - 1) and best is greater than -70000:
+                        subtract 1 from nd
+                set score to 0 - search(ply + 1, nd, 0 - alpha - 1, 0 - alpha, 0 - side, 1)
             if score is greater than alpha and score is less than beta:
                 set item (ply + 1) of is_cut to 0
                 set score to 0 - search(ply + 1, depth - 1, 0 - beta, 0 - alpha, 0 - side, 1)
@@ -8546,7 +8562,7 @@ routine uci_hello:
     print "option name Threads type spin default ", ncores, " min 1 max 1024"
     print "option name OwnBook type check default true"
     print "option name Hash type spin default 64 min 1 max 256"
-    print "option name Features type spin default 21233615 min 0 max 17592186044415"
+    print "option name Features type spin default 21233615 min 0 max 140737488355327"
     print "option name SyzygyPath type string default <empty>"
     print "option name SyzygyProbeDepth type spin default 1 min 1 max 100"
     print "option name SyzygyProbeLimit type spin default 7 min 0 max 7"

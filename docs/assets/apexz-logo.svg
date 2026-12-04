@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 220" width="720" height="220" role="img" aria-labelledby="t d">
+  <title id="t">APEX-Z</title>
+  <desc id="d">APEX-Z, a UCI chess engine written in Zoomy: a peak with a Z cut into it, over a chequered base.</desc>
+  <defs>
+    <linearGradient id="peak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fcd34d"/>
+      <stop offset="1" stop-color="#f97316"/>
+    </linearGradient>
+    <clipPath id="tile"><rect x="10" y="10" width="200" height="200" rx="36"/></clipPath>
+  </defs>
+  <rect width="720" height="220" rx="24" fill="#ffffff"/>
+  <g clip-path="url(#tile)">
+    <rect x="10" y="10" width="200" height="200" fill="#0f172a"/>
+    <!-- chequered base: two rows of squares fading upward -->
+    <g fill="#1e293b">
+      <rect x="10" y="170" width="40" height="20"/><rect x="90" y="170" width="40" height="20"/><rect x="170" y="170" width="40" height="20"/>
+      <rect x="50" y="190" width="40" height="20"/><rect x="130" y="190" width="40" height="20"/>
+      <rect x="10" y="190" width="40" height="20" fill="#0b1220"/><rect x="90" y="190" width="40" height="20" fill="#0b1220"/><rect x="170" y="190" width="40" height="20" fill="#0b1220"/>
+    </g>
+    <path d="M110 34 L196 168 L24 168 Z" fill="url(#peak)"/>
+    <path d="M110 34 L132 68 L116 62 L104 76 L92 64 L86 68 Z" fill="#fff7ed" opacity=".9"/>
+    <polyline points="82,102 138,102 82,148 138,148" fill="none" stroke="#0f172a" stroke-width="13" stroke-linejoin="miter" stroke-linecap="butt"/>
+  </g>
+  <text x="240" y="118" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="92" font-weight="800" letter-spacing="2" fill="#0f172a">APEX<tspan fill="#f97316">-Z</tspan></text>
+  <text x="244" y="160" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" fill="#475569">a UCI chess engine written in Zoomy</text>
+  <rect x="244" y="176" width="150" height="5" rx="2.5" fill="#f97316"/>
+</svg>
