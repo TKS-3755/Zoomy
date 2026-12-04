@@ -18,7 +18,6 @@
 <a href="https://htmlpreview.github.io/?https://github.com/TKS-3755/zoomy/blob/main/playground.html"><b>Try it in your browser</b></a> (the playground; or open <code>playground.html</code> from this repository, it is one file) 
 # Zoomy 8.2
 _Pseudocode that compiles._
-
 Computer science teachers explain algorithms in informal English steps. Zoomy makes those steps a program: write what you mean, run it.
 
 ## Thirty seconds
