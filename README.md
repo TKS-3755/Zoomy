@@ -1,3 +1,4 @@
+# Zoomy 8.2
 <p align="center">
   <img src="icon.svg" alt="Zoomy — Pseudocode that compiles" width="660">
 </p>
@@ -15,10 +16,11 @@
   <img alt="dependencies" src="https://img.shields.io/badge/dependencies-none-2ea44f">
 </p>
 
-<a href="https://htmlpreview.github.io/?https://github.com/TKS-3755/zoomy/blob/main/playground.html"><b>Try it in your browser</b></a> (the playground; or open <code>playground.html</code> from this repository, it is one file) 
-# Zoomy 8.2
-_Pseudocode that compiles._
-Computer science teachers explain algorithms in informal English steps. Zoomy makes those steps a program: write what you mean, run it.
+For decades, computer science professors have explained algorithms on a whiteboard using pseudocode. They don't write C++ or Python; they write clean, informal English steps because actual programming syntax gets in the way of the logic. Students write theoretical pseudocode to prove they understand the concept, only to struggle translating it into cryptic syntax. 
+
+Zoomy bridges the gap: Zoomy makes those steps a program. write what you mean, run it.
+
+<a href="https://htmlpreview.github.io/?https://github.com/TKS-3755/zoomy/blob/main/playground.html"><b>Try it in your browser</b></a>
 
 ## Thirty seconds
 
