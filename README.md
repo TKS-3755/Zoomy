@@ -1,6 +1,6 @@
 # Zoomy 8.2
 <p align="center">
-  <img src="icon.svg" alt="Zoomy — Pseudocode that compiles" width="660">
+  <img src="zoomy_logo.svg" alt="Zoomy — Pseudocode that compiles" width="660">
 </p>
 
 <p align="center">
