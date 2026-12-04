@@ -8535,7 +8535,7 @@ routine read_token:
                 set lc to c + 32
             set tok_hash to ((tok_hash * 131) + lc) mod 2147483647
             if c is at least 48 and c is at most 57:
-                if tok_num is less than 100000000000:
+                if tok_num is less than 1000000000000000:
                     set tok_num to (tok_num * 10) + (c - 48)
             else if c is 45 and tok_len is 0:
                 set tok_sign to -1
