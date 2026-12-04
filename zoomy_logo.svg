@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 564 200" width="564" height="200" role="img" aria-label="Zoomy - Pseudocode that compiles.">
+  <defs>
+    <clipPath id="iconClip">
+      <rect x="24" y="24" width="152" height="152" rx="28" />
+    </clipPath>
+  </defs>
+
+  <!-- Split Icon -->
+  <g clip-path="url(#iconClip)">
+    <!-- Left Half: Primary Color (Orange) -->
+    <rect x="24" y="24" width="152" height="152" fill="#F46A0A" />
+    <!-- Right Half: Secondary Color (Coral Pink) -->
+    <rect x="100" y="24" width="76" height="152" fill="#FA6C85" />
+
+    <!-- Pseudocode Lines (Left) -->
+    <g stroke="#FFFFFF" stroke-width="8" stroke-linecap="round">
+      <line x1="41" y1="68" x2="81" y2="68" />
+      <line x1="49" y1="90" x2="77" y2="90" />
+      <line x1="49" y1="112" x2="83" y2="112" />
+      <line x1="41" y1="134" x2="67" y2="134" />
+    </g>
+
+    <!-- Compiler / Terminal Prompt >_ (Right) -->
+    <g fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 118 79 L 139 97 L 118 115" />
+      <line x1="141" y1="123" x2="158" y2="123" />
+    </g>
+  </g>
+
+  <!-- Long, Thin Vertical Divider -->
+  <line x1="208" y1="24" x2="208" y2="176" stroke="#CBD5E1" stroke-width="2" stroke-linecap="round" />
+
+  <!-- Custom Stylized "Z" (Speed-sliced + Orange/Pink Accents) -->
+  <g transform="translate(246, 43)">
+    <!-- Orange Speed Streaks (Top-Left) -->
+    <path d="M -10 0 L 11 0 L 9.5 5 L -11.5 5 Z" fill="#F46A0A" />
+    <path d="M -4 8 L 8.5 8 L 7 13 L -5.5 13 Z" fill="#F46A0A" />
+
+    <!-- Main Black Z (Upper & Lower Speed-Sliced Shards) -->
+    <path d="M 14 0 L 54 0 L 50 13 L 37.3 27.5 L 20.3 27.5 L 33 13 L 10 13 Z" fill="#0B1324" />
+    <path d="M 16.7 31.5 L 33.7 31.5 L 21 46 L 38 46 L 34 59 L 0 59 L 4 46 Z" fill="#0B1324" />
+
+    <!-- Coral-Pink Angled Accent (Bottom-Right) -->
+    <path d="M 41 46 L 50 46 L 46 59 L 37 59 Z" fill="#FA6C85" />
+  </g>
+
+  <!-- Rest of Title: "oomy" -->
+  <text x="302" y="102" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="82" font-weight="900" fill="#0B1324" letter-spacing="-2">oomy</text>
+
+  <!-- Subtitle: Pseudocode that compiles. -->
+  <text x="244" y="152" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="500" font-style="italic"><tspan fill="#F46A0A">Pseudocode</tspan><tspan fill="#64748B"> that </tspan><tspan fill="#FA6C85">compiles.</tspan></text>
+</svg>
