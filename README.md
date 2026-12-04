@@ -3,8 +3,7 @@
 </p>
 
 <p align="center">
-  <b>A programming language that reads like English, and compiles to a real program.</b><br>
-  <a href="https://htmlpreview.github.io/?https://github.com/TKS-3755/zoomy/blob/main/playground.html"><b>Try it in your browser</b></a> (the playground; or open <code>playground.html</code> from this repository, it is one file) ·
+  <b>A programming language that reads like English, and compiles to a real program.</b><br>·
   <a href="docs/README.md">Documentation</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
@@ -16,6 +15,7 @@
   <img alt="dependencies" src="https://img.shields.io/badge/dependencies-none-2ea44f">
 </p>
 
+<a href="https://htmlpreview.github.io/?https://github.com/TKS-3755/zoomy/blob/main/playground.html"><b>Try it in your browser</b></a> (the playground; or open <code>playground.html</code> from this repository, it is one file) 
 # Zoomy 8.2
 _Pseudocode that compiles._
 
