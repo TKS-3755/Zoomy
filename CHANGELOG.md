@@ -28,6 +28,17 @@ Native `sin cos tan atan ln exp` of floats through `zoomy_fmath.zmy` (accuracy t
 
 6.3 general 64-bit integer instructions and the register code generator; 6.1 integer mode; 5.6 unsigned integers; 5.5 workers (shared memory, processes), integer mode and the bitwise statements. Older history is not recorded here.
 
+## APEX-Z 7.2
+
+Four search fixes, found by an audit of the search and tested one at a time with fastchess (balanced openings, 20k nodes per move, 1 thread, SPRT [0, 12] Elo), then together. Default `Features` is now 13537758150607.
+
+* Captures that give up a bigger piece for a smaller one are demoted only when SEE says the exchange loses (bit 2^36): +47 +- 27.
+* The transposition table is probed and stored at depth 1 (2^38): +25 +- 19.
+* Reverse futility pruning to depth 8, margin 85, +40 when the evaluation is rising (2^42): +30 +- 21.
+* Late move pruning halves its move count when the evaluation is not rising (2^43): +25 +- 18.
+* All four together: +68 +- 32 at 20k nodes; see `SEARCH-ROADMAP.md` for the rejected experiments and the 80k-node check.
+* Killer moves are private to each search thread (they were shared by the helper threads); UCI option numbers may have 16 digits.
+
 ## APEX-Z 7.1
 
 Static exchange evaluation (SEE) prunes losing captures and late losing captures are reduced: +45 +- 39 Elo over 200 games, on by default.

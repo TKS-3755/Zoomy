@@ -61,3 +61,34 @@ Lesson: the correction must be applied everywhere the eval is used (leaves and p
 | LMR one ply less for late moves | 34359738368 | 800 @20k nodes (interrupted) | -11.7 +- 19.6 | off |
 Also: `feature()`/`use()` now use bitwise and instead of divide+mod (identical search, about +1 % nps). Profile (sampled with gdb + `zoomy.py --map`): search 20 %, pick_best 13 %, eval and movegen the rest.
 Reading: the engine's reduction table has already been tuned against its own history/improving terms; extra textbook reductions do not add anything measurable here. The measurement floor at 2000 games is about +-12 Elo, so only effects bigger than that can be found: next, speed (nps), time management and eval terms, where gains are larger than +-12.
+
+## Round 2 (2026-12-05): an audit of the search, tested with fastchess
+Tool: fastchess (built from source) with the balanced `UHO_Lichess_4852_v1` book, `nodes=20000`, 1 thread, 32 MB hash, draw/resign adjudication, SPRT with bounds [0, 12] Elo and alpha = beta = 0.1 (pentanomial model). The same two engines through `nnue/sprt.py` agree in direction (checked for the Features-bit bug below). Base = the 7.1 default.
+
+Fixed along the way (not results, but they changed earlier ones): the `cut < 1 -> 1` clamp that ran whenever any experimental bit 2^31..2^35 was on silently removed the "no reduction for good history" rule, so every one of those rows in the table above also measured the clamp. It is now `cut < 0 -> 0` and those experiments are queued again. UCI option values were truncated above 12 digits, which spoiled the first run of bits above 2^40; fixed (16 digits).
+
+| experiment | Features bit | games | Elo (new over base) | decision |
+|---|---|---|---|---|
+| captures: demote `attacker > victim` only if SEE < 0 (before: whenever the victim square was defended), so winning exchanges stay in the good-capture stage and survive the quiescence filter | 68719476736 (2^36) | 472 | +46.7 +- 26.9 | **kept** |
+| quiescence in check: no stand-pat, all evasions, mate score | 137438953472 (2^37) | 906 | -16.9 +- 20.0 | off |
+| TT probe/store at depth 1 (was 2+) | 274877906944 (2^38) | 640 | +25.0 +- 18.7 | **kept** |
+| mate scores stored in the TT relative to the node | 549755813888 (2^39) | 360 | -3.9 +- 31.3 (undecided) | off for now |
+| TT cutoffs only in non-PV nodes | 1099511627776 (2^40) | 800 | -17.4 +- 18.8 | off |
+| null-move R = 2 + depth/4 + (stand-beta)/180 (alone; part of the old bundle 2^21) | 2199023255552 (2^41) | 448 | -36.6 +- 26.7 | off |
+| reverse futility to depth 8, margin 85, +40 if improving (alone) | 4398046511104 (2^42) | 560 | +30.3 +- 20.9 | **kept** |
+| late move pruning count halved when not improving (alone) | 8796093022208 (2^43) | 880 | +25.4 +- 18.4 | **kept** |
+| quiet history pruning, depth <= 4, history < -450*depth | 17592186044416 (2^44) | 1000 | -13.0 +- 17.5 | off |
+| LMR re-search one ply deeper/shallower (Ethereal style: +1 if score > best+40, -1 if < best+depth-1) | 35184372088832 (2^45) | 900 | -16.3 +- 18.9 | off |
+| negative extension when tt score <= alpha at an expected cut node (Sirius style) | 70368744177664 (2^46) | 1100 | -7.4 +- 14.5 | off |
+| the four kept ones together | 13537758150607 (default of 7.2) | 312 @20k | +67.7 +- 32.1 | **default in 7.2** |
+| the same at 80k nodes | | in progress | +91 +- 40 after 160 games | |
+
+Reading: the old "modern pruning" bundle (2^21) measured neutral because it mixed a good part (reverse futility, late move pruning) with a bad part (the null-move formula). Taking it apart gave +30 and +25 for the good parts and -37 for the bad one. Lesson: never judge a bundle. Also: the extra cheap ideas from other engines did not transfer as they are (history pruning, re-search depth, negative extension); thresholds were taken from engines whose history scale differs from this engine's (`limit 3000`), so they may need tuning rather than abandoning.
+
+Findings from the primary sources (search.c / search.cpp of the current engines), for the next round:
+* Ethereal: singular `depth >= 8`, `rBeta = ttValue - depth`, verification at `(depth-1)/2`, double extension if `value < rBeta - 16` and fewer than 7 earlier double extensions on the path, negative extension -1 if `ttValue >= beta` or `<= alpha`; NMP `R = 4 + depth/5 + min(3, (eval-beta)/191)`; re-search depth +1 if `value > best + 35`, -1 if `value < best + newDepth`.
+* Weiss: singular `depth > 4`, `sBeta = ttScore - depth*(2 - pv)`, double extension if `score < sBeta - 1` and `doubleExtensions <= 5`, negative -1 if `ttScore >= beta || cutnode`; history pruning `quiet && lmrDepth < 3 && hist < -1024*depth`; RFP `depth < 7`, margin `77*(depth - improving) + prevHist/131`; NMP `R = 4 + depth/4 + min(3, (eval-beta)/227)`; correction history added to the static eval, scaled by `(256 - rule50)/256` after 7 plies; time `ratio = 0.52 + 3.73 * (1 - bestMoveNodes/totalNodes)`.
+* Sirius: continuation correction history (keyed by move) on top of the usual tables; the corrected eval feeds RFP, razoring, NMP, futility and LMP, and `|corrected - raw|` ("corrplexity") reduces LMR; triple extension for quiet moves; negative extension -2 (+1 in PV) when `ttScore >= beta`; qsearch stops after 2 moves when not in check, skips moves with SEE < 0, futility with SEE < 1; LMR +1 when the child's fail-high count is high.
+* Clockwork and Lynx: same family (history pruning, corrhist, fail-high-count reductions); parameters not read in full.
+Common to all of them: a larger null-move R than this engine's 2, which does not help here as a formula alone (row 2^41), and corrected eval used everywhere the eval is used, which is the lesson of row 1.1 above.
+Not done yet: node-fraction time scaling (cannot be tested at fixed nodes), non-pawn and continuation correction history, double-extension limit per path, qsearch move cap.

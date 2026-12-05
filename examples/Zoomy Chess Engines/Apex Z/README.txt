@@ -1,4 +1,4 @@
-APEX-Z 7.1  - a chess engine written in Zoomy
+APEX-Z 7.2  - a chess engine written in Zoomy
 ==============================================
 (What each version added: CHANGELOG.md at the top of the repository.  The engine's own
 history and the list of Features bits are in the header of Apex-Z.zmy.)
@@ -7,7 +7,7 @@ Full documentation: docs/APEX-Z.md at the top of the repository (features, UCI, 
 
 Build:   python3 ../../../zoomy.py Apex-Z.zmy --native -o apexz
 Run:     ./apexz            console game; type uci (or uciok) at the first prompt for UCI mode
-UCI options: Threads, Hash (1-256 MB), OwnBook, Features (sum of feature bits; default 21233615)
+UCI options: Threads, Hash (1-256 MB), OwnBook, Features (sum of feature bits; default 13537758150607)
 Put apexz_book.txt (and optionally book.bin, a Polyglot book) next to the binary.
 
 Files

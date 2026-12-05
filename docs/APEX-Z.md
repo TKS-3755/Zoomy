@@ -4,7 +4,7 @@ Back to the [overview](../README.md) or the [documentation index](README.md).
 
 ## APEX-Z chess engine
 
-v7.1
+v7.2
 
 A native chess engine written in Zoomy: negamax with principal-variation search, iterative deepening with aspiration windows, null-move pruning,
 late-move reductions (logarithmic table), late-move pruning, futility and razoring, check extensions, quiescence search with SEE, mate-distance pruning,
