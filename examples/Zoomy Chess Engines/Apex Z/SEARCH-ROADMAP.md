@@ -81,7 +81,7 @@ Fixed along the way (not results, but they changed earlier ones): the `cut < 1 -
 | LMR re-search one ply deeper/shallower (Ethereal style: +1 if score > best+40, -1 if < best+depth-1) | 35184372088832 (2^45) | 900 | -16.3 +- 18.9 | off |
 | negative extension when tt score <= alpha at an expected cut node (Sirius style) | 70368744177664 (2^46) | 1100 | -7.4 +- 14.5 | off |
 | the four kept ones together | 13537758150607 (default of 7.2) | 312 @20k | +67.7 +- 32.1 | **default in 7.2** |
-| the same at 80k nodes | | in progress | +91 +- 40 after 160 games | |
+| the same at 80k nodes | | 1 pentanomial SPRT | +104.8 +- 36.7, LLR 2.25 | **accepted** |
 
 Reading: the old "modern pruning" bundle (2^21) measured neutral because it mixed a good part (reverse futility, late move pruning) with a bad part (the null-move formula). Taking it apart gave +30 and +25 for the good parts and -37 for the bad one. Lesson: never judge a bundle. Also: the extra cheap ideas from other engines did not transfer as they are (history pruning, re-search depth, negative extension); thresholds were taken from engines whose history scale differs from this engine's (`limit 3000`), so they may need tuning rather than abandoning.
 
