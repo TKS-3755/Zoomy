@@ -66,7 +66,7 @@ That `hello` is a complete 3 KB executable. No gcc, no assembler, no linker, no 
   <img src="docs/assets/apexz-logo.svg" alt="APEX-Z" width="520">
 </p>
 
-**APEX-Z** is a UCI chess engine written entirely in Zoomy and compiled to a single static binary of about 190 KB. It has magic bitboards, principal-variation search with the usual pruning and reductions, a transposition table, Lazy SMP threads, Polyglot opening books, Syzygy tablebase probing and an optional NNUE evaluation. It searches about a million positions per second per thread on the development machine. Its tests are honest: changes are kept only when a match says so (see [its search log](examples/Zoomy%20Chess%20Engines/Apex%20Z/SEARCH-ROADMAP.md)). [Read about APEX-Z](docs/APEX-Z.md).
+**APEX-Z** is a UCI chess engine written entirely in Zoomy and compiled to a single static binary of about 190 KB. It has magic bitboards, principal-variation search with the usual pruning and reductions, a transposition table, Lazy SMP threads, Polyglot opening books, Syzygy tablebase probing and an optional NNUE evaluation. It searches about a million positions per second per thread on the development machine. Its tests are honest: changes are kept only when a match says so (see [its search log](https://github.com/TKS-3755/Apex-Z/blob/main/SEARCH-ROADMAP.md)). [APEX-Z has its own repository](https://github.com/TKS-3755/Apex-Z).
 
 <p align="center">
   <img src="nodoom/preview.png" alt="NoDoom: a 3D scene rendered by a Zoomy program" width="640">
@@ -81,8 +81,8 @@ That `hello` is a complete 3 KB executable. No gcc, no assembler, no linker, no 
 | [Language](docs/LANGUAGE.md) | Grammar, statements, expressions, constants, voices, number modes, a complete example |
 | [Backends](docs/BACKENDS.md) | The native ELF, the heap and garbage collector, WebAssembly, AVX2 and BMI2, workers, files and system calls |
 | [Tools](docs/TOOLS.md) | `--explain`, `--trace`, the formatter, the language server and VS Code extension, the playground, migrating old programs, tests, the file map |
-| [APEX-Z](docs/APEX-Z.md) | The chess engine and its NNUE tools |
-| [Changelog](CHANGELOG.md) | What each Zoomy and APEX-Z version added |
+| [APEX-Z](https://github.com/TKS-3755/Apex-Z) | The chess engine (its own repository) |
+| [Changelog](CHANGELOG.md) | What each Zoomy version added |
 
 ## Run it
 

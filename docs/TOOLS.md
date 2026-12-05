@@ -55,7 +55,7 @@ What the suite checks:
 * **Big Numbers and Big Decimals:** `tests/test_big.py`, `tests/test_big_backends.py`, `tests/test_bigdec.py` and `tests/test_bdmath.py` (see [Number modes](LANGUAGE.md#number-modes)).
 * **Wording:** `tests/test_voices.py` (chatty / formal / old-fashioned wording), `tests/test_explain.py` (`--explain`, `--trace`), `tests/test_suggest.py`, `tests/test_fmt.py` and `tests/test_modules.py`.
 * **Editors and playground:** `tests/test_lsp.py`, `tests/test_vscode.py` and `tests/test_playground.py`.
-* **APEX-Z:** perft, UCI and Polyglot tests, and `tests/test_apexz_nnue.py`.
+* **APEX-Z:** its tests moved with it to github.com/TKS-3755/Apex-Z.
 
 **Grammar fuzzing.** `tests/fuzz_grammar.py` writes a random program in the plain style and again in many other phrasings (trailing `if` / `unless` / `while` / `until`, one-line `if ... then ... otherwise ...`, `S twice`, statements joined with `;` / `then` / `, and`, filler words, `And` / `Also` links, `Print x.` sentences, every voice above, number words, contractions). Every phrasing means the same thing, so the compiler must produce *exactly the same Python* for all of them; a difference is a grammar bug. (It found one: `print "hi" twenty one times` was refused.)
 

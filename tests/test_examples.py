@@ -6,7 +6,6 @@ ZOOMY = os.path.join(ROOT, "zoomy.py")
 
 # example -> (stdin, text that must appear in the output)
 RUNS = {
-    "apex-z_chess.zmy": ("4\n2\ne2e4\ng1f3\nd2d4\nq\n", "APEX-Z plays:"),
     "hangman.zmy": ("a\ne\ni\no\nu\nr\ns\nt\nn\nl\nm\nq\nq\nq\nq\n", "Games played:"),
     "Explaining_Batch_Gradient_Descent_for_Simple_Linear_Regression_in_Zoomy.zmy": ("", "the computer predicts you will score: 7.82"),
     "zoomy5_manual.zmy": ("", "all clear"),

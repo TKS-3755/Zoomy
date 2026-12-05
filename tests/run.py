@@ -66,8 +66,6 @@ CHECKS = [
     ("wasm", ["tests/test_wasm.py", "12"], ZERO, {}, ["tests/test_wasm.py", "4"]),
     ("big decimals", ["tests/test_bigdec.py"], ZERO, {}, None),
     ("big decimal math (sin cos tan atan ln exp)", ["tests/test_bdmath.py"], ZERO, {}, None),
-    ("APEX-Z 7 NNUE (exact integer evaluation, incremental updates)", ["tests/test_apexz_nnue.py"], ZERO, {}, None),
-    ("APEX-Z NNUE v2 (king buckets, pairwise, output buckets; exact integer evaluation)", ["tests/test_apexz_nnue2.py"], ZERO, {}, None),
     ("vector", ["tests/test_vector.py"], r"ok", {}, SAME),
     ("sys", ["tests/test_sys.py"], r"ALL OK", {}, SAME),
     ("optimizer", ["tests/test_opt.py"], r" 0 differences", {}, SAME),

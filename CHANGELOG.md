@@ -1,11 +1,8 @@
 # Changelog
 
-Two products live in this repository and each has its own version number:
+The Zoomy version is `VERSION` in `zoomy.py` (`python3 zoomy.py --version`) and the title of `README.md`. `tests/test_versions.py` fails when they disagree, so a release means: change the number, add an entry here, run the suite.
 
-* **Zoomy**, the language and compiler. The version is `VERSION` in `zoomy.py` (`python3 zoomy.py --version`) and the title of `README.md`.
-* **APEX-Z**, the chess engine in `examples/Zoomy Chess Engines/Apex Z/`. The version is in the header of `Apex-Z.zmy`, in the UCI name (`id name`), in the console banner and in that folder's `README.txt`.
-
-`tests/test_versions.py` fails when any of these disagree, so a release means: change the number, add an entry here, run the suite.
+The chess engine APEX-Z has its own repository and version since 7.2 ([github.com/TKS-3755/Apex-Z](https://github.com/TKS-3755/Apex-Z)); its history up to 7.2 stays below.
 
 ## Zoomy 8.2 (2026-12-03)
 
