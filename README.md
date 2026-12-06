@@ -1,4 +1,4 @@
-# Zoomy 8.2
+# Zoomy 8.3
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="zoomy_logo_dark.svg">
@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/Zoomy-8.2-f97316">
+  <img alt="version" src="https://img.shields.io/badge/Zoomy-8.3-f97316">
   <img alt="native" src="https://img.shields.io/badge/native-static%20x86--64%20ELF-0f172a">
   <img alt="wasm" src="https://img.shields.io/badge/WebAssembly-WASI%20%2B%20browser-654ff0">
   <img alt="dependencies" src="https://img.shields.io/badge/dependencies-none-2ea44f">

@@ -23,7 +23,7 @@ import subprocess
 import sys
 import tempfile
 
-VERSION = "8.2"
+VERSION = "8.3"
 
 # =============================================================================
 # Errors
@@ -333,6 +333,7 @@ CALLEEREGS = bool(os.environ.get("ZOOMY_CALLEEREGS"))                    # off b
 CALLEE_MIN = int(os.environ.get("ZOOMY_CALLEE_MIN", "16"))
 LEAF_CALLEE_MIN = int(os.environ.get("ZOOMY_LEAF_CALLEE_MIN", "8"))
 LEAFREGS = not os.environ.get("ZOOMY_NO_LEAFREGS")                       # scratch registers for the variables of leaf functions
+LAYOUT = os.environ.get("ZOOMY_LAYOUT")       # --layout FILE: function names, hottest first; they are placed first, together
 REGS = bool(os.environ.get("ZOOMY_REGS"))     # --regs: keep the most used variables in rbx, r12, r13, r14
 UNROLL = 0          # --unroll[=N]: write loops with a few fixed repeats out as straight-line code
 
@@ -414,6 +415,29 @@ class Asm:
         self.code += raw
         self.text.append("    " + text)
         self._track(text)
+
+    def relayout(self, chunks, hot):
+        """--layout: put the listed functions first, in the listed order, so the code that runs all the time sits together
+        (and fits the CPU's instruction cache); the rest follows in its old order.  Every jump and call is a rel32 to a label,
+        so moving whole functions only changes label offsets and fixup positions."""
+        if not chunks or any(chunks[i][2] != chunks[i + 1][1] for i in range(len(chunks) - 1)) or chunks[-1][2] != len(self.code):
+            return
+        rank = {n: i for i, n in enumerate(hot)}
+        order = sorted(chunks, key=lambda c: rank.get(c[0], len(rank)))          # stable: unlisted ones keep their order
+        new, moved = bytearray(self.code[:chunks[0][1]]), {}
+        for n, s, e in order:
+            moved[s] = (len(new), e)
+            new += self.code[s:e]
+        starts = sorted(moved)
+        import bisect
+        def go(off):
+            if off < chunks[0][1] or off >= len(self.code):
+                return off
+            s = starts[bisect.bisect_right(starts, off) - 1]
+            return moved[s][0] + off - s
+        self.labels = {k: go(v) for k, v in self.labels.items()}
+        self.fixups = [(go(p), l, ad) for p, l, ad in self.fixups]
+        self.code = new
 
     def new_label(self, prefix="L"):
         self.label_count += 1
@@ -1529,11 +1553,11 @@ class AstCompiler(Compiler):
                 glob.update(st[2])
         return (names - glob) - {"input_ok"}
 
-    def needs_saving(self, f, names):
+    def needs_saving(self, f, names, record=None):
         """Zoomy 8.2: the local variables of a recursive function that must survive a recursive call: those that are still live
         (read later before being set again) when the call is made.  The rest need no push/pop around the call.
         A backward liveness pass over the structured body; every approximation errs towards saving."""
-        if os.environ.get("ZOOMY_NO_LIVESAVE"):
+        if os.environ.get("ZOOMY_NO_LIVESAVE") and record is None:
             return set(names)
         rec, names, need = self.recursive, set(names), set()
         BODY = {"while": 3, "repeat": 3, "foreach": 4, "for": 6}
@@ -1600,6 +1624,8 @@ class AstCompiler(Compiler):
                 note(header(st), out | head)
                 return out | head
             if k == "set" and isinstance(st[2], list) and st[2][:1] == ["var"] and len(st) == 4 and st[2][1] in names:
+                if record is not None:
+                    record[id(st)] = (st, out)
                 live = (out - {st[2][1]}) | reads(st[3])
                 note(st[3], live)
                 return live
@@ -1614,6 +1640,17 @@ class AstCompiler(Compiler):
             return live
         block(f[4], set())
         return need
+
+    def dead_stores(self, f):
+        """Zoomy 8.3: the 'set x to ...' statements of a function whose value is never read: x is not live afterwards and the
+        right-hand side can neither fail nor print.  Every 'Let a number be called x' is such a statement (set x to 0) whenever
+        the program sets x before it reads it, which is nearly always.  The same backward liveness pass as needs_saving."""
+        if os.environ.get("ZOOMY_NO_DSE"):
+            return set()
+        names = self.locals_of(f) - {"input_ok"}
+        rec = {}
+        self.needs_saving(f, names, rec)
+        return {i for i, (st, out) in rec.items() if st[2][1] not in out and not self._risky(st[3])}
 
     # -- helpers
     def at(self, st):
@@ -2655,6 +2692,9 @@ class AstCompiler(Compiler):
         a, k = self.asm, st[0]
         self.at(st)
         n = self.node
+        if k == "set" and id(st) in getattr(self, "dead", ()):          # a store nobody reads (see dead_stores)
+            self.var(st[2][1], n, write=True)
+            return
         if k == "set" and st[2][0] == "index" and self.ints:
             self.store_elem_r(st[2][1][1], st[2][2], st[3], n)
         elif k == "set" and st[2][0] == "index":
@@ -3366,7 +3406,9 @@ class AstCompiler(Compiler):
                     a.store_x(d, 0)
         t0 = len(a.text)
         a.label(f"F_{name}_body")
+        saved_dead, self.dead = getattr(self, "dead", set()), self.dead_stores(f)
         self.blk(f[4])
+        self.dead = saved_dead
         a.label(f"F_{name}_ret")
         if merged:
             for r in reversed(cregs):
@@ -3552,15 +3594,21 @@ class AstCompiler(Compiler):
         a.mov_eax(60)
         a.syscall()
         self.in_routine = True
+        chunks = []                                       # (name, start, end) of every routine / function's code
         while self.pending:
             name = self.pending.pop(0)
             self.compiled.add(name)
+            t0 = len(a.code)
             if name in self.fdefs:
                 self.compile_function(name)
-                continue
-            a.label(f"R_{name}")
-            self.blk(self.routines[name][3])
-            a.ret()
+            else:
+                a.label(f"R_{name}")
+                self.blk(self.routines[name][3])
+                a.ret()
+            chunks.append((name, t0, len(a.code)))
+        if LAYOUT:
+            a.relayout(chunks, [c[0] for c in reversed(chunks)] if LAYOUT == ":reverse"          # :reverse = test hook: worst-case order
+                       else [l.strip() for l in open(LAYOUT) if l.strip() and not l.startswith("#")])
         a.patch_frame(max(16, (self.slots * 8 + 15) // 16 * 16))
         a.patch_shared(max(4096, (self.sh_slots * 8 + 4095) // 4096 * 4096))
         for name, (file, line) in sorted(self.reads.items(), key=lambda kv: kv[1]):
@@ -3635,6 +3683,7 @@ USAGE = """Usage: python3 zoomy.py <program.zmy> [options]      (Zoomy 8)
   --unroll[=N] optimization: a 'for' with whole-number bounds written out and at most N repeats (default 16) is
                compiled as straight-line copies of its body (native backend; stop/skip inside keep the loop)
   --heap-slots N  size of the native heap for text, lists and tables (default 100000000 slots; also ZOOMY_HEAP_SLOTS)
+  --layout FILE  optimization: place the functions named in FILE (one per line, hottest first) together at the start of the code
   --map FILE   write the address of every routine and function to FILE (for profiling with gdb)
   --regs       optimization: keep the four most used variables in CPU registers (rbx, r12, r13, r14) instead of memory
   --unsigned   use unsigned 64-bit integers (same as 'from now on, use unsigned integers instead of floats' at the top)
@@ -4083,6 +4132,13 @@ def main(argv=None):
                 print("[Error] --map needs a file name, like --map engine.map")
                 return 1
             map_file = argv[i + 1]
+            i += 1
+        elif arg == "--layout":
+            if i + 1 >= len(argv):
+                print("[Error] --layout needs a file name, like --layout hot.txt")
+                return 1
+            global LAYOUT
+            LAYOUT = argv[i + 1]
             i += 1
         elif arg == "--gcc":
             force_gcc = True

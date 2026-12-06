@@ -4,6 +4,14 @@ The Zoomy version is `VERSION` in `zoomy.py` (`python3 zoomy.py --version`) and 
 
 The chess engine APEX-Z has its own repository and version since 7.2 ([github.com/TKS-3755/Apex-Z](https://github.com/TKS-3755/Apex-Z)); its history up to 7.2 stays below.
 
+## Zoomy 8.3 (2026-12-06)
+
+Smaller code, so more of it fits in the CPU's instruction cache; programs compile to the same results as before.
+
+* Dead stores are dropped: a `Let a number be called x` (a store of 0) whose value is overwritten before any read, and any other `set` nobody reads, produce no code (`ZOOMY_NO_DSE=1` turns it off). APEX-Z shrinks by 3.6 % and runs about 4 % faster with identical node counts; a simulated 32 KB instruction cache misses 15 % less.
+* `--layout FILE` places the functions named in FILE (hottest first) together at the start of the code, and the rest after them. `tools/hot_layout.py program.zmy input.txt hot.txt` makes such a file from a callgrind profile. On APEX-Z it cut the simulated instruction-cache misses by another 28 % (the hot code, 99 % of the instructions run, is 36 KB of the 188 KB) and gave about 0 to 2 % more speed on the test machine.
+* `ZOOMY_LAYOUT=:reverse` puts every function in the opposite order; the test suite passes with it.
+
 ## Zoomy 8.2 (2026-12-03)
 
 Speed and memory; programs compile to the same results as before.
