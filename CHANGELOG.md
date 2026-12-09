@@ -4,6 +4,10 @@ The Zoomy version is `VERSION` in `zoomy.py` (`python3 zoomy.py --version`) and 
 
 The chess engine APEX-Z has its own repository and version since 7.2 ([github.com/TKS-3755/Apex-Z](https://github.com/TKS-3755/Apex-Z)); its history up to 7.2 stays below.
 
+## Zoomy 8.4 (2026-12-09)
+
+* Several assignments in one sentence: after `set a to ...`, each further `and PLACE to VALUE` is another assignment, so the repeated `set` can be left out: `set row to item sq of rowof and fl to item sq of colof`, `set item 16 of letter to 71 and item 17 of letter to 87`. It mixes with the older pipeline (`set x to 3 and add 4 and y to x + 1`) and works on every backend. A boolean `and` is not affected: the new reading only applies when the name after `and` is followed by `to`.
+
 ## Zoomy 8.3 (2026-12-06)
 
 Smaller code, so more of it fits in the CPU's instruction cache; programs compile to the same results as before.

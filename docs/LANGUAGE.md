@@ -240,7 +240,8 @@ formula from a book can be typed as it is. `×`, `÷`, `^` and `**` all work.
 The block (and every `if`/`while` inside it) is structural; when the indentation ends you are back to left to right.
 In both modes brackets are always honoured, and `and`-pipelines stay left to right. In a pipeline every clause starts with its verb
 (`set x to 6 and set y to 3 and divide x and y by 3`); the variable may be left out (`add 5`, `multiply by 2`) and then means "the variable
-the clause before changed".
+the clause before changed". After a `set`, the later `set` words may also be left out: `set row to item sq of rowof and fl to item sq of colof`
+is two assignments (`set item 16 of letter to 71 and item 17 of letter to 87` too, any number of them).
 
 ### Expressions
 `plus minus times divided by mod`, `to the power of` / `^` / `**` (whole exponents are exact; `2 ^ 0.5` works too; a negative base with a fractional exponent is `nan`), `remainder of A divided by B` (sign of A) vs `mod` (sign of the divisor);

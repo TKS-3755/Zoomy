@@ -14,6 +14,7 @@ CASES_OLD = [
 ("x and ÷", 'print 6 × 7, " ", 9 ÷ 3', "", "42 3\n", 0),
 ("pipeline left to right", 'set x to 10 and add 5 and multiply by 2\nprint x\nStructurally,\n    set y to 10 + 5 * 2\nprint y', "", "30\n20\n", 0),
 ("pipeline divide by itself", 'set x to 10 and divide by x\nprint x', "", "1\n", 0),
+("set several with and", 'set p to 4 and q to p + 1 and r to q * 2\nprint p, " ", q, " ", r\nset p to 3 and add 4 and q to p + 1\nprint p, " ", q', "", "4 5 10\n7 8\n", 0),
 ("multi target", 'set x to 6 and set y to 3 and divide x and y by 3\nprint x, " ", y\nadd 1 to x and y\nprint x, " ", y', "", "2 1\n3 2\n", 0),
 ("elided after multi is an error handled", 'set x to 1\nset y to 2\nadd 1 to x and y and multiply by 3\nprint x', "", None, None),
 ("structurally block", 'Structurally,\n    set a to 2 + 3 * 4\nStructurally:\n    set b to (2 + 3) * 4\nprint a, " ", b', "", "14 20\n", 0),
@@ -130,6 +131,7 @@ CASES_ENGLISH = [
 ("pipelines", 'Let a number be called x\nset x to 10 and add 5 and multiply by 2\nprint x\nLet a number be called y\nset y to 3\nadd 1 to x and y\nprint x, " ", y', "", "30\n31 4\n", 0),
 ("try and handler variable", 'try:\n    print item 5 of [1, 2]\nif it fails as oops:\n    print "failed: ", oops', "", "failed: array index out of range\n", 0),
 ("ask and read into declared names", 'Let a string be called line\nLet a number be called n\nread line into line\nread n\nprint line, "|", n + 1', "hello\n41", "hello|42\n", 0),
+("english set several with and, items too", 'Let numbers be called p, q and r\nCreate an array named xs with 4 slots\nset p to 4 and q to p + 1 and item 2 of xs to q * 2 and r to item 2 of xs\nprint p, " ", q, " ", r\nset p to 3 and add 4 and q to p + 1\nprint p, " ", q', "", "4 5 10\n7 8\n", 0),
 ]
 
 fails = 0

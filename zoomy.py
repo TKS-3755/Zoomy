@@ -23,7 +23,7 @@ import subprocess
 import sys
 import tempfile
 
-VERSION = "8.3"
+VERSION = "8.4"
 
 # =============================================================================
 # Errors

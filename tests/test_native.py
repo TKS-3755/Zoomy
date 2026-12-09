@@ -6,6 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 CASES = [
 ("pipeline", 'set x to 10 and add 5 and multiply by 2\nprint x', "", "30\n", 0),
 ("pipeline divide by itself", 'set x to 10 and divide by x\nprint x', "", "1\n", 0),
+("set several with and", 'set p to 4 and q to p + 1 and r to q * 2\nprint p, " ", q, " ", r\nset p to 3 and add 4 and q to p + 1\nprint p, " ", q', "", "4 5 10\n7 8\n", 0),
 ("multi target", 'set x to 6 and set y to 3 and divide x and y by 3\nprint x, " ", y\nadd 1 to x and y\nprint x, " ", y', "", "2 1\n3 2\n", 0),
 ("conversational vs structural", 'set a to 10 + 5 * 2\nStructurally,\n    set b to 10 + 5 * 2\n    set c to (0.5 × 9.8 × 5 ^ 2) + 60\nprint a, " ", b, " ", c', "", "30 20 182.5\n", 0),
 ("convert character", "convert the character '7' to a number and store the result in n\nprint n, \" \", input_ok\nconvert the character 'x' to a number and store the result in n\nprint n, \" \", input_ok", "", "7 1\nnan 0\n", 0),

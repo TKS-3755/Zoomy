@@ -2539,7 +2539,7 @@ class Front:
     # -- conversational pipelines:  set x to 10 and add 5 and multiply by 2
     def arith(self, b, p):
         line, toks = b.line, p.t
-        cuts, depth = [0], 0
+        cuts, depth, bare = [0], 0, set()
         for k, (kind, v, _) in enumerate(toks):
             if kind == "op" and v in "([":
                 depth += 1
@@ -2548,6 +2548,9 @@ class Front:
             elif (depth == 0 and k > 0 and kind == "word" and v == "and" and toks[k + 1][0] == "word"
                   and toks[k + 1][1] in ARITH_VERBS):
                 cuts.append(k)
+            elif depth == 0 and k > 0 and kind == "word" and v == "and" and toks[0][1] == "set" and self._and_place_to(toks, k, line):
+                cuts.append(k)                                # set a to 1 and b to 2  (the second 'set' is implied)
+                bare.add(len(cuts) - 1)
         cuts.append(len(toks) - 1)
         if len(cuts) == 2 and toks[0][1] == "set":
             return None                                       # a plain 'set': handled by the ordinary path
@@ -2555,12 +2558,27 @@ class Front:
         for j in range(len(cuts) - 1):
             lo = cuts[j] + (1 if j else 0)
             seg = toks[lo:cuts[j + 1]] + [("eof", None, False)]
+            if j in bare:
+                seg = [("word", "set", False)] + seg
+                self.features.add("multi")
             cp = Parser(seg, self.file, line, self.features, self.structural, self.simply)
             stmts, subject = self.clause(cp, line, subject, first=(j == 0))
             out += stmts
         if len(cuts) > 2:
             self.features.add("pipeline")
         return out if len(out) != 1 else out[0]
+
+    def _and_place_to(self, toks, k, line):
+        """Does 'and' at toks[k] start 'PLACE to ...'?  (a second assignment with its 'set' left out)"""
+        t = toks[k + 1]
+        if t[0] != "word" or t[1] in ARITH_VERBS | {"by", "to", "from"}:
+            return False
+        cp = Parser(toks[k + 1:], self.file, line, self.features, self.structural, self.simply)
+        try:
+            self.place(cp, line, decl_ok=False)
+        except ZoomyError:
+            return False
+        return cp.is_word("to")
 
     def targets(self, p, line):
         places = [self.place(p, line, decl_ok=False)]
