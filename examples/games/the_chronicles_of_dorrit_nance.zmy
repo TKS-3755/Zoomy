@@ -1,0 +1,484 @@
+(THE CHRONICLES OF DORRIT NANCE: a role-playing adventure set in Saltreach, a fen parish that lies four feet below the sea. For four hundred years the Dusk Bell, rung at every sunset, has kept the tide on its own side of the sea wall: that was the treaty the Founders made with the Tide-Wife. Three nights ago the bell sounded flat, with no clapper, and the sea has not gone out since. Dorrit Nance is fifty-one, a sluice-keeper with a bad knee and a boat-hook, and the only person left in the parish who can read the old tide-tables. She also lost her husband Wilf to the sea, which turns out to matter.)
+(FOR EDUCATIONAL PURPOSES ONLY. This is a from-scratch classroom exercise in the genre of role-playing adventures. Its story, places, characters, creatures and rules are original and it is not affiliated with, endorsed by, or derived from any commercial game.)
+(Controls, one key per turn.  Overworld: w a s d walk, p drink ginger cordial, i show Dorrit's sheet, q quit.  Walk onto a letter to go in:  V Saltreach   C Old Sluice Vaults   M Wickerby   S Marsh Hut   K Gullet Light.  In a fight: a swing the gaff, e Toll (4 breath), h cordial, r run.)
+(The tale in five steps: 1 Reeve Tarn sends you into the Old Sluice Vaults.  2 Ysolt Fenn in Wickerby can read what you find.  3 Clear her eel nets of three bilge rats.  4 Brother Ambrose in the marsh hut forges the Founders' Gaff.  5 Climb Gullet Light, face Canon Sloe, and decide what to do with the Bell.)
+
+make hero_column a global number
+make hero_row a global number
+make hero_health a global number
+make hero_health_maximum a global number
+make hero_breath a global number
+make hero_breath_maximum a global number
+make hero_attack a global number
+make hero_defense a global number
+make hero_level a global number
+make hero_experience a global number
+make hero_gold a global number
+make cordial_count a global number
+make brandy_count a global number
+make weapon_power a global number
+make coat_power a global number
+make rats_defeated a global number
+make quest_stage a global number
+make steps_taken a global number
+make random_state a global number
+make reward_experience a global number
+make reward_gold a global number
+make the_game_is_over a global flag
+make the_hero_fell a global flag
+make the_bell_is_rung a global flag
+Create an array named tile_code with 1232 slots
+Create an array named map_picture
+Create an array named enemy_name_list
+Create arrays named enemy_health_list, enemy_attack_list, enemy_experience_list and enemy_gold_list, with 7 slots
+set map_picture to ["########################################################", "#............T...~.T.T..TTTT...T....~#.#..#...#.#......#", "#.....T.T........~T.T.....T...TTT.T.~....#.#..........##", "#.......T........~....T.C...........~..........#....#..#", "#....V..........................T...~....#.............#", "#................~.T...........T....~............#.....#", "#T...............~..T.T...T.T....TT.~.......#........#.#", "#................~......T......TT...~....#........##...#", "#................~T...T....TT............#.........#.#.#", "#T...............~T...TT.........TTT~...............#..#", "#........T...T...~................TT~.#.....##....#....#", "#.........T......~...T...T..........~..................#", "#..T..T........T..T.T.........M........................#", "#..........T.....~.T.TT.T.T.........~.....#.#..........#", "#...............T~......TTT.T......T~....#.............#", "#.......T.T....T.~.T.........T..T.T.~...#...##.........#", "#.....................T..T..T.......~..................#", "#.........S......~..T........T....T.~.......#........#.#", "#................~.........T..T....T~.............K....#", "#................~.T.........TTT....~.#......#.........#", "#.T..T...........~.TT...............~....#....#.#......#", "########################################################"]
+set enemy_name_list to ["Bilge Rat", "Marsh Hound", "Bog Lurcher", "Wrecker", "Drowned Deckhand", "Rust Warden", "Canon Peverell Sloe"]
+set enemy_health_list to 8, 14, 20, 26, 40, 45, 90
+set enemy_attack_list to 4, 6, 8, 10, 13, 11, 17
+set enemy_experience_list to 6, 10, 15, 22, 36, 45, 0
+set enemy_gold_list to 3, 5, 9, 15, 25, 30, 0
+
+define next_random_number:
+    set random_state to (random_state * 48271) mod 2147483647
+    give back random_state
+
+define random_below with limit:
+    give back next_random_number() mod limit
+
+define cell_of with column and row:
+    give back (row * 56) + column
+
+define attack_strength:
+    give back hero_attack + weapon_power + hero_level
+
+define defense_strength:
+    give back hero_defense + coat_power
+
+routine read_the_map:
+    Let numbers be called row and column
+    for row from 0 to 21:
+        set column to 0
+        for each letter in item row of map_picture:
+            set item cell_of(column, row) of tile_code to character code of letter
+            add 1 to column
+
+routine show_the_sheet:
+    print "---- DORRIT NANCE, sluice-keeper, level {hero_level} ----"
+    print "Health {hero_health}/{hero_health_maximum}   Breath {hero_breath}/{hero_breath_maximum}   Experience {hero_experience}/{hero_level * 20}"
+    print "Attack {attack_strength()}   Defense {defense_strength()}   Coin {hero_gold}"
+    print "Ginger cordials {cordial_count}   Tar-and-brandy {brandy_count}   Bilge rats killed {rats_defeated}"
+
+routine show_the_quest_hint:
+    if quest_stage is 0:
+        print "Next: Reeve Osgood Tarn is waiting for you in Saltreach (V)."
+    else if quest_stage is 1:
+        print "Next: find the Founders' Ledger in the Old Sluice Vaults (C), north-east over the plank bridge."
+    else if quest_stage is 2:
+        print "Next: Ysolt Fenn in Wickerby (M) can read the Ledger."
+    else if quest_stage is 3:
+        print "Next: kill three bilge rats for Ysolt ({rats_defeated} so far), then see her in Wickerby (M)."
+    else if quest_stage is 4:
+        print "Next: take the Ledger and the tide-glass to Brother Ambrose in the marsh hut (S)."
+    else if quest_stage is 5:
+        print "Next: climb Gullet Light (K) with the Founders' Gaff."
+
+routine draw_the_world:
+    Let numbers be called row, column, left_edge and top_edge
+    set left_edge to hero_column - 20
+    if left_edge is below 0:
+        set left_edge to 0
+    if left_edge is above 16:
+        set left_edge to 16
+    set top_edge to hero_row - 7
+    if top_edge is below 0:
+        set top_edge to 0
+    if top_edge is above 7:
+        set top_edge to 7
+    print "Dorrit L{hero_level}  HP {hero_health}/{hero_health_maximum}  Breath {hero_breath}/{hero_breath_maximum}  Coin {hero_gold}  Cordials {cordial_count}"
+    for row from top_edge to top_edge + 14:
+        for column from left_edge to left_edge + 39:
+            if column is hero_column and row is hero_row:
+                write "@"
+            else:
+                write char item cell_of(column, row) of tile_code
+        print ""
+
+(Wait for one key that is not end-of-input. Gives back the key code, or 113 when the input has ended.)
+define wait_for_a_key:
+    Let a number be called key_code
+    read the next character into key_code
+    if input_ok is 0:
+        set the_game_is_over to yes
+        give back 113
+    give back key_code
+
+routine gain_experience:
+    set hero_experience to hero_experience + reward_experience
+    set hero_gold to hero_gold + reward_gold
+    print "You earn {reward_experience} experience and {reward_gold} coin."
+    while hero_experience is at least hero_level * 20:
+        set hero_experience to hero_experience - (hero_level * 20)
+        add 1 to hero_level
+        add 7 to hero_health_maximum
+        add 2 to hero_breath_maximum
+        add 1 to hero_attack
+        if hero_level mod 2 is 0:
+            add 1 to hero_defense
+        set hero_health to hero_health_maximum
+        set hero_breath to hero_breath_maximum
+        print "*** The marsh teaches Dorrit something new. LEVEL {hero_level}! Health and breath restored. ***"
+
+(Fight one enemy. Gives back 1 if Dorrit wins, 0 if she runs away, 2 if she falls.)
+define fight_with with enemy_number:
+    Let numbers be called enemy_health, damage, outcome and key_code
+    Let a flag be called the_hero_acted
+    set enemy_health to item enemy_number of enemy_health_list
+    set outcome to 0
+    print ""
+    print "*** BATTLE: {item enemy_number of enemy_name_list} ***"
+    while outcome is 0:
+        print "{item enemy_number of enemy_name_list}: {enemy_health} health.   Dorrit: {hero_health}/{hero_health_maximum} health, {hero_breath} breath, {cordial_count} cordials."
+        print "[a] swing the gaff  [e] toll (4 breath)  [h] cordial  [r] run"
+        set key_code to wait_for_a_key()
+        set the_hero_acted to no
+        if key_code is 113:
+            set outcome to 0 - 1
+        else if key_code is 97:
+            set damage to attack_strength() + random_below(4)
+            set enemy_health to enemy_health - damage
+            print "Dorrit swings the gaff for {damage}."
+            set the_hero_acted to yes
+        else if key_code is 101:
+            if hero_breath is at least 4:
+                subtract 4 from hero_breath
+                set damage to 6 + (hero_level * 2) + random_below(4)
+                set enemy_health to enemy_health - damage
+                print "Dorrit strikes the gaff on her lantern: the note rattles {item enemy_number of enemy_name_list} for {damage}!"
+                set the_hero_acted to yes
+            else:
+                print "Dorrit is too winded to toll (needs 4 breath)."
+        else if key_code is 104:
+            if cordial_count is above 0:
+                subtract 1 from cordial_count
+                set hero_health to hero_health + 20
+                if hero_health is above hero_health_maximum:
+                    set hero_health to hero_health_maximum
+                print "Dorrit knocks back some ginger cordial: {hero_health} health."
+                set the_hero_acted to yes
+            else:
+                print "No cordial left."
+        else if key_code is 114:
+            if enemy_number is at least 5:
+                print "There is no running from this one."
+            else if random_below(3) is 0:
+                print "Her knee gives and Dorrit cannot get away!"
+                set the_hero_acted to yes
+            else:
+                print "Dorrit limps away."
+                set outcome to 3
+        if outcome is 0 and enemy_health is at most 0:
+            print "{item enemy_number of enemy_name_list} is beaten."
+            set outcome to 1
+        if outcome is 0 and the_hero_acted:
+            set damage to item enemy_number of enemy_attack_list + random_below(3) - defense_strength()
+            if damage is below 1:
+                set damage to 1
+            set hero_health to hero_health - damage
+            print "{item enemy_number of enemy_name_list} hits Dorrit for {damage}."
+            if hero_health is at most 0:
+                set outcome to 2
+    if outcome is 1:
+        set reward_experience to item enemy_number of enemy_experience_list
+        set reward_gold to item enemy_number of enemy_gold_list
+        if enemy_number is 0:
+            add 1 to rats_defeated
+        run gain_experience
+    if outcome is 3:
+        set outcome to 0
+    if outcome is below 0:
+        set outcome to 0
+    give back outcome
+
+routine wake_in_saltreach:
+    print "Dorrit goes under. Mrs Gannet from the Wet Dog hauls her out by the oilskin and she wakes by the inn fire, half her coin gone as a 'salvage fee'."
+    set hero_gold to floor of (hero_gold / 2)
+    set hero_health to hero_health_maximum
+    set hero_breath to hero_breath_maximum
+    set hero_column to 5
+    set hero_row to 5
+    set the_hero_fell to yes
+
+routine buy_from_the_shop:
+    Let a number be called key_code
+    set key_code to 0
+    while key_code is not 108 and not the_game_is_over:
+        print ""
+        print "MRS GANNET'S CHANDLERY.  You have {hero_gold} coin."
+        print "[p] ginger cordial 10  [t] tar-and-brandy 12 (full breath)  [w] sharpened boat-hook +3 attack 45  [c] oilskin coat +2 defense 35  [l] leave"
+        set key_code to wait_for_a_key()
+        if key_code is 112:
+            if hero_gold is at least 10:
+                subtract 10 from hero_gold
+                add 1 to cordial_count
+                print "Mrs Gannet wraps a bottle in newspaper. 'Ginger. Cures everything but the sea.'"
+            else:
+                print "'Cash first, love.'"
+        if key_code is 116:
+            if hero_gold is at least 12:
+                subtract 12 from hero_gold
+                set hero_breath to hero_breath_maximum
+                add 1 to brandy_count
+                print "The tar-and-brandy takes the top off your head, and your breath comes back."
+            else:
+                print "'Cash first, love.'"
+        if key_code is 119:
+            if weapon_power is at least 3:
+                print "'You have a good hook already, Dorrit.'"
+            else if hero_gold is at least 45:
+                subtract 45 from hero_gold
+                set weapon_power to 3
+                print "Mrs Gannet files the point sharp. 'That'll mind a hound.'"
+            else:
+                print "'Cash first, love.'"
+        if key_code is 99:
+            if coat_power is at least 2:
+                print "'You are wearing one, Dorrit.'"
+            else if hero_gold is at least 35:
+                subtract 35 from hero_gold
+                set coat_power to 2
+                print "The oilskin smells of Wilf's old one, and you try not to think about it."
+            else:
+                print "'Cash first, love.'"
+        if key_code is 113:
+            set key_code to 108
+
+routine rest_at_the_inn:
+    if hero_gold is at least 8:
+        subtract 8 from hero_gold
+        set hero_health to hero_health_maximum
+        set hero_breath to hero_breath_maximum
+        print "A bed at the Wet Dog, a hot brick at your feet. Health and breath are full. (8 coin)"
+    else:
+        print "A bed at the Wet Dog costs 8 coin."
+
+routine talk_to_the_reeve:
+    if quest_stage is 0:
+        print "Reeve Tarn: Dorrit! Thank God. The Dusk Bell sounded flat at sunset: no clapper, just a clunk, and the tide has not gone out since. Three days of high water against the wall."
+        print "Reeve Tarn: You were Wilf's wife, you read the old tide-tables. The Founders' Ledger will say how the Bell is meant to be rung. It lies in the Old Sluice Vaults (C), and the Rust Warden down there does not let people in."
+        print "Reeve Tarn: Take your boat-hook. And Dorrit: do not ask the Canon about the clapper. He is not himself."
+        set quest_stage to 1
+    else if quest_stage is 1:
+        print "Reeve Tarn: The Vaults are north-east, over the plank bridge. Mind the Warden's temper. It was built for politeness and has not been oiled since the Founders."
+    else if quest_stage is 2:
+        print "Reeve Tarn: Is that the Ledger? I cannot read a word of it. Ysolt Fenn in Wickerby smokes eels and reads old letters. She owes me nothing, mind, so be nice."
+    else if quest_stage is 3:
+        print "Reeve Tarn: Rats first, Dorrit. The sea can wait. (It cannot.)"
+    else if quest_stage is 4:
+        print "Reeve Tarn: Brother Ambrose Lull cast the Bell, you know. He lives in the marsh hut (S), south-west, and he is mad as a heron."
+    else if quest_stage is 5:
+        print "Reeve Tarn (quietly): Candlemas, six winters back. The flood. I rang the Bell late, Dorrit, because I was drunk, and Hannah Sloe and her boy... Go to Gullet Light. I should be the one going."
+
+routine visit_saltreach:
+    Let a number be called key_code
+    print ""
+    print "SALTREACH, a parish of tarred cottages four feet below the high-water mark."
+    set key_code to 0
+    while key_code is not 108 and not the_game_is_over:
+        print "[t] talk to Reeve Tarn  [b] Mrs Gannet's chandlery  [i] the Wet Dog inn (8)  [l] leave"
+        set key_code to wait_for_a_key()
+        if key_code is 116:
+            run talk_to_the_reeve
+        if key_code is 98:
+            run buy_from_the_shop
+        if key_code is 105:
+            run rest_at_the_inn
+        if key_code is 113:
+            set key_code to 108
+
+routine talk_to_ysolt:
+    if quest_stage is below 2:
+        print "Ysolt Fenn: Eels or nothing, love. Come back with something worth reading."
+    else if quest_stage is 2:
+        print "Ysolt Fenn (turning the Ledger to the light): Old tide-script. Hm. 'The Bell is not a lock. It is a promise, rung each dusk by one who has lost someone to the sea.'"
+        print "Ysolt Fenn: Well. That is you, then. I will help, but bilge rats are eating my nets. Kill three and I will give you my grandmother's tide-glass."
+        set quest_stage to 3
+    else if quest_stage is 3:
+        if rats_defeated is at least 3:
+            print "Ysolt Fenn: Three fewer! Here, the tide-glass. It shows the sea's mood, and it has been sulking all week. Take 25 coin and a smoked eel for the road."
+            print "Ysolt Fenn: Ambrose Lull cast that Bell, and he will know how to make you a clapper-hook out of it."
+            set hero_gold to hero_gold + 25
+            set quest_stage to 4
+        else:
+            print "Ysolt Fenn: Only {rats_defeated}. I said three."
+    else:
+        print "Ysolt Fenn: The marsh hut is south-west of Saltreach. Mind the lurchers."
+
+routine visit_wickerby:
+    Let a number be called key_code
+    print ""
+    print "WICKERBY, a market town built over its own smokehouses. The air tastes of eel and alder wood."
+    set key_code to 0
+    while key_code is not 108 and not the_game_is_over:
+        print "[t] talk to Ysolt Fenn  [b] chandlery  [i] inn (8)  [l] leave"
+        set key_code to wait_for_a_key()
+        if key_code is 116:
+            run talk_to_ysolt
+        if key_code is 98:
+            run buy_from_the_shop
+        if key_code is 105:
+            run rest_at_the_inn
+        if key_code is 113:
+            set key_code to 108
+
+routine visit_the_marsh_hut:
+    Let a number be called key_code
+    print ""
+    print "THE MARSH HUT. A heron stands in the doorway and refuses to move."
+    set key_code to wait_for_a_key()
+    if quest_stage is below 4:
+        print "Brother Ambrose Lull, bell-founder, peers through the smoke: 'No tide-glass? No Ledger? Then do not bring me your troubles, bring me proof.'"
+    else if quest_stage is 4:
+        print "Brother Ambrose: The Ledger and the tide-glass. Hm. I cast that Bell, you know. Too well. It was meant to last a hundred years, not four hundred."
+        print "Brother Ambrose melts the tide-glass over the forge and draws the last shard of the Bell's bronze into a boat-hook, hissing in the trough."
+        print "Brother Ambrose: The Founders' Gaff. It holds the Bell's note. Canon Sloe has the clapper at Gullet Light, and the sea listens to him now. Be careful what you think you want."
+        set weapon_power to weapon_power + 8
+        set quest_stage to 5
+    else:
+        print "Brother Ambrose: Ring true, Dorrit. Or break it true. Whatever you do, do not ring it half-heartedly."
+
+routine visit_the_cave:
+    Let a number be called result
+    print ""
+    print "THE OLD SLUICE VAULTS. Iron wheels as tall as houses stand rusted in the dark."
+    if quest_stage is 1:
+        print "A grinding voice: 'NO. ENTRY. WITHOUT. TIDE-TABLE.' The Rust Warden, a sluice-gate automaton the Founders built, shudders into motion."
+        set result to fight_with(5)
+        if result is 1:
+            print "The Warden stops mid-word. In a hollow in its chest, wrapped in sealskin, lies the Founders' Ledger."
+            set quest_stage to 2
+        else if result is 2:
+            run wake_in_saltreach
+    else if quest_stage is 0:
+        print "A grinding voice: 'NO ENTRY WITHOUT TIDE-TABLE.' You have no reason to be here yet. Ask the Reeve."
+    else:
+        print "The vaults are quiet. Rust flakes fall like orange snow."
+
+routine visit_gullet_light:
+    Let a number be called result
+    Let a number be called key_code
+    print ""
+    print "GULLET LIGHT, a ruined lighthouse standing in the shallows. The door is drowned oak."
+    if quest_stage is below 5:
+        print "The door will not move for you. Sea-water seeps from the keyhole, and something inside is listening."
+    else if quest_stage is 5:
+        print "The Founders' Gaff hums against the oak and the door swings in. At the top of the stairs, in a puddle that is not draining, Canon Peverell Sloe holds the Bell's clapper."
+        print "Canon Sloe: Candlemas, Dorrit. My Hannah and the boy. The Bell rang late, so let the sea have its due. Let it have all of us."
+        set result to fight_with(6)
+        if result is 1:
+            print "Sloe sinks to his knees. The clapper rolls to your feet. The lamp-room floor ripples, and the Tide-Wife stands up out of it, seawater in the shape of a woman."
+            print "The Tide-Wife: Four hundred years I kept my side of the treaty. The treaty names a ringer: one who has lost to me. You, Dorrit Nance. You gave me Wilf."
+            print "The Tide-Wife: Hang the clapper and ring, and I hold the tide for as long as you can climb the stairs. Or break it, and I come home."
+            print "[r] hang the clapper and ring the Bell   [b] break the clapper"
+            set key_code to 0
+            while key_code is not 114 and key_code is not 98 and not the_game_is_over:
+                set key_code to wait_for_a_key()
+                if key_code is 113:
+                    set the_game_is_over to yes
+            if key_code is 114:
+                print "You hang the clapper. The first stroke is flat. The second is true. Out across the marsh the tide turns, and Saltreach sleeps."
+                print "Every dusk Dorrit Nance climbs the tower on a bad knee, and every dusk, down in the green, the Tide-Wife answers to Wilf's name."
+                print "THE END (the Ringer). Level {hero_level}, {steps_taken} steps."
+                set the_bell_is_rung to yes
+                set quest_stage to 6
+                set the_game_is_over to yes
+            if key_code is 98:
+                print "You raise the Founders' Gaff and bring it down on the clapper. The sound is not a bell's. It is four hundred years of tide let go at once."
+                print "By morning the sea is in the low fields. By noon Saltreach is on the hill road with its goats, and Reeve Tarn carries the parish register in both arms. Dorrit walks the other way, down the new shore, the hook over her shoulder, to see where the sea goes next."
+                print "THE END (the Shore-Walker). Level {hero_level}, {steps_taken} steps."
+                set quest_stage to 6
+                set the_game_is_over to yes
+        else if result is 2:
+            run wake_in_saltreach
+
+define enemy_for_the_place with column:
+    if column is below 17:
+        give back random_below(2)
+    if column is below 36:
+        give back 1 + random_below(2)
+    give back 3 + random_below(2)
+
+define try_to_walk with step_across and step_down:
+    Let numbers be called new_column, new_row, tile and result
+    set new_column to hero_column + step_across
+    set new_row to hero_row + step_down
+    set tile to item cell_of(new_column, new_row) of tile_code
+    if tile is character code of "T" or tile is character code of "~" or tile is character code of "#":
+        print "Something blocks the way."
+        give back 0
+    set hero_column to new_column
+    set hero_row to new_row
+    add 1 to steps_taken
+    set the_hero_fell to no
+    if tile is character code of "V":
+        run visit_saltreach
+    else if tile is character code of "M":
+        run visit_wickerby
+    else if tile is character code of "S":
+        run visit_the_marsh_hut
+    else if tile is character code of "C":
+        run visit_the_cave
+    else if tile is character code of "K":
+        run visit_gullet_light
+    else if random_below(9) is 0:
+        set result to fight_with(enemy_for_the_place(new_column))
+        if result is 2:
+            run wake_in_saltreach
+    give back 0
+
+set random_state to 20261213
+set hero_column to 5
+set hero_row to 5
+set hero_level to 1
+set hero_health_maximum to 30
+set hero_health to 30
+set hero_breath_maximum to 8
+set hero_breath to 8
+set hero_attack to 5
+set hero_defense to 1
+set hero_gold to 20
+set cordial_count to 2
+run read_the_map
+print "THE CHRONICLES OF DORRIT NANCE"
+print "Saltreach lies four feet below the sea, and the Dusk Bell has gone flat. Dorrit Nance, sluice-keeper, goes to find out why."
+print "(w a s d walk, p cordial, i sheet, q quit.  Walk onto V, C, M, S or K to go in.)"
+run show_the_quest_hint
+run draw_the_world
+Let a number be called key_code
+while not the_game_is_over:
+    set key_code to wait_for_a_key()
+    if key_code is 113:
+        print "Dorrit sits down on the sea wall for a bit. Farewell."
+        set the_game_is_over to yes
+    else:
+        if key_code is 119:
+            call try_to_walk with 0 and -1
+        if key_code is 115:
+            call try_to_walk with 0 and 1
+        if key_code is 97:
+            call try_to_walk with -1 and 0
+        if key_code is 100:
+            call try_to_walk with 1 and 0
+        if key_code is 112:
+            if cordial_count is above 0 and hero_health is below hero_health_maximum:
+                subtract 1 from cordial_count
+                set hero_health to hero_health + 20
+                if hero_health is above hero_health_maximum:
+                    set hero_health to hero_health_maximum
+                print "Dorrit drinks some cordial: health {hero_health}."
+            else:
+                print "No need, or no cordial."
+        if key_code is 105:
+            run show_the_sheet
+            run show_the_quest_hint
+        if not the_game_is_over:
+            run draw_the_world

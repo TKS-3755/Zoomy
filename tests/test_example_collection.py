@@ -6,10 +6,10 @@
 import glob, os, random, re, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 ZOOMY = os.path.join(ROOT, "zoomy.py")
-HOMAGE = {"block_tumble", "maze_muncher", "hillside_hopper", "shadow_courier", "the_chronicles_of_maren_ashgrove"}   # genre homages to commercial games
+HOMAGE = {"block_tumble", "maze_muncher", "hillside_hopper", "shadow_courier", "the_chronicles_of_dorrit_nance"}   # genre homages to commercial games
 KEYS = {"star_defender": "adfdadfq", "endless_corridor_runner": "adwdaa", "orbit_duel": "adwfjliha",
         "paddle_rally": "wssw", "snake_garden": "wasd", "block_tumble": "adwsx", "maze_muncher": "wasd",
-        "hillside_hopper": "adddwwa", "shadow_courier": "wasddssxf", "the_chronicles_of_maren_ashgrove": "wasdwasdaehrpitblc"}
+        "hillside_hopper": "adddwwa", "shadow_courier": "wasddssxf", "the_chronicles_of_dorrit_nance": "wasdwasdaehrpitblc"}
 DECLARATION = re.compile(r"^\s*(?:Let|Create|make)\b.*?\b(?:called|named|be)\b\s+(.*)$", re.I)
 LESSON_INPUT = {"23_secret_messages_with_a_caesar_cipher": "Hello, World\n3\n"}   # lessons that ask questions
 fails = 0
