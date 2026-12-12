@@ -1,7 +1,7 @@
 ( ========================================================================= )
 (  LESSON: HOW COMPUTERS LEARN (SIMPLE LINEAR REGRESSION)                   )
 (  Goal: Teach a computer to predict an exam score based on study hours.   )
-(  Everything is explained right here inside the Zoomy 5 code comments.    )
+(  Everything is explained right here inside the Zoomy code comments.    )
 ( ========================================================================= )
 
 ( STEP 1: GATHER OUR PAST DATA )
