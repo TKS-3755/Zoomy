@@ -1,0 +1,19 @@
+(Lesson 19: turn a number from 1 to 3999 into Roman numerals using a table of values and symbols.)
+
+Create an array named symbol_values with 13 slots
+Create an array named symbol_texts
+set symbol_values to 1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1
+set symbol_texts to ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
+
+define roman_numeral_for with number_to_convert:
+    Let a string be called roman_text
+    Let a number be called remaining
+    set remaining to number_to_convert
+    for position from 0 to 12:
+        while remaining is at least item position of symbol_values:
+            set roman_text to roman_text + item position of symbol_texts
+            subtract item position of symbol_values from remaining
+    give back roman_text
+
+for each year in [4, 9, 14, 40, 90, 400, 1994, 2026, 3999]:
+    print "{year} is {roman_numeral_for(year)}"

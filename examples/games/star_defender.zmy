@@ -1,0 +1,175 @@
+(STAR DEFENDER: a 2D space shooter for the terminal. Written from scratch for this collection; the idea of "shoot the descending alien rows" belongs to nobody, and every line of code here is original.)
+(Controls, one key per turn:  a = move left   d = move right   f = fire   q = quit   anything else = wait.)
+(Hit every alien before they reach your row. Each wave is faster than the last.)
+
+make random_state a global number
+make player_column a global number
+make score a global number
+make lives_left a global number
+make wave_number a global number
+make formation_column_offset a global number
+make formation_row_offset a global number
+make formation_direction a global number
+make turns_passed a global number
+make aliens_remaining a global number
+make the_game_is_over a global flag
+make message_for_player a global string
+
+Create an array named alien_is_alive with 18 slots
+Create arrays named bullet_column and bullet_row, with 3 slots
+Create arrays named bomb_column and bomb_row, with 3 slots
+Create an array named screen with 336 slots
+
+define next_random_number:
+    set random_state to (random_state * 48271) mod 2147483647
+    give back random_state
+
+define alien_column_of with alien_number:
+    give back formation_column_offset + ((alien_number mod 6) * 3)
+
+define alien_row_of with alien_number:
+    give back formation_row_offset + (floor of (alien_number / 6) * 2)
+
+define plot with column and row and character_code:
+    if column is at least 0 and column is below 24 and row is at least 0 and row is below 14:
+        set item (row * 24 + column) of screen to character_code
+    give back 0
+
+routine start_a_wave:
+    Let a number be called alien_number
+    for alien_number from 0 to 17:
+        set item alien_number of alien_is_alive to 1
+    set aliens_remaining to 18
+    set formation_column_offset to 2
+    set formation_row_offset to 0
+    set formation_direction to 1
+    for alien_number from 0 to 2:
+        set item alien_number of bullet_row to -1
+        set item alien_number of bomb_row to -1
+
+routine remove_aliens_hit_by_bullets:
+    Let numbers be called bullet_number and alien_number
+    for bullet_number from 0 to 2:
+        if item bullet_number of bullet_row is at least 0:
+            for alien_number from 0 to 17:
+                if item alien_number of alien_is_alive is 1:
+                    if alien_column_of(alien_number) is item bullet_number of bullet_column and alien_row_of(alien_number) is item bullet_number of bullet_row:
+                        set item alien_number of alien_is_alive to 0
+                        set item bullet_number of bullet_row to -1
+                        subtract 1 from aliens_remaining
+                        add 10 * wave_number to score
+
+routine move_the_formation:
+    Let numbers be called alien_number, leftmost_column, rightmost_column and lowest_row
+    set leftmost_column to 100
+    set rightmost_column to -100
+    set lowest_row to 0
+    for alien_number from 0 to 17:
+        if item alien_number of alien_is_alive is 1:
+            if alien_column_of(alien_number) is below leftmost_column:
+                set leftmost_column to alien_column_of(alien_number)
+            if alien_column_of(alien_number) is above rightmost_column:
+                set rightmost_column to alien_column_of(alien_number)
+            if alien_row_of(alien_number) is above lowest_row:
+                set lowest_row to alien_row_of(alien_number)
+    if (formation_direction is 1 and rightmost_column is at least 23) or (formation_direction is -1 and leftmost_column is at most 0):
+        set formation_direction to 0 - formation_direction
+        add 1 to formation_row_offset
+    else:
+        add formation_direction to formation_column_offset
+    if lowest_row is at least 11:
+        set the_game_is_over to yes
+        set message_for_player to "The aliens have landed. Earth is lost."
+
+routine drop_and_move_bombs:
+    Let numbers be called bomb_number, alien_number and tries
+    for bomb_number from 0 to 2:
+        if item bomb_number of bomb_row is at least 0:
+            add 1 to item bomb_number of bomb_row
+            if item bomb_number of bomb_row is at least 13:
+                if item bomb_number of bomb_column is player_column:
+                    subtract 1 from lives_left
+                    set message_for_player to "Your ship was hit!"
+                set item bomb_number of bomb_row to -1
+    if next_random_number() mod 3 is 0:
+        set alien_number to next_random_number() mod 18
+        for tries from 1 to 18:
+            if item alien_number of alien_is_alive is 0:
+                set alien_number to (alien_number + 1) mod 18
+        if item alien_number of alien_is_alive is 1:
+            for bomb_number from 0 to 2:
+                if item bomb_number of bomb_row is -1:
+                    set item bomb_number of bomb_column to alien_column_of(alien_number)
+                    set item bomb_number of bomb_row to alien_row_of(alien_number) + 1
+                    set bomb_number to 3
+
+routine draw_the_screen:
+    Let numbers be called row, column and thing_number
+    for thing_number from 0 to 335:
+        set item thing_number of screen to 32
+    for thing_number from 0 to 17:
+        if item thing_number of alien_is_alive is 1:
+            call plot with alien_column_of(thing_number) and alien_row_of(thing_number) and 64
+    for thing_number from 0 to 2:
+        if item thing_number of bullet_row is at least 0:
+            call plot with item thing_number of bullet_column and item thing_number of bullet_row and 124
+        if item thing_number of bomb_row is at least 0:
+            call plot with item thing_number of bomb_column and item thing_number of bomb_row and 42
+    call plot with player_column and 13 and 94
+    print "SCORE {score}    LIVES {lives_left}    WAVE {wave_number}"
+    print "+------------------------+"
+    for row from 0 to 13:
+        write "|"
+        for column from 0 to 23:
+            write char (item (row * 24 + column) of screen)
+        print "|"
+    print "+------------------------+"
+    if message_for_player is not "":
+        print message_for_player
+        set message_for_player to ""
+
+(--- the game itself ---)
+set random_state to 20260501
+set player_column to 12
+set lives_left to 3
+set wave_number to 1
+run start_a_wave
+print "STAR DEFENDER   (a = left, d = right, f = fire, q = quit)"
+run draw_the_screen
+
+Let a number be called key_code
+Let a number be called bullet_number
+while not the_game_is_over:
+    read the next character into key_code
+    if input_ok is 0 or key_code is 113:
+        set message_for_player to "You left the battle."
+        set the_game_is_over to yes
+    else:
+        add 1 to turns_passed
+        if key_code is 97 and player_column is above 0:
+            subtract 1 from player_column
+        if key_code is 100 and player_column is below 23:
+            add 1 to player_column
+        if key_code is 102:
+            for bullet_number from 0 to 2:
+                if item bullet_number of bullet_row is -1:
+                    set item bullet_number of bullet_column to player_column
+                    set item bullet_number of bullet_row to 12
+                    set bullet_number to 3
+        for bullet_number from 0 to 2:
+            if item bullet_number of bullet_row is at least 0:
+                subtract 1 from item bullet_number of bullet_row
+        run remove_aliens_hit_by_bullets
+        if wave_number is at least 3 or turns_passed mod 2 is 0:
+            run move_the_formation
+        run remove_aliens_hit_by_bullets
+        run drop_and_move_bombs
+        if lives_left is at most 0:
+            set message_for_player to "Your last ship is gone."
+            set the_game_is_over to yes
+        if aliens_remaining is 0 and not the_game_is_over:
+            add 1 to wave_number
+            set message_for_player to "WAVE CLEARED! Here comes wave {wave_number}."
+            run start_a_wave
+        run draw_the_screen
+print "FINAL SCORE: {score}"

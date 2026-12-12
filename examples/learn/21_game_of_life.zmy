@@ -1,0 +1,41 @@
+(Lesson 21: Conway's Game of Life. A cell lives if it has two or three living neighbours, and an empty cell is born if it has exactly three. This starts with a glider and watches it walk across the grid.)
+
+Create arrays named current_generation and next_generation, with 100 slots
+Let numbers be called row, column, row_offset, column_offset, neighbour_row, neighbour_column, living_neighbours and generation_number
+
+(Cells are stored row by row on a 10 by 10 grid that wraps around at the edges.)
+set item 1 of current_generation to 1
+set item 12 of current_generation to 1
+set item 20 of current_generation to 1
+set item 21 of current_generation to 1
+set item 22 of current_generation to 1
+
+define show_generation:
+    print "Generation {generation_number}:"
+    for row from 0 to 9:
+        for column from 0 to 9:
+            if item (row * 10 + column) of current_generation is 1:
+                write "#"
+            else:
+                write "."
+        print ""
+
+repeat 5 times:
+    call show_generation
+    for row from 0 to 9:
+        for column from 0 to 9:
+            set living_neighbours to 0
+            for row_offset from -1 to 1:
+                for column_offset from -1 to 1:
+                    if row_offset is not 0 or column_offset is not 0:
+                        set neighbour_row to (row + row_offset + 10) mod 10
+                        set neighbour_column to (column + column_offset + 10) mod 10
+                        add item (neighbour_row * 10 + neighbour_column) of current_generation to living_neighbours
+            set item (row * 10 + column) of next_generation to 0
+            if item (row * 10 + column) of current_generation is 1 and (living_neighbours is 2 or living_neighbours is 3):
+                set item (row * 10 + column) of next_generation to 1
+            if item (row * 10 + column) of current_generation is 0 and living_neighbours is 3:
+                set item (row * 10 + column) of next_generation to 1
+    for column from 0 to 99:
+        set item column of current_generation to item column of next_generation
+    add 1 to generation_number

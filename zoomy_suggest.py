@@ -43,6 +43,8 @@ def _edits(body, names):
 
     def add(ws, t=tail):
         s = " ".join(ws) + t
+        if s.count("{") != body.count("{") or s.count("}") != body.count("}"):
+            return                                        # never repair a line by breaking a {placeholder} in a text
         if s != body and s not in out:
             out.append(s)
 

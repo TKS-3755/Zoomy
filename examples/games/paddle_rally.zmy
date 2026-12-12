@@ -1,0 +1,120 @@
+(PADDLE RALLY: a bat-and-ball table game against the computer. Hitting a ball back and forth is one of the oldest ideas in video games; this code is original.)
+(Controls, one key per turn:  w = move your paddle up   s = move it down   q = quit   anything else = stay still.)
+(You are the left paddle. First to seven points wins. Where the ball meets the paddle decides the angle it leaves at.)
+
+make random_state a global number
+make ball_column a global number
+make ball_row a global number
+make ball_across a global number
+make ball_down a global number
+make player_paddle_top a global number
+make computer_paddle_top a global number
+make player_score a global number
+make computer_score a global number
+make turns_passed a global number
+make the_match_is_over a global flag
+
+define next_random_number:
+    set random_state to (random_state * 48271) mod 2147483647
+    give back random_state
+
+routine serve_the_ball:
+    set ball_column to 15
+    set ball_row to 5 + (next_random_number() mod 4)
+    set ball_across to 1 - (2 * (next_random_number() mod 2))
+    set ball_down to (next_random_number() mod 3) - 1
+
+routine draw_the_table:
+    Let numbers be called row and column
+    print "YOU {player_score}  -  {computer_score} COMPUTER"
+    print "+------------------------------+"
+    for row from 0 to 11:
+        write "|"
+        for column from 0 to 29:
+            if column is 0 and row is at least player_paddle_top and row is below player_paddle_top + 3:
+                write "#"
+            else if column is 29 and row is at least computer_paddle_top and row is below computer_paddle_top + 3:
+                write "#"
+            else if column is ball_column and row is ball_row:
+                write "o"
+            else if column is 15:
+                write ":"
+            else:
+                write " "
+        print "|"
+    print "+------------------------------+"
+
+(Move a paddle's top row towards a wanted row, one step at a time, never leaving the table.)
+define keep_paddle_on_table with top_row:
+    if top_row is below 0:
+        give back 0
+    if top_row is above 9:
+        give back 9
+    give back top_row
+
+routine move_the_computer_paddle:
+    if turns_passed mod 3 is not 0:
+        if computer_paddle_top + 1 is below ball_row:
+            set computer_paddle_top to keep_paddle_on_table(computer_paddle_top + 1)
+        else if computer_paddle_top + 1 is above ball_row:
+            set computer_paddle_top to keep_paddle_on_table(computer_paddle_top - 1)
+
+routine move_the_ball:
+    Let a number be called paddle_hit_position
+    add ball_across to ball_column
+    add ball_down to ball_row
+    if ball_row is at most 0 and ball_down is below 0:
+        set ball_row to 0
+        set ball_down to 1
+    if ball_row is at least 11 and ball_down is above 0:
+        set ball_row to 11
+        set ball_down to -1
+    (The left paddle is in column 0, the right paddle in column 29.)
+    if ball_column is at most 1 and ball_across is below 0:
+        if ball_row is at least player_paddle_top and ball_row is below player_paddle_top + 3:
+            set paddle_hit_position to ball_row - player_paddle_top
+            set ball_across to 1
+            set ball_down to paddle_hit_position - 1
+            set ball_column to 2
+        else if ball_column is at most 0:
+            add 1 to computer_score
+            print "The computer scores!"
+            run serve_the_ball
+    if ball_column is at least 28 and ball_across is above 0:
+        if ball_row is at least computer_paddle_top and ball_row is below computer_paddle_top + 3:
+            set paddle_hit_position to ball_row - computer_paddle_top
+            set ball_across to -1
+            set ball_down to paddle_hit_position - 1
+            set ball_column to 27
+        else if ball_column is at least 29:
+            add 1 to player_score
+            print "You score!"
+            run serve_the_ball
+
+set random_state to 1977
+set player_paddle_top to 4
+set computer_paddle_top to 4
+run serve_the_ball
+print "PADDLE RALLY   (w = up, s = down, q = quit)"
+run draw_the_table
+Let a number be called key_code
+while not the_match_is_over:
+    read the next character into key_code
+    if input_ok is 0 or key_code is 113:
+        set the_match_is_over to yes
+        print "Match abandoned."
+    else:
+        add 1 to turns_passed
+        if key_code is 119:
+            set player_paddle_top to keep_paddle_on_table(player_paddle_top - 1)
+        if key_code is 115:
+            set player_paddle_top to keep_paddle_on_table(player_paddle_top + 1)
+        run move_the_computer_paddle
+        run move_the_ball
+        run draw_the_table
+        if player_score is at least 7:
+            print "YOU WIN {player_score} to {computer_score}!"
+            set the_match_is_over to yes
+        if computer_score is at least 7:
+            print "THE COMPUTER WINS {computer_score} to {player_score}."
+            set the_match_is_over to yes

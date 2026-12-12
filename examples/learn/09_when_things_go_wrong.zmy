@@ -1,0 +1,36 @@
+(Lesson 9: try and "if it fails" catch a problem instead of crashing.)
+(Type a few numbers, one per line. A word instead of a number is caught and skipped. Type "end" to finish.)
+
+Let numbers be called total and numbers_counted
+Let a string be called typed_line
+
+repeat forever:
+    set typed_line to ask "Number: "
+    if input_ok is 0 or trim of lowercase of typed_line is "end":
+        stop
+    try:
+        Let a number be called typed_number
+        set typed_number to number from trim of typed_line
+        add typed_number to total
+        add 1 to numbers_counted
+    if it fails:
+        print "'{typed_line}' is not a number, so I skipped it."
+
+if numbers_counted is 0:
+    print "You did not type any numbers."
+else:
+    Let a number be called average
+    set average to total / numbers_counted
+    print "Total: {total}. Average: {rounded average to 2 places}."
+
+(You can also raise a problem yourself with "fail with".)
+define safe_square_root with number_to_check:
+    if number_to_check is below 0:
+        fail with "cannot take the square root of a negative number"
+    give back square root of number_to_check
+
+try:
+    print "The square root of 16 is {safe_square_root(16)}."
+    print "The square root of -4 is {safe_square_root(-4)}."
+if it fails as problem_description:
+    print "Caught a problem: {problem_description}."

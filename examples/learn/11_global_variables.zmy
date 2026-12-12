@@ -1,0 +1,27 @@
+(Lesson 11: a global variable lives for the whole program, and every routine can change it.)
+
+make player_health a global number
+make player_name a global string
+make game_is_over a global flag
+
+routine take_damage_of_five:
+    subtract 5 from player_health
+    if player_health is at most 0:
+        set player_health to 0
+        set game_is_over to yes
+
+routine drink_a_potion:
+    add 8 to player_health
+    if player_health is above 20:
+        set player_health to 20
+
+set player_health to 12
+set player_name to "Rowan"
+
+while not game_is_over:
+    run take_damage_of_five
+    print "{player_name} has {player_health} health left."
+    if player_health is 2:
+        print "{player_name} drinks a potion."
+        run drink_a_potion
+print "{player_name} has fallen. Game over."

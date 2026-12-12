@@ -1,0 +1,235 @@
+(SHADOW COURIER: a sneaking game. You are a courier who must slip past the night guards and reach the exit with the sealed letter. Each guard walks a patrol and sees along the line they face. The tiles a guard can see are drawn with ":".)
+(FOR EDUCATIONAL PURPOSES ONLY. This is a from-scratch classroom exercise in the genre of stealth games. It is not affiliated with, endorsed by, or derived from any commercial game: no code, artwork, characters, story or trademarks of any commercial product are used.)
+(Controls, one key per turn:  w a s d = tiptoe   f = toss a pebble the way you last moved (nearby guards go to look)   x = wait   q = quit.)
+(Symbols:  @ you   # wall   E exit   G guard   ^ > v < which way a guard faces.)
+
+make player_column a global number
+make player_row a global number
+make facing_across a global number
+make facing_down a global number
+make times_spotted a global number
+make turns_taken a global number
+make the_game_is_over a global flag
+Create an array named wall_here with 360 slots
+Create arrays named direction_across and direction_down, with 4 slots
+Create arrays named guard_column, guard_row, guard_direction, guard_curious_turns, guard_target_column and guard_target_row, with 3 slots
+Create an array named map_picture
+set map_picture to ["##############################", "#............#...............#", "#............#...............#", "#............#...............#", "#....####....#...............#", "#....#..#....................#", "#....#..#....#....####.......#", "#....####....#....#..#.......#", "#............#....####.......#", "#............#...............#", "#............#..............E#", "##############################"]
+set direction_across to 0, 1, 0, -1
+set direction_down to -1, 0, 1, 0
+
+define cell_of with column and row:
+    give back (row * 30) + column
+
+routine read_the_map:
+    Let numbers be called row and column
+    for row from 0 to 11:
+        set column to 0
+        for each letter in item row of map_picture:
+            if letter is "#":
+                set item cell_of(column, row) of wall_here to 1
+            if letter is "E":
+                set item cell_of(column, row) of wall_here to 2
+            add 1 to column
+
+routine place_the_guards:
+    set item 0 of guard_column to 21
+    set item 0 of guard_row to 3
+    set item 0 of guard_direction to 1
+    set item 1 of guard_column to 2
+    set item 1 of guard_row to 6
+    set item 1 of guard_direction to 2
+    set item 2 of guard_column to 27
+    set item 2 of guard_row to 8
+    set item 2 of guard_direction to 0
+
+routine send_the_courier_to_the_start:
+    set player_column to 2
+    set player_row to 2
+    set facing_across to 1
+    set facing_down to 0
+
+(Does this guard see the tile at this column and row? Gives back 1 for yes and 0 for no.)
+define guard_sees with guard_number and column and row:
+    Let numbers be called forward_across, forward_down, across, down, distance_ahead, sideways_distance and step
+    set forward_across to item item guard_number of guard_direction of direction_across
+    set forward_down to item item guard_number of guard_direction of direction_down
+    set across to column - item guard_number of guard_column
+    set down to row - item guard_number of guard_row
+    set distance_ahead to (across * forward_across) + (down * forward_down)
+    set sideways_distance to (across * forward_down) + (down * forward_across)
+    if sideways_distance is below 0:
+        set sideways_distance to 0 - sideways_distance
+    if distance_ahead is below 1 or distance_ahead is above 6:
+        give back 0
+    if sideways_distance is above 1:
+        give back 0
+    if sideways_distance is 1 and distance_ahead is below 3:
+        give back 0
+    for step from 1 to distance_ahead:
+        if item cell_of(item guard_number of guard_column + (forward_across * step), item guard_number of guard_row + (forward_down * step)) of wall_here is 1:
+            give back 0
+    give back 1
+
+define any_guard_sees with column and row:
+    Let a number be called guard_number
+    for guard_number from 0 to 2:
+        if guard_sees(guard_number, column, row) is 1:
+            give back 1
+    give back 0
+
+routine draw_the_night:
+    Let numbers be called row, column and guard_number
+    Let a flag be called guard_is_here
+    print "SPOTTED {times_spotted} of 3   TURN {turns_taken}"
+    for row from 0 to 11:
+        for column from 0 to 29:
+            set guard_is_here to no
+            for guard_number from 0 to 2:
+                if item guard_number of guard_column is column and item guard_number of guard_row is row:
+                    set guard_is_here to yes
+                    if column is player_column and row is player_row:
+                        write "@"
+                    else if item guard_number of guard_direction is 0:
+                        write "^"
+                    else if item guard_number of guard_direction is 1:
+                        write ">"
+                    else if item guard_number of guard_direction is 2:
+                        write "v"
+                    else:
+                        write "<"
+            if guard_is_here:
+                write ""
+            else if column is player_column and row is player_row:
+                write "@"
+            else if item cell_of(column, row) of wall_here is 1:
+                write "#"
+            else if item cell_of(column, row) of wall_here is 2:
+                write "E"
+            else if any_guard_sees(column, row) is 1:
+                write ":"
+            else:
+                write "."
+        print ""
+
+define is_free_for_guard with column and row:
+    Let a number be called guard_number
+    if item cell_of(column, row) of wall_here is not 0:
+        give back 0
+    for guard_number from 0 to 2:
+        if item guard_number of guard_column is column and item guard_number of guard_row is row:
+            give back 0
+    give back 1
+
+define steps_between with first_column and first_row and second_column and second_row:
+    Let numbers be called across and down
+    set across to first_column - second_column
+    set down to first_row - second_row
+    if across is below 0:
+        set across to 0 - across
+    if down is below 0:
+        set down to 0 - down
+    give back across + down
+
+routine toss_a_pebble:
+    Let numbers be called landing_column, landing_row and guard_number
+    set landing_column to player_column
+    set landing_row to player_row
+    while item cell_of(landing_column + facing_across, landing_row + facing_down) of wall_here is 0 and steps_between(landing_column, landing_row, player_column, player_row) is below 7:
+        add facing_across to landing_column
+        add facing_down to landing_row
+    print "The pebble clatters at column {landing_column}, row {landing_row}."
+    for guard_number from 0 to 2:
+        if steps_between(item guard_number of guard_column, item guard_number of guard_row, landing_column, landing_row) is at most 9:
+            set item guard_number of guard_curious_turns to 6
+            set item guard_number of guard_target_column to landing_column
+            set item guard_number of guard_target_row to landing_row
+            print "Guard {guard_number + 1} turns to investigate."
+
+define move_one_guard with guard_number:
+    Let numbers be called new_column, new_row, across, down and direction_number
+    if item guard_number of guard_curious_turns is above 0:
+        subtract 1 from item guard_number of guard_curious_turns
+        set across to item guard_number of guard_target_column - item guard_number of guard_column
+        set down to item guard_number of guard_target_row - item guard_number of guard_row
+        set direction_number to item guard_number of guard_direction
+        if steps_between(across, 0, 0, 0) is at least steps_between(down, 0, 0, 0) and across is not 0:
+            if across is above 0:
+                set direction_number to 1
+            else:
+                set direction_number to 3
+        else if down is not 0:
+            if down is above 0:
+                set direction_number to 2
+            else:
+                set direction_number to 0
+        set item guard_number of guard_direction to direction_number
+        if across is not 0 or down is not 0:
+            set new_column to item guard_number of guard_column + item direction_number of direction_across
+            set new_row to item guard_number of guard_row + item direction_number of direction_down
+            if is_free_for_guard(new_column, new_row) is 1:
+                set item guard_number of guard_column to new_column
+                set item guard_number of guard_row to new_row
+    else:
+        set direction_number to item guard_number of guard_direction
+        set new_column to item guard_number of guard_column + item direction_number of direction_across
+        set new_row to item guard_number of guard_row + item direction_number of direction_down
+        if is_free_for_guard(new_column, new_row) is 1:
+            set item guard_number of guard_column to new_column
+            set item guard_number of guard_row to new_row
+        else:
+            set item guard_number of guard_direction to (direction_number + 2) mod 4
+    give back 0
+
+define try_to_tiptoe with step_across and step_down:
+    Let numbers be called new_column and new_row
+    set facing_across to step_across
+    set facing_down to step_down
+    set new_column to player_column + step_across
+    set new_row to player_row + step_down
+    if item cell_of(new_column, new_row) of wall_here is not 1:
+        set player_column to new_column
+        set player_row to new_row
+        if item cell_of(new_column, new_row) of wall_here is 2:
+            print "YOU DELIVERED THE LETTER in {turns_taken} turns, spotted {times_spotted} times!"
+            set the_game_is_over to yes
+    give back 0
+
+routine check_for_discovery:
+    if any_guard_sees(player_column, player_row) is 1:
+        add 1 to times_spotted
+        print "A guard shouts: Halt! You are sent back to the start."
+        run send_the_courier_to_the_start
+        if times_spotted is at least 3:
+            print "CAUGHT three times. GAME OVER."
+            set the_game_is_over to yes
+
+run read_the_map
+run place_the_guards
+run send_the_courier_to_the_start
+print "SHADOW COURIER   (w a s d = move, f = toss pebble, x = wait, q = quit)"
+run draw_the_night
+Let a number be called key_code
+Let a number be called guard_number
+while not the_game_is_over:
+    read the next character into key_code
+    if input_ok is 0 or key_code is 113:
+        print "You slipped away."
+        set the_game_is_over to yes
+    else:
+        add 1 to turns_taken
+        if key_code is 119:
+            call try_to_tiptoe with 0 and -1
+        if key_code is 115:
+            call try_to_tiptoe with 0 and 1
+        if key_code is 97:
+            call try_to_tiptoe with -1 and 0
+        if key_code is 100:
+            call try_to_tiptoe with 1 and 0
+        if key_code is 102:
+            run toss_a_pebble
+        if not the_game_is_over:
+            for guard_number from 0 to 2:
+                call move_one_guard with guard_number
+            run check_for_discovery
+        run draw_the_night

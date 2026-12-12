@@ -1668,12 +1668,12 @@ class Front:
         plural = TYPE_PLURAL.get(word, word + "s")
         if multi:
             saw_and = False
-            while not saw_and:
+            while True:
                 if p.is_op(","):
                     p.i += 1
                     if p.accept_words("and"):
                         saw_and = True
-                elif p.accept_words("and"):
+                elif p.accept_words("and"):               # 'a and b and c' reads fine too, as in speech
                     saw_and = True
                 else:
                     break
@@ -1681,6 +1681,8 @@ class Front:
                 if n2[0] != "word" or n2[1] in RESERVED or n2[1] in ARTICLES:
                     raise self.err(line, f"expected another name but found {p.describe()}")
                 names.append(self.name(p, line))
+                if saw_and and not p.is_word("and"):
+                    break
             if len(names) < 2:
                 raise self.err(line, f"'{plural}' means more than one: give at least two names joined with 'and' "
                                      f"(like: {verb.capitalize()} {plural} {' '.join(words)} xs and ys), or say '{art[1]} {word}' for one")
@@ -3174,7 +3176,30 @@ class Program:
         for i, st in enumerate(self.stmts):
             self.stmts[i] = walk(st, set())
 
+    def _expand_array_literals(self):
+        """'set scores to 72, 95, 60' on a fixed-size array of exactly that many slots becomes one item store per value,
+        so beginners' programs still compile to machine code."""
+        sizes, clash = {}, set()
+        for st in all_stmts(self.stmts):
+            if st[0] == "alloc" and st[3][0] == "num" and st[3][1] == int(st[3][1]) and st[3][1] >= 1:
+                if sizes.setdefault(st[2], int(st[3][1])) != int(st[3][1]):
+                    clash.add(st[2])
+        def walk(block):
+            i = 0
+            while i < len(block):
+                st = block[i]
+                if st[0] == "set" and st[2][0] == "var" and st[2][1] in sizes and st[2][1] not in clash and st[3][0] == "list" \
+                        and len(st[3][1]) == sizes[st[2][1]] and ("'" + st[2][1] + "'") not in repr(st[3][1]):
+                    block[i:i + 1] = [["set", st[1], ["index", ["var", st[2][1]], ["num", float(k)]], item] for k, item in enumerate(st[3][1])]
+                    i += len(st[3][1])
+                    continue
+                for inner in nested_blocks(st):
+                    walk(inner)
+                i += 1
+        walk(self.stmts)
+
     def _finish(self):
+        self._expand_array_literals()
         self._inline_small()
         self._decide_numbers()
         actions = [s for s in self.stmts if s[0] == "action"]

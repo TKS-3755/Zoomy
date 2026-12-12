@@ -1,0 +1,35 @@
+(Lesson 4: while, for, repeat and for each, plus stop and skip.)
+
+Let a number be called countdown_number
+set countdown_number to 3
+while countdown_number is above 0:
+    print "{countdown_number}..."
+    subtract 1 from countdown_number
+print "Lift off!"
+
+print ""
+print "Even numbers up to 10 (a for loop that counts by twos):"
+for even_number from 2 to 10 by 2:
+    write even_number
+    write " "
+print ""
+
+print ""
+print "Multiples of 3 below 20, skipping the odd ones and stopping past 15:"
+for number_under_test from 1 to 20:
+    if number_under_test mod 3 is not 0:
+        skip
+    if number_under_test is above 15:
+        stop
+    if number_under_test mod 2 is 1:
+        skip
+    print "  {number_under_test}"
+
+print ""
+Create an array named favourite_numbers
+set favourite_numbers to 7, 13, 42
+for each favourite_number in favourite_numbers:
+    print "I like {favourite_number}."
+
+repeat 3 times:
+    print "Hip hip hooray!"

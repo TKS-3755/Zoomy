@@ -1,0 +1,151 @@
+(BLOCK TUMBLE: seven kinds of four-square blocks fall into a well. Slide and turn them to make complete rows, which then vanish.)
+(FOR EDUCATIONAL PURPOSES ONLY. This is a from-scratch classroom exercise in the genre of falling-block puzzle games. It is not affiliated with, endorsed by, or derived from any commercial game: no code, artwork, music, names or trademarks of any commercial product are used, only the general idea of "complete the rows".)
+(Controls, one key per turn:  a = left   d = right   w = turn   s = drop one row faster   f = drop all the way   q = quit   anything else = just let it fall.)
+
+make random_state a global number
+make piece_kind a global number
+make piece_turns a global number
+make piece_column a global number
+make piece_row a global number
+make next_piece_kind a global number
+make score a global number
+make rows_cleared a global number
+make the_game_is_over a global flag
+make the_well_overflowed a global flag
+Create an array named well with 160 slots
+Create an array named picture with 160 slots
+Create arrays named shape_across and shape_down, with 28 slots
+Create an array named kind_letters with 7 slots
+
+(Each kind is four squares, given as steps across and down from the middle of the piece.)
+(Kinds 0 to 6: long bar, square, hat, S, Z, L, backwards L.)
+set shape_across to -1, 0, 1, 2,   0, 1, 0, 1,   -1, 0, 1, 0,   -1, 0, 0, 1,   0, 1, -1, 0,   -1, 0, 1, 1,   -1, 0, 1, -1
+set shape_down to    0, 0, 0, 0,   0, 0, 1, 1,    0, 0, 0, 1,    1, 1, 0, 0,    0, 0, 1, 1,    0, 0, 0, 1,   0, 0, 0, 1
+set kind_letters to 73, 79, 84, 83, 90, 76, 74
+
+define next_random_number:
+    set random_state to (random_state * 48271) mod 2147483647
+    give back random_state
+
+(Where one square of the piece is, after turning the piece clockwise some number of times.)
+define square_across with kind and rotation_count and square_number:
+    Let numbers be called across, down and held_value and turn_number
+    set across to item (kind * 4 + square_number) of shape_across
+    set down to item (kind * 4 + square_number) of shape_down
+    for turn_number from 1 to rotation_count:
+        set held_value to across
+        set across to 0 - down
+        set down to held_value
+    give back across
+
+define square_down with kind and rotation_count and square_number:
+    Let numbers be called across, down and held_value and turn_number
+    set across to item (kind * 4 + square_number) of shape_across
+    set down to item (kind * 4 + square_number) of shape_down
+    for turn_number from 1 to rotation_count:
+        set held_value to across
+        set across to 0 - down
+        set down to held_value
+    give back down
+
+define piece_fits_at with column and row and rotation_count:
+    Let numbers be called square_number, square_column and square_row
+    for square_number from 0 to 3:
+        set square_column to column + square_across(piece_kind, rotation_count, square_number)
+        set square_row to row + square_down(piece_kind, rotation_count, square_number)
+        if square_column is below 0 or square_column is above 9 or square_row is above 15:
+            give back no
+        if square_row is at least 0:
+            if item (square_row * 10 + square_column) of well is not 0:
+                give back no
+    give back yes
+
+routine bring_in_a_new_piece:
+    set piece_kind to next_piece_kind
+    set next_piece_kind to next_random_number() mod 7
+    set piece_turns to 0
+    set piece_column to 4
+    set piece_row to 0
+    if not piece_fits_at(piece_column, piece_row, piece_turns):
+        set the_game_is_over to yes
+        set the_well_overflowed to yes
+
+routine lock_the_piece_and_clear_rows:
+    Let numbers be called square_number, row, column, full_row_count and above_row
+    Let a flag be called row_is_full
+    for square_number from 0 to 3:
+        set item ((piece_row + square_down(piece_kind, piece_turns, square_number)) * 10 + piece_column + square_across(piece_kind, piece_turns, square_number)) of well to 1 + piece_kind
+    for row from 0 to 15:
+        set row_is_full to yes
+        for column from 0 to 9:
+            if item (row * 10 + column) of well is 0:
+                set row_is_full to no
+        if row_is_full:
+            add 1 to full_row_count
+            for above_row from row to 1 by -1:
+                for column from 0 to 9:
+                    set item (above_row * 10 + column) of well to item ((above_row - 1) * 10 + column) of well
+            for column from 0 to 9:
+                set item column of well to 0
+    if full_row_count is above 0:
+        add full_row_count to rows_cleared
+        add (full_row_count * full_row_count) * 100 to score
+        print "{full_row_count} row(s) cleared!"
+
+routine draw_the_well:
+    Let numbers be called cell_number, square_number, row and column
+    for cell_number from 0 to 159:
+        set item cell_number of picture to item cell_number of well
+    if not the_game_is_over:
+        for square_number from 0 to 3:
+            set cell_number to ((piece_row + square_down(piece_kind, piece_turns, square_number)) * 10) + piece_column + square_across(piece_kind, piece_turns, square_number)
+            if cell_number is at least 0:
+                set item cell_number of picture to 9
+    write "SCORE {score}   ROWS {rows_cleared}   NEXT "
+    write char (item next_piece_kind of kind_letters)
+    print ""
+    print "+----------+"
+    for row from 0 to 15:
+        write "|"
+        for column from 0 to 9:
+            if item (row * 10 + column) of picture is 0:
+                write " "
+            else if item (row * 10 + column) of picture is 9:
+                write "@"
+            else:
+                write "#"
+        print "|"
+    print "+----------+"
+
+set random_state to 5150
+set next_piece_kind to next_random_number() mod 7
+run bring_in_a_new_piece
+print "BLOCK TUMBLE   (a = left, d = right, w = turn, s = soft drop, f = hard drop, q = quit)"
+run draw_the_well
+Let a number be called key_code
+while not the_game_is_over:
+    read the next character into key_code
+    if input_ok is 0 or key_code is 113:
+        set the_game_is_over to yes
+        print "You stopped playing."
+    else:
+        if key_code is 97 and piece_fits_at(piece_column - 1, piece_row, piece_turns):
+            subtract 1 from piece_column
+        if key_code is 100 and piece_fits_at(piece_column + 1, piece_row, piece_turns):
+            add 1 to piece_column
+        if key_code is 119 and piece_fits_at(piece_column, piece_row, (piece_turns + 1) mod 4):
+            set piece_turns to (piece_turns + 1) mod 4
+        if key_code is 102:
+            while piece_fits_at(piece_column, piece_row + 1, piece_turns):
+                add 1 to piece_row
+        if key_code is 115 and piece_fits_at(piece_column, piece_row + 1, piece_turns):
+            add 1 to piece_row
+        (Gravity: the piece falls one row, or lands.)
+        if piece_fits_at(piece_column, piece_row + 1, piece_turns):
+            add 1 to piece_row
+        else:
+            run lock_the_piece_and_clear_rows
+            run bring_in_a_new_piece
+        run draw_the_well
+if the_well_overflowed:
+    print "GAME OVER. Final score: {score}"

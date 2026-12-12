@@ -1,0 +1,120 @@
+(ENDLESS CORRIDOR RUNNER: a pseudo-3D endless runner. The corridor is drawn in perspective: things far away are small and bunched near the middle, things close by are big and spread wide, just like the first racing and running games drew their roads.)
+(Original code. Controls, one key per turn:  a = move to the left lane   d = move to the right lane   w = jump   q = quit   anything else = keep running.)
+(Tall barriers [###] must be dodged by changing lane. Low hurdles (===) can be jumped. The corridor gets faster as you go.)
+
+make random_state a global number
+make runner_lane a global number
+make jump_turns_left a global number
+make distance_travelled a global number
+make speed_now a global number
+make the_game_is_over a global flag
+Create arrays named obstacle_position, obstacle_lane and obstacle_kind, with 16 slots
+Create an array named picture_row with 41 slots
+
+define next_random_number:
+    set random_state to (random_state * 48271) mod 2147483647
+    give back random_state
+
+define stamp with column and character_code:
+    if column is at least 0 and column is below 41:
+        set item column of picture_row to character_code
+    give back 0
+
+(How far from the middle a lane is at a given screen row: far rows are narrow, near rows are wide.)
+define lane_centre_column with lane and row_number:
+    give back 20 + (lane * (1 + (row_number * 2)))
+
+routine add_an_obstacle_ahead:
+    Let a number be called slot_number
+    for slot_number from 0 to 15:
+        if item slot_number of obstacle_position is at most distance_travelled:
+            set item slot_number of obstacle_position to distance_travelled + 12 + (next_random_number() mod 4)
+            set item slot_number of obstacle_lane to (next_random_number() mod 3) - 1
+            set item slot_number of obstacle_kind to next_random_number() mod 2
+            set slot_number to 16
+
+define draw_one_row with row_number:
+    Let numbers be called slot_number, depth and half_width and centre
+    for depth from 0 to 40:
+        set item depth of picture_row to 32
+    call stamp with 20 - (row_number * 2) - 3 and 47
+    call stamp with 20 + (row_number * 2) + 3 and 92
+    (Lane guide dots.)
+    call stamp with lane_centre_column(-1, row_number) and 46
+    call stamp with lane_centre_column(0, row_number) and 46
+    call stamp with lane_centre_column(1, row_number) and 46
+    set depth to 9 - row_number
+    for slot_number from 0 to 15:
+        if item slot_number of obstacle_position is (distance_travelled + depth) and depth is at least 1:
+            set centre to lane_centre_column(item slot_number of obstacle_lane, row_number)
+            set half_width to floor of (row_number / 2)
+            for offset from 0 - half_width to half_width:
+                if item slot_number of obstacle_kind is 0:
+                    call stamp with centre + offset and 35
+                else:
+                    call stamp with centre + offset and 61
+    for centre from 0 to 40:
+        write char (item centre of picture_row)
+    print ""
+    give back 0
+
+routine draw_the_corridor:
+    Let a number be called row_number
+    print "DISTANCE {distance_travelled}   SPEED {speed_now}"
+    for row_number from 0 to 8:
+        call draw_one_row with row_number
+    (The runner, drawn at the bottom.)
+    Let numbers be called centre and column_number
+    for column_number from 0 to 40:
+        set item column_number of picture_row to 32
+    set centre to lane_centre_column(runner_lane, 9)
+    if jump_turns_left is above 0:
+        call stamp with centre and 79
+        call stamp with centre - 1 and 92
+        call stamp with centre + 1 and 47
+    else:
+        call stamp with centre and 79
+        call stamp with centre - 1 and 47
+        call stamp with centre + 1 and 92
+    for column_number from 0 to 40:
+        write char (item column_number of picture_row)
+    print ""
+
+set random_state to 4242
+Let numbers be called key_code, old_distance, slot_number and checked_position
+set speed_now to 1
+print "ENDLESS CORRIDOR RUNNER   (a = left, d = right, w = jump, q = quit)"
+run draw_the_corridor
+
+while not the_game_is_over:
+    read the next character into key_code
+    if input_ok is 0 or key_code is 113:
+        set the_game_is_over to yes
+    else:
+        if key_code is 97 and runner_lane is above -1:
+            subtract 1 from runner_lane
+        if key_code is 100 and runner_lane is below 1:
+            add 1 to runner_lane
+        if jump_turns_left is above 0:
+            subtract 1 from jump_turns_left
+        else if key_code is 119:
+            set jump_turns_left to 2
+        set speed_now to 1 + floor of (distance_travelled / 60)
+        if speed_now is above 3:
+            set speed_now to 3
+        set old_distance to distance_travelled
+        add speed_now to distance_travelled
+        (Check every position we ran through this turn.)
+        for checked_position from old_distance + 1 to distance_travelled:
+            for slot_number from 0 to 15:
+                if item slot_number of obstacle_position is checked_position and item slot_number of obstacle_lane is runner_lane:
+                    if item slot_number of obstacle_kind is 0 or jump_turns_left is 0:
+                        set the_game_is_over to yes
+        run add_an_obstacle_ahead
+        run draw_the_corridor
+        if the_game_is_over:
+            print "CRASH! You ran {distance_travelled} metres."
+if distance_travelled is 0:
+    print "You did not run at all."
+else if input_ok is 0 or key_code is 113:
+    print "You stopped after {distance_travelled} metres."

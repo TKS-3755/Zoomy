@@ -1,0 +1,195 @@
+(MAZE MUNCHER: a hungry muncher eats every crumb in a maze while two wisps chase it. Eat a power berry and the wisps turn shy for a while, so you can catch them instead.)
+(FOR EDUCATIONAL PURPOSES ONLY. This is a from-scratch classroom exercise in the genre of maze-chase games. It is not affiliated with, endorsed by, or derived from any commercial game: no code, artwork, sound, level layouts, character names or trademarks of any commercial product are used, only the general idea of "eat everything in the maze while being chased".)
+(Controls, one key per turn:  w = up   a = left   s = down   d = right   q = quit   anything else = keep going. The muncher keeps walking the way it faces until it meets a wall.)
+
+make random_state a global number
+make muncher_column a global number
+make muncher_row a global number
+make muncher_direction a global number
+make crumbs_left a global number
+make score a global number
+make lives_left a global number
+make shy_turns_left a global number
+make turns_passed a global number
+make the_game_is_over a global flag
+Create arrays named wall_here and food_here, with 209 slots
+Create arrays named wisp_column, wisp_row, wisp_direction and wisp_start_column, with 2 slots
+Create arrays named direction_across and direction_down, with 4 slots
+Create an array named maze_picture
+
+(Directions: 0 = up, 1 = right, 2 = down, 3 = left.)
+set direction_across to 0, 1, 0, -1
+set direction_down to -1, 0, 1, 0
+set maze_picture to ["###################", "#o.......#.......o#", "#.###.##...##.###.#", "#.................#", "#.##.#.##.##.#.##.#", "#....#.......#....#", "#.##.#.##.##.#.##.#", "#.................#", "#.###.##...##.###.#", "#o...............o#", "###################"]
+
+define next_random_number:
+    set random_state to (random_state * 48271) mod 2147483647
+    give back random_state
+
+define cell_of with column and row:
+    give back (row * 19) + column
+
+define distance_between with first_column and first_row and second_column and second_row:
+    Let numbers be called across and down
+    set across to first_column - second_column
+    set down to first_row - second_row
+    if across is below 0:
+        set across to 0 - across
+    if down is below 0:
+        set down to 0 - down
+    give back across + down
+
+routine read_the_maze:
+    Let numbers be called row, column and cell_number
+    for row from 0 to 10:
+        set column to 0
+        for each letter in item row of maze_picture:
+            set cell_number to cell_of(column, row)
+            set item cell_number of wall_here to 0
+            set item cell_number of food_here to 0
+            if letter is "#":
+                set item cell_number of wall_here to 1
+            if letter is ".":
+                set item cell_number of food_here to 1
+                add 1 to crumbs_left
+            if letter is "o":
+                set item cell_number of food_here to 2
+                add 1 to crumbs_left
+            add 1 to column
+
+routine send_everyone_to_their_starts:
+    set muncher_column to 9
+    set muncher_row to 7
+    set muncher_direction to 1
+    set item 0 of wisp_column to 3
+    set item 0 of wisp_row to 3
+    set item 1 of wisp_column to 15
+    set item 1 of wisp_row to 3
+    set item 0 of wisp_direction to 1
+    set item 1 of wisp_direction to 3
+    set shy_turns_left to 0
+
+routine draw_the_maze:
+    Let numbers be called row and column
+    print "SCORE {score}   LIVES {lives_left}   CRUMBS LEFT {crumbs_left}"
+    for row from 0 to 10:
+        for column from 0 to 18:
+            if column is muncher_column and row is muncher_row:
+                write "C"
+            else if (column is item 0 of wisp_column and row is item 0 of wisp_row) or (column is item 1 of wisp_column and row is item 1 of wisp_row):
+                if shy_turns_left is above 0:
+                    write "w"
+                else:
+                    write "W"
+            else if item cell_of(column, row) of wall_here is 1:
+                write "#"
+            else if item cell_of(column, row) of food_here is 1:
+                write "."
+            else if item cell_of(column, row) of food_here is 2:
+                write "o"
+            else:
+                write " "
+        print ""
+
+(Muncher: try the wanted way; if a wall is there, carry on the old way; if that is a wall too, stand still.)
+define move_the_muncher with wanted_direction:
+    Let numbers be called new_column and new_row
+    set new_column to muncher_column + item wanted_direction of direction_across
+    set new_row to muncher_row + item wanted_direction of direction_down
+    if item cell_of(new_column, new_row) of wall_here is 0:
+        set muncher_direction to wanted_direction
+    set new_column to muncher_column + item muncher_direction of direction_across
+    set new_row to muncher_row + item muncher_direction of direction_down
+    if item cell_of(new_column, new_row) of wall_here is 0:
+        set muncher_column to new_column
+        set muncher_row to new_row
+    if item cell_of(muncher_column, muncher_row) of food_here is not 0:
+        if item cell_of(muncher_column, muncher_row) of food_here is 2:
+            set shy_turns_left to 16
+            add 40 to score
+        else:
+            add 10 to score
+        set item cell_of(muncher_column, muncher_row) of food_here to 0
+        subtract 1 from crumbs_left
+    give back 0
+
+(A wisp walks to the open neighbour that is closest to the muncher (or farthest, when shy). It never turns straight back unless it is in a dead end, and sometimes it wanders at random.)
+define move_a_wisp with wisp_number:
+    Let numbers be called try_direction, best_direction, best_score, this_score, new_column and new_row and reverse_direction
+    set best_direction to -1
+    set best_score to -1000
+    set reverse_direction to (item wisp_number of wisp_direction + 2) mod 4
+    for try_direction from 0 to 3:
+        set new_column to item wisp_number of wisp_column + item try_direction of direction_across
+        set new_row to item wisp_number of wisp_row + item try_direction of direction_down
+        if item cell_of(new_column, new_row) of wall_here is 0 and try_direction is not reverse_direction:
+            set this_score to 0 - distance_between(new_column, new_row, muncher_column, muncher_row)
+            if shy_turns_left is above 0:
+                set this_score to 0 - this_score
+            if wisp_number is 1 and next_random_number() mod 4 is 0:
+                set this_score to next_random_number() mod 10
+            if this_score is above best_score:
+                set best_score to this_score
+                set best_direction to try_direction
+    if best_direction is -1:
+        set best_direction to reverse_direction
+    set item wisp_number of wisp_direction to best_direction
+    add item best_direction of direction_across to item wisp_number of wisp_column
+    add item best_direction of direction_down to item wisp_number of wisp_row
+    give back 0
+
+routine settle_meetings:
+    Let a number be called wisp_number
+    for wisp_number from 0 to 1:
+        if item wisp_number of wisp_column is muncher_column and item wisp_number of wisp_row is muncher_row:
+            if shy_turns_left is above 0:
+                add 200 to score
+                print "You caught a wisp! +200"
+                set item wisp_number of wisp_column to 9
+                set item wisp_number of wisp_row to 3
+            else:
+                subtract 1 from lives_left
+                print "A wisp caught you!"
+                run send_everyone_to_their_starts
+                set wisp_number to 2
+
+set random_state to 8675309
+set lives_left to 3
+run read_the_maze
+run send_everyone_to_their_starts
+print "MAZE MUNCHER   (w a s d to steer, q to quit)"
+run draw_the_maze
+Let numbers be called key_code and wanted_direction
+while not the_game_is_over:
+    read the next character into key_code
+    if input_ok is 0 or key_code is 113:
+        set the_game_is_over to yes
+        print "You left the maze."
+    else:
+        add 1 to turns_passed
+        set wanted_direction to muncher_direction
+        if key_code is 119:
+            set wanted_direction to 0
+        if key_code is 100:
+            set wanted_direction to 1
+        if key_code is 115:
+            set wanted_direction to 2
+        if key_code is 97:
+            set wanted_direction to 3
+        call move_the_muncher with wanted_direction
+        run settle_meetings
+        (Wisps are a little slower than the muncher.)
+        if turns_passed mod 4 is not 3:
+            call move_a_wisp with 0
+        if turns_passed mod 5 is not 4:
+            call move_a_wisp with 1
+        run settle_meetings
+        if shy_turns_left is above 0:
+            subtract 1 from shy_turns_left
+        run draw_the_maze
+        if crumbs_left is 0:
+            print "YOU ATE EVERYTHING! Final score {score}."
+            set the_game_is_over to yes
+        if lives_left is 0:
+            print "GAME OVER. Final score {score}."
+            set the_game_is_over to yes

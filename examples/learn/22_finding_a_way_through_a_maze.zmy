@@ -1,0 +1,58 @@
+(Lesson 22: a breadth-first search finds the shortest way through a maze. The search spreads outwards one step at a time, remembering how far each square is from the start.)
+
+Create an array named maze_walls with 64 slots
+Create an array named steps_from_start with 64 slots
+Create an array named waiting_squares with 64 slots
+Let numbers be called square, queue_front, queue_back, current_square, neighbour_square, current_row, current_column and direction
+
+(Draw an 8 by 8 maze. A 1 is a wall. The start is the top left, the goal is the bottom right.)
+set maze_walls to 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0, 0
+
+for square from 0 to 63:
+    set item square of steps_from_start to -1
+set item 0 of steps_from_start to 0
+set item 0 of waiting_squares to 0
+set queue_front to 0
+set queue_back to 1
+
+while queue_front is below queue_back:
+    set current_square to item queue_front of waiting_squares
+    add 1 to queue_front
+    set current_row to floor of (current_square / 8)
+    set current_column to current_square mod 8
+    for direction from 0 to 3:
+        set neighbour_square to -1
+        if direction is 0 and current_row is above 0:
+            set neighbour_square to current_square - 8
+        if direction is 1 and current_row is below 7:
+            set neighbour_square to current_square + 8
+        if direction is 2 and current_column is above 0:
+            set neighbour_square to current_square - 1
+        if direction is 3 and current_column is below 7:
+            set neighbour_square to current_square + 1
+        if neighbour_square is at least 0:
+            if item neighbour_square of maze_walls is 0 and item neighbour_square of steps_from_start is -1:
+                set item neighbour_square of steps_from_start to (item current_square of steps_from_start) + 1
+                set item queue_back of waiting_squares to neighbour_square
+                add 1 to queue_back
+
+if item 63 of steps_from_start is -1:
+    print "There is no way through this maze."
+else:
+    print "The shortest way through takes {item 63 of steps_from_start} steps."
+    print ""
+    print "Distance of every open square from the start (## is a wall):"
+    for current_row from 0 to 7:
+        for current_column from 0 to 7:
+            set current_square to current_row * 8 + current_column
+            if item current_square of maze_walls is 1:
+                write " ##"
+            else if item current_square of steps_from_start is -1:
+                write "  ?"
+            else if item current_square of steps_from_start is below 10:
+                write "  "
+                write item current_square of steps_from_start
+            else:
+                write " "
+                write item current_square of steps_from_start
+        print ""

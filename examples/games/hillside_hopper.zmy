@@ -1,0 +1,161 @@
+(HILLSIDE HOPPER: a side-scrolling platform adventure. Run and jump along the hillside, grab the coins, stomp on the crawlers, leap the pits and reach the banner at the far end.)
+(FOR EDUCATIONAL PURPOSES ONLY. This is a from-scratch classroom exercise in the genre of side-scrolling platform games. It is not affiliated with, endorsed by, or derived from any commercial game: no code, artwork, music, level designs, character names or trademarks of any commercial product are used, only the general idea of "run right, jump gaps, stomp enemies".)
+(Controls, one key per turn:  d = step right   a = step left   w = jump (then press d or a while in the air to steer)   q = quit   anything else = stand still.)
+(Falling onto a crawler stomps it. Touching one from the side costs a life. You have three lives.)
+
+make player_column a global number
+make player_row a global number
+make rising_turns_left a global number
+make coins_collected a global number
+make score a global number
+make lives_left a global number
+make the_game_is_over a global flag
+make player_fell_this_turn a global flag
+Create arrays named solid_here and coin_here, with 800 slots
+Create arrays named crawler_column, crawler_row, crawler_direction and crawler_alive, with 5 slots
+Create an array named level_picture
+set level_picture to ["                                                                                ", "                                                                                ", "                                                                             |  ", "                                                                        #    |  ", "             ooo                       oo          o o o               ##    |  ", "            #####                     ####        ######              ###    |  ", "                            ooo                                      ####    |  ", "                  c                c                c     ooc     c #####    F  ", "======================   ===================    ===============  ===============", "======================   ===================    ===============  ==============="]
+
+define cell_of with column and row:
+    give back (row * 80) + column
+
+define is_solid with column and row:
+    if column is below 0 or column is above 79:
+        give back yes
+    if row is below 0:
+        give back no
+    if row is above 9:
+        give back no
+    give back item cell_of(column, row) of solid_here is 1
+
+routine read_the_level:
+    Let numbers be called row, column, cell_number and crawlers_found
+    for row from 0 to 9:
+        set column to 0
+        for each letter in item row of level_picture:
+            set cell_number to cell_of(column, row)
+            if letter is "#" or letter is "=":
+                set item cell_number of solid_here to 1
+            if letter is "o":
+                set item cell_number of coin_here to 1
+            if letter is "c":
+                set item crawlers_found of crawler_column to column
+                set item crawlers_found of crawler_row to row
+                set item crawlers_found of crawler_direction to -1
+                set item crawlers_found of crawler_alive to 1
+                add 1 to crawlers_found
+            if letter is "F":
+                set item cell_number of solid_here to 0
+            add 1 to column
+
+routine send_the_player_to_the_start:
+    set player_column to 2
+    set player_row to 7
+    set rising_turns_left to 0
+
+routine draw_the_hillside:
+    Let numbers be called row, column, left_edge and crawler_number
+    Let a flag be called crawler_is_here
+    set left_edge to player_column - 14
+    if left_edge is below 0:
+        set left_edge to 0
+    if left_edge is above 40:
+        set left_edge to 40
+    print "COINS {coins_collected}   SCORE {score}   LIVES {lives_left}"
+    for row from 0 to 9:
+        for column from left_edge to left_edge + 39:
+            set crawler_is_here to no
+            for crawler_number from 0 to 4:
+                if item crawler_number of crawler_alive is 1 and item crawler_number of crawler_column is column and item crawler_number of crawler_row is row:
+                    set crawler_is_here to yes
+            if column is player_column and row is player_row:
+                write "@"
+            else if crawler_is_here:
+                write "c"
+            else if item cell_of(column, row) of solid_here is 1:
+                if row is at least 8:
+                    write "="
+                else:
+                    write "#"
+            else if item cell_of(column, row) of coin_here is 1:
+                write "o"
+            else if column is 77 and row is 7:
+                write "F"
+            else if column is 77 and row is at least 2 and row is at most 6:
+                write "|"
+            else:
+                write " "
+        print ""
+
+(One turn of the player: steer, rise or fall, then collect coins.)
+define move_the_player with key_code:
+    Let a number be called steer
+    set player_fell_this_turn to no
+    set steer to 0
+    if key_code is 100:
+        set steer to 1
+    if key_code is 97:
+        set steer to -1
+    if steer is not 0 and not is_solid(player_column + steer, player_row):
+        add steer to player_column
+    if key_code is 119 and rising_turns_left is 0 and is_solid(player_column, player_row + 1):
+        set rising_turns_left to 4
+    if rising_turns_left is above 0:
+        subtract 1 from rising_turns_left
+        if is_solid(player_column, player_row - 1):
+            set rising_turns_left to 0
+        else:
+            subtract 1 from player_row
+    else if not is_solid(player_column, player_row + 1):
+        add 1 to player_row
+        set player_fell_this_turn to yes
+    if player_row is below 10:
+        if item cell_of(player_column, player_row) of coin_here is 1:
+            set item cell_of(player_column, player_row) of coin_here to 0
+            add 1 to coins_collected
+            add 10 to score
+    give back 0
+
+routine move_the_crawlers_and_settle_meetings:
+    Let a number be called crawler_number
+    for crawler_number from 0 to 4:
+        if item crawler_number of crawler_alive is 1:
+            if is_solid(item crawler_number of crawler_column + item crawler_number of crawler_direction, item crawler_number of crawler_row) or not is_solid(item crawler_number of crawler_column + item crawler_number of crawler_direction, item crawler_number of crawler_row + 1):
+                set item crawler_number of crawler_direction to 0 - item crawler_number of crawler_direction
+            else:
+                add item crawler_number of crawler_direction to item crawler_number of crawler_column
+            if item crawler_number of crawler_column is player_column and item crawler_number of crawler_row is player_row:
+                if player_fell_this_turn:
+                    set item crawler_number of crawler_alive to 0
+                    add 100 to score
+                    print "Stomp! +100"
+                else:
+                    subtract 1 from lives_left
+                    print "A crawler got you!"
+                    run send_the_player_to_the_start
+
+set lives_left to 3
+run read_the_level
+run send_the_player_to_the_start
+print "HILLSIDE HOPPER   (d = right, a = left, w = jump, q = quit)"
+run draw_the_hillside
+Let a number be called key_code
+while not the_game_is_over:
+    read the next character into key_code
+    if input_ok is 0 or key_code is 113:
+        set the_game_is_over to yes
+        print "You stopped playing."
+    else:
+        call move_the_player with key_code
+        run move_the_crawlers_and_settle_meetings
+        if player_row is above 9:
+            subtract 1 from lives_left
+            print "You fell into a pit!"
+            run send_the_player_to_the_start
+        run draw_the_hillside
+        if player_column is at least 77:
+            print "YOU REACHED THE BANNER! Score {score}, coins {coins_collected}."
+            set the_game_is_over to yes
+        if lives_left is 0:
+            print "GAME OVER. Score {score}."
+            set the_game_is_over to yes

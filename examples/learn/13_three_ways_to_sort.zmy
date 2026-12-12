@@ -1,0 +1,55 @@
+(Lesson 13: three classic sorting methods on the same data, and how many steps each one needs.)
+
+Create arrays named original_numbers and working_numbers, with 10 slots
+Let numbers be called outer_position, inner_position, smallest_position, held_number and step_count
+set original_numbers to 29, 3, 71, 15, 8, 54, 42, 1, 66, 20
+
+define copy_original_into_working:
+    for position from 0 to 9:
+        set item position of working_numbers to item position of original_numbers
+    set step_count to 0
+
+define show_working with title:
+    write title
+    write ": "
+    for position from 0 to 9:
+        write item position of working_numbers
+        write " "
+    print "({step_count} steps)"
+
+call copy_original_into_working
+for outer_position from 0 to 8:
+    set smallest_position to outer_position
+    for inner_position from outer_position + 1 to 9:
+        add 1 to step_count
+        if item inner_position of working_numbers is below item smallest_position of working_numbers:
+            set smallest_position to inner_position
+    set held_number to item outer_position of working_numbers
+    set item outer_position of working_numbers to item smallest_position of working_numbers
+    set item smallest_position of working_numbers to held_number
+call show_working with "selection sort"
+
+call copy_original_into_working
+for outer_position from 1 to 9:
+    set held_number to item outer_position of working_numbers
+    set inner_position to outer_position - 1
+    while inner_position is at least 0 and item inner_position of working_numbers is above held_number:
+        add 1 to step_count
+        set item (inner_position + 1) of working_numbers to item inner_position of working_numbers
+        subtract 1 from inner_position
+    set item (inner_position + 1) of working_numbers to held_number
+call show_working with "insertion sort"
+
+call copy_original_into_working
+Let a flag be called anything_moved
+set anything_moved to yes
+while anything_moved:
+    set anything_moved to no
+    for inner_position from 0 to 8:
+        add 1 to step_count
+        if item inner_position of working_numbers is greater than item (inner_position + 1) of working_numbers:
+            set held_number to item inner_position of working_numbers
+            set item inner_position of working_numbers to item (inner_position + 1) of working_numbers
+            set item (inner_position + 1) of working_numbers to held_number
+            set anything_moved to yes
+call show_working with "bubble sort"

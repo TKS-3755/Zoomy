@@ -1,0 +1,27 @@
+(Lesson 3: if, else if, else and unless.)
+(Type a temperature in degrees Celsius and the program describes the weather.)
+
+Let a number be called temperature_in_celsius
+print "What is the temperature in degrees Celsius?"
+read temperature_in_celsius
+
+if temperature_in_celsius is below 0:
+    print "Freezing! Wear a thick coat."
+else if temperature_in_celsius is below 15:
+    print "Cold. A jacket is a good idea."
+else if temperature_in_celsius is below 25:
+    print "Mild and pleasant."
+else if temperature_in_celsius is below 35:
+    print "Warm. Remember to drink water."
+else:
+    print "Hot! Stay in the shade."
+
+unless temperature_in_celsius is at least 0:
+    print "(Ice may form on the roads.)"
+
+Let a flag be called good_beach_day
+set good_beach_day to temperature_in_celsius is at least 28 and temperature_in_celsius is at most 38
+if good_beach_day:
+    print "This is a good day for the beach."
+else:
+    print "This is not a beach day."

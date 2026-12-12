@@ -4,6 +4,16 @@ The Zoomy version is `VERSION` in `zoomy.py` (`python3 zoomy.py --version`) and 
 
 The chess engine APEX-Z has its own repository and version since 7.2 ([github.com/TKS-3755/Apex-Z](https://github.com/TKS-3755/Apex-Z)); its history up to 7.2 stays below.
 
+## Zoomy 8.5 (2026-12-13)
+
+Found by writing a large collection of example programs (`examples/learn`, `examples/games`) and playing them.
+
+* `Let numbers be called a and b and c` is accepted: `and` may join every name, not only the last one.
+* Native compiler: `set array to 1, 2, 3` on a fixed-size array now builds as machine code (it is expanded into one store per value).
+* Error messages: a name that ends in `s` (`sides`, `turns`) is read as a collection; the "cannot take the remainder of a list" error now says so and suggests a singular name.
+* "Did you mean" suggestions never change the number of `{` `}` in a line, so they no longer break `{placeholders}` in strings.
+* Examples: 25 lessons and 7 games (`examples/learn`, `examples/games`), written to the rule that no name is abbreviated and that code reads like English. Games that echo the genre of commercial titles carry a "for educational purposes" disclaimer and original names. `tests/test_example_collection.py` builds and plays them all.
+
 ## Zoomy 8.4 (2026-12-09)
 
 * Fix: a name that is also a statement word (`stop`, `slot`) can end a list of names: `Let numbers be called total, slot and stop` is one declaration, not a declaration plus a statement.

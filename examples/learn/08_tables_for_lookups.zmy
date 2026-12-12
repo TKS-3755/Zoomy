@@ -1,0 +1,19 @@
+(Lesson 8: a table looks things up by name, like a dictionary or a price list.)
+
+Let a table be called price_list
+set price_list to table with "apple" as 3 and "bread" as 5 and "milk" as 4
+
+print "An apple costs {price_list's apple}."
+put 9 in price_list at "cheese"
+print "Cheese costs {price_list at "cheese"}."
+
+Let a number be called basket_total
+for each item_name in keys of price_list:
+    print "  {item_name}: {price_list at item_name}"
+    add price_list at item_name to basket_total
+print "Buying one of everything costs {basket_total}."
+
+if price_list contains "bread":
+    print "We sell bread."
+unless price_list contains "caviar":
+    print "We do not sell caviar."

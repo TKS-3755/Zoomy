@@ -1,0 +1,111 @@
+(SNAKE GARDEN: guide a hungry snake around a garden to eat the berries. Every berry makes the snake one segment longer, and you lose if it bites itself or hits the fence. Snake games go back to the 1970s; this version is original code.)
+(Controls, one key per turn:  w = up   a = left   s = down   d = right   q = quit   anything else = keep going straight.)
+
+make random_state a global number
+make snake_length a global number
+make head_direction a global number
+make berry_column a global number
+make berry_row a global number
+make berries_eaten a global number
+make the_game_is_over a global flag
+Create arrays named segment_column and segment_row, with 160 slots
+Create arrays named direction_across and direction_down, with 4 slots
+
+(Directions: 0 = up, 1 = right, 2 = down, 3 = left.)
+set direction_across to 0, 1, 0, -1
+set direction_down to -1, 0, 1, 0
+
+define next_random_number:
+    set random_state to (random_state * 48271) mod 2147483647
+    give back random_state
+
+define snake_is_on_square with column and row:
+    Let a number be called segment_number
+    for segment_number from 0 to snake_length - 1:
+        if item segment_number of segment_column is column and item segment_number of segment_row is row:
+            give back yes
+    give back no
+
+routine place_a_berry:
+    set berry_column to next_random_number() mod 16
+    set berry_row to next_random_number() mod 10
+    while snake_is_on_square(berry_column, berry_row):
+        set berry_column to (berry_column + 1) mod 16
+        if berry_column is 0:
+            set berry_row to (berry_row + 1) mod 10
+
+routine draw_the_garden:
+    Let numbers be called row and column
+    print "BERRIES {berries_eaten}   LENGTH {snake_length}"
+    print "+----------------+"
+    for row from 0 to 9:
+        write "|"
+        for column from 0 to 15:
+            if column is item 0 of segment_column and row is item 0 of segment_row:
+                write "@"
+            else if snake_is_on_square(column, row):
+                write "o"
+            else if column is berry_column and row is berry_row:
+                write "*"
+            else:
+                write " "
+        print "|"
+    print "+----------------+"
+
+routine move_the_snake:
+    Let numbers be called new_column, new_row, old_tail_column, old_tail_row and segment_number
+    set new_column to item 0 of segment_column + item head_direction of direction_across
+    set new_row to item 0 of segment_row + item head_direction of direction_down
+    if new_column is below 0 or new_column is above 15 or new_row is below 0 or new_row is above 9:
+        print "The snake hit the fence."
+        set the_game_is_over to yes
+    else if snake_is_on_square(new_column, new_row):
+        print "The snake bit itself."
+        set the_game_is_over to yes
+    else:
+        (Every segment takes the place of the one in front of it, starting from the tail.)
+        set old_tail_column to item (snake_length - 1) of segment_column
+        set old_tail_row to item (snake_length - 1) of segment_row
+        for segment_number from snake_length - 1 to 1 by -1:
+            set item segment_number of segment_column to item (segment_number - 1) of segment_column
+            set item segment_number of segment_row to item (segment_number - 1) of segment_row
+        set item 0 of segment_column to new_column
+        set item 0 of segment_row to new_row
+        if new_column is berry_column and new_row is berry_row:
+            (A berry: the snake keeps its old tail, so it grows by one.)
+            set item snake_length of segment_column to old_tail_column
+            set item snake_length of segment_row to old_tail_row
+            add 1 to snake_length
+            add 1 to berries_eaten
+            run place_a_berry
+
+set random_state to 31415
+set snake_length to 3
+set head_direction to 1
+set item 0 of segment_column to 5
+set item 0 of segment_row to 5
+set item 1 of segment_column to 4
+set item 1 of segment_row to 5
+set item 2 of segment_column to 3
+set item 2 of segment_row to 5
+run place_a_berry
+print "SNAKE GARDEN   (w a s d to steer, q to quit)"
+run draw_the_garden
+Let a number be called key_code
+while not the_game_is_over:
+    read the next character into key_code
+    if input_ok is 0 or key_code is 113:
+        set the_game_is_over to yes
+        print "You left the garden."
+    else:
+        if key_code is 119 and head_direction is not 2:
+            set head_direction to 0
+        if key_code is 100 and head_direction is not 3:
+            set head_direction to 1
+        if key_code is 115 and head_direction is not 0:
+            set head_direction to 2
+        if key_code is 97 and head_direction is not 1:
+            set head_direction to 3
+        run move_the_snake
+        run draw_the_garden
+print "You ate {berries_eaten} berries."

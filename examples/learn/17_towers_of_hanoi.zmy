@@ -1,0 +1,17 @@
+(Lesson 17: move a tower of discs from one peg to another using a spare peg. A function that calls itself solves it in a few lines.)
+
+make moves_made a global number
+
+define move_tower with disc_count and from_peg and to_peg and spare_peg:
+    if disc_count is 0:
+        give back 0
+    call move_tower with disc_count - 1 and from_peg and spare_peg and to_peg
+    add 1 to moves_made
+    print "Move {moves_made}: disc {disc_count} from peg {from_peg} to peg {to_peg}"
+    call move_tower with disc_count - 1 and spare_peg and to_peg and from_peg
+
+print "How many discs?"
+Let a number be called number_of_discs
+read number_of_discs
+call move_tower with number_of_discs and 1 and 3 and 2
+print "Solved in {moves_made} moves."

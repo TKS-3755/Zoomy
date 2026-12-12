@@ -1,0 +1,29 @@
+(Lesson 6: functions take inputs and give a value back; a routine takes no inputs; recursion is a function calling itself.)
+
+define square_of with number_to_square:
+    give back number_to_square * number_to_square
+
+define factorial_of with whole_number:
+    if whole_number is at most 1:
+        give back 1
+    give back whole_number * factorial_of(whole_number - 1)
+
+define greatest_common_divisor with first_number and second_number:
+    if second_number is 0:
+        give back first_number
+    give back greatest_common_divisor(second_number, first_number mod second_number)
+
+make steps_taken a global number
+routine count_a_step:
+    add 1 to steps_taken
+
+Let a number be called answer
+call square_of with 12 and store the result in answer
+print "12 squared is {answer}."
+print "6 factorial is {factorial_of(6)}."
+print "The greatest common divisor of 84 and 36 is {greatest_common_divisor(84, 36)}."
+
+run count_a_step
+run count_a_step
+run count_a_step
+print "A routine shares the program's variables: {steps_taken} steps were counted."

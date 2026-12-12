@@ -31,6 +31,8 @@ CHECKS = [
     ("native text, lists, tables", ["tests/test_heap.py"], ZERO, {}, SAME),
     ("garbage collector", ["tests/test_gc.py"], ZERO, {}, SAME),
     ("multi-variable declarations", ["tests/test_multidecl.py"], ZERO, {}, SAME),
+    ("zoomy 8.5 features", ["tests/test_85.py"], ZERO, {}, SAME),
+    ("example collection", ["tests/test_example_collection.py"], ZERO, {}, SAME),
     ("big arrays beyond the stack frame", ["tests/test_bigmem.py"], ZERO, {}, SAME),
     ("nodoom 3D engine", ["tests/test_nodoom.py"], ZERO, {}, SAME),
     ("recursion and speedups", ["tests/test_recursion_live.py"], ZERO, {}, SAME),

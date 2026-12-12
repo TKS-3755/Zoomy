@@ -1,0 +1,51 @@
+(Lesson 25: a tiny bank. Each account name looks up a balance in a table, and every action is checked before it happens.)
+(Commands: open NAME, deposit NAME AMOUNT, withdraw NAME AMOUNT, show, quit.)
+
+Let a table be called balances
+set balances to empty table
+Let a string be called typed_line
+Create an array named words
+
+define report_problem with message:
+    print "  Sorry: {message}"
+
+repeat forever:
+    set typed_line to ask "bank> "
+    if input_ok is 0:
+        stop
+    set words to split trim of typed_line by " "
+    Let a string be called command
+    set command to lowercase of first of words
+    if command is "quit":
+        stop
+    else if command is "show":
+        for each account_name in keys of balances:
+            print "  {account_name}: {balances at account_name}"
+    else if command is "open" and length of words is 2:
+        Let a string be called new_name
+        set new_name to item 1 of words
+        if balances contains new_name:
+            call report_problem with "that account already exists"
+        else:
+            put 0 in balances at new_name
+            print "  Opened {new_name}."
+    else if (command is "deposit" or command is "withdraw") and length of words is 3:
+        Let a string be called account_name
+        Let a number be called amount
+        set account_name to item 1 of words
+        set amount to number from item 2 of words
+        if not (balances contains account_name):
+            call report_problem with "no such account"
+        else if amount is at most 0:
+            call report_problem with "the amount must be above zero"
+        else if command is "deposit":
+            put (balances at account_name) + amount in balances at account_name
+            print "  {account_name} now has {balances at account_name}."
+        else if amount is greater than balances at account_name:
+            call report_problem with "not enough money"
+        else:
+            put (balances at account_name) - amount in balances at account_name
+            print "  {account_name} now has {balances at account_name}."
+    else:
+        call report_problem with "I did not understand that"
+print "Goodbye."

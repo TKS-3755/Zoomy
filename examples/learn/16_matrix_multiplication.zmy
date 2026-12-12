@@ -1,0 +1,22 @@
+(Lesson 16: a grid of numbers stored in one array, multiplied the way schoolbooks do it.)
+(A 3 by 3 grid is stored row after row, so the item in row r, column c lives at position r * 3 + c.)
+
+Create arrays named left_grid, right_grid and product_grid, with 9 slots
+Let numbers be called row, column, inner_step and running_sum
+
+set left_grid to 1, 2, 3, 4, 5, 6, 7, 8, 9
+set right_grid to 9, 8, 7, 6, 5, 4, 3, 2, 1
+
+for row from 0 to 2:
+    for column from 0 to 2:
+        set running_sum to 0
+        for inner_step from 0 to 2:
+            add (item (row * 3 + inner_step) of left_grid) * (item (inner_step * 3 + column) of right_grid) to running_sum
+        set item (row * 3 + column) of product_grid to running_sum
+
+print "The product is:"
+for row from 0 to 2:
+    for column from 0 to 2:
+        write item (row * 3 + column) of product_grid
+        write "  "
+    print ""

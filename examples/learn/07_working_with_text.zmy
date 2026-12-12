@@ -1,0 +1,29 @@
+(Lesson 7: text. Making it bigger, splitting it, joining it, searching it.)
+
+Let a string be called sentence
+set sentence to "  The quick brown fox jumps over the lazy dog  "
+
+Let a string be called tidy_sentence
+set tidy_sentence to trim of sentence
+print "Trimmed: [{tidy_sentence}]"
+print "Shouting: {uppercase of tidy_sentence}"
+print "Whispering: {lowercase of tidy_sentence}"
+print "Length: {length of tidy_sentence} characters"
+
+Create an array named words
+set words to split tidy_sentence by " "
+print "The sentence has {length of words} words."
+print "The first word is {the first word of the words} and the last is {the last word in the words}."
+
+Create an array named reversed_words
+set reversed_words to reversed of words
+print "Backwards: {join reversed_words with " "}"
+
+print "With one word swapped: {replace "lazy" with "sleepy" in tidy_sentence}"
+
+if tidy_sentence contains "fox":
+    print "There is a fox in the sentence."
+if tidy_sentence starts with "The":
+    print "It starts with The."
+unless tidy_sentence ends with "cat":
+    print "It does not end with cat."

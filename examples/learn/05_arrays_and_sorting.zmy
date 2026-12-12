@@ -1,0 +1,29 @@
+(Lesson 5: arrays hold many numbers. This one fills an array, sorts it by hand and prints it.)
+
+Create an array named test_scores with 8 slots
+Let numbers be called score_index, comparison_index, held_score and swaps_made
+
+set test_scores to 72, 95, 60, 88, 100, 45, 81, 67
+print "Before sorting:"
+for score_index from 0 to 7:
+    write item score_index of test_scores
+    write " "
+print ""
+
+(Bubble sort: compare neighbours and swap them until nothing moves.)
+set swaps_made to 1
+while swaps_made is above 0:
+    set swaps_made to 0
+    for comparison_index from 0 to 6:
+        if item comparison_index of test_scores is greater than item (comparison_index + 1) of test_scores:
+            set held_score to item comparison_index of test_scores
+            set item comparison_index of test_scores to item (comparison_index + 1) of test_scores
+            set item (comparison_index + 1) of test_scores to held_score
+            add 1 to swaps_made
+
+print "After sorting:"
+for score_index from 0 to 7:
+    write item score_index of test_scores
+    write " "
+print ""
+print "Lowest: ", item 0 of test_scores, "  Highest: ", item 7 of test_scores

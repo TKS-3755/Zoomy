@@ -1,0 +1,26 @@
+(Lesson 1: making variables and printing them.)
+(Every variable is made first with a sentence, then given a value with "set".)
+
+Let a number be called apples_in_basket
+Let a string be called shopkeeper_name
+Let a flag be called shop_is_open
+
+set apples_in_basket to 12
+set shopkeeper_name to "Maria"
+set shop_is_open to yes
+
+print "Welcome to {shopkeeper_name}'s fruit stand."
+print "There are {apples_in_basket} apples in the basket."
+
+if shop_is_open:
+    print "The stand is open."
+
+(Several variables of one kind can be made in one sentence.)
+Let numbers be called price_per_apple, apples_sold and money_earned
+set price_per_apple to 3
+set apples_sold to 5
+set money_earned to apples_sold * price_per_apple
+subtract apples_sold from apples_in_basket
+
+print "Sold {apples_sold} apples at {price_per_apple} each and earned {money_earned}."
+print "{apples_in_basket} apples are left."

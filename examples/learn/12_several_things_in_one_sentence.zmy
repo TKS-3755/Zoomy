@@ -1,0 +1,25 @@
+(Lesson 12: Zoomy lets you do several things in one sentence. This lesson shows each form side by side.)
+
+(Making several variables at once: the plural type, commas, and "and" before the last name.)
+Let numbers be called row, column and layer
+Create arrays named heights and widths, with 3 slots
+
+(Setting several things at once: "set" once, then "and" between the assignments. Array items work too.)
+set row to 2 and column to row + 1 and layer to column * 10
+set item 0 of heights to 180 and item 1 of heights to 165 and item 2 of heights to 172
+print "row {row}, column {column}, layer {layer}"
+
+(One action on several variables at once.)
+add 1 to row and column
+print "after adding 1 to both: row {row}, column {column}"
+
+(A pipeline: each step works on the result of the step before.)
+set layer to 5 and multiply by 4 and subtract 2 and add 1
+print "layer is {layer}"
+
+(Making and filling in one sentence.)
+Let a number be called tallest and set tallest to item 0 of heights
+for each height in heights:
+    if height is greater than tallest:
+        set tallest to height
+print "The tallest height is {tallest}."

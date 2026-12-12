@@ -1,0 +1,156 @@
+(ORBIT DUEL: a two-player space duel around a star. Two ships fly in a wrap-around arena while the star's gravity bends their paths. It is in the spirit of the very first computer duelling games of the 1960s; those ideas are free for anybody to build on, and this code is original.)
+(Missiles fly three squares every turn.)
+(Every turn each player types ONE key, player one first and then player two, so type two letters per turn.)
+(Player one:  a = turn left   d = turn right   w = thrust   f = fire      Player two:  j = turn left   l = turn right   i = thrust   h = fire)
+(Any other key means "coast". Touch the star and you burn up. First to score three hits wins. Type q for either key to leave.)
+
+Create arrays named ship_column, ship_row, ship_speed_across, ship_speed_down, ship_heading and ship_score, with 2 slots
+Create arrays named missile_column, missile_row, missile_across and missile_down, with 2 slots
+Create arrays named heading_across and heading_down, with 8 slots
+Create an array named picture with 800 slots
+make the_duel_is_over a global flag
+make turns_passed a global number
+
+(The eight headings, clockwise from straight up.)
+set heading_across to 0, 1, 1, 1, 0, -1, -1, -1
+set heading_down to -1, -1, 0, 1, 1, 1, 0, -1
+
+define wrap_column with column:
+    give back (column + 40) mod 40
+
+define wrap_row with row:
+    give back (row + 20) mod 20
+
+define arrow_for_heading with heading:
+    if heading is 0:
+        give back 94
+    if heading is 1 or heading is 5:
+        give back 47
+    if heading is 2:
+        give back 62
+    if heading is 3 or heading is 7:
+        give back 92
+    if heading is 4:
+        give back 118
+    give back 60
+
+define put_on_picture with column and row and character_code:
+    set item (row * 40 + column) of picture to character_code
+    give back 0
+
+routine place_the_ships_at_the_start:
+    set item 0 of ship_column to 6
+    set item 0 of ship_row to 10
+    set item 0 of ship_heading to 2
+    set item 1 of ship_column to 33
+    set item 1 of ship_row to 10
+    set item 1 of ship_heading to 6
+    for ship_number from 0 to 1:
+        set item ship_number of ship_speed_across to 0
+        set item ship_number of ship_speed_down to 0
+        set item ship_number of missile_across to 0
+        set item ship_number of missile_down to 0
+        set item ship_number of missile_row to -1
+
+routine draw_the_arena:
+    Let numbers be called cell_number, ship_number, row and column
+    for cell_number from 0 to 799:
+        set item cell_number of picture to 32
+    call put_on_picture with 20 and 10 and 42
+    for ship_number from 0 to 1:
+        call put_on_picture with item ship_number of ship_column and item ship_number of ship_row and arrow_for_heading(item ship_number of ship_heading)
+        call put_on_picture with wrap_column(item ship_number of ship_column + 1) and item ship_number of ship_row and 49 + ship_number
+        if item ship_number of missile_row is at least 0:
+            call put_on_picture with item ship_number of missile_column and item ship_number of missile_row and 46
+    print "PLAYER ONE: {item 0 of ship_score}      PLAYER TWO: {item 1 of ship_score}"
+    print "+----------------------------------------+"
+    for row from 0 to 19:
+        write "|"
+        for column from 0 to 39:
+            write char (item (row * 40 + column) of picture)
+        print "|"
+    print "+----------------------------------------+"
+
+(One ship's turn: obey the key, then let gravity and speed move it.)
+define fly_ship with ship_number and key_code and left_key and right_key and thrust_key and fire_key:
+    Let numbers be called heading, distance_across and distance_down
+    set heading to item ship_number of ship_heading
+    if key_code is left_key:
+        set heading to (heading + 7) mod 8
+    if key_code is right_key:
+        set heading to (heading + 1) mod 8
+    set item ship_number of ship_heading to heading
+    if key_code is thrust_key:
+        add item heading of heading_across to item ship_number of ship_speed_across
+        add item heading of heading_down to item ship_number of ship_speed_down
+    (Gravity pulls towards the star at column 20, row 10 on every second turn.)
+    if turns_passed mod 2 is 0:
+        set distance_across to 20 - item ship_number of ship_column
+        set distance_down to 10 - item ship_number of ship_row
+        if distance_across is above 0:
+            add 1 to item ship_number of ship_speed_across
+        if distance_across is below 0:
+            subtract 1 from item ship_number of ship_speed_across
+        if distance_down is above 0:
+            add 1 to item ship_number of ship_speed_down
+        if distance_down is below 0:
+            subtract 1 from item ship_number of ship_speed_down
+    (Speed limit of two squares per turn.)
+    if item ship_number of ship_speed_across is above 2:
+        set item ship_number of ship_speed_across to 2
+    if item ship_number of ship_speed_across is below -2:
+        set item ship_number of ship_speed_across to -2
+    if item ship_number of ship_speed_down is above 2:
+        set item ship_number of ship_speed_down to 2
+    if item ship_number of ship_speed_down is below -2:
+        set item ship_number of ship_speed_down to -2
+    set item ship_number of ship_column to wrap_column(item ship_number of ship_column + item ship_number of ship_speed_across)
+    set item ship_number of ship_row to wrap_row(item ship_number of ship_row + item ship_number of ship_speed_down)
+    if key_code is fire_key and item ship_number of missile_row is -1:
+        set item ship_number of missile_column to item ship_number of ship_column
+        set item ship_number of missile_row to item ship_number of ship_row
+        set item ship_number of missile_across to item heading of heading_across
+        set item ship_number of missile_down to item heading of heading_down
+    give back 0
+
+routine move_the_missiles_and_score_hits:
+    Let numbers be called ship_number, other_ship and step_number
+    for ship_number from 0 to 1:
+        set other_ship to 1 - ship_number
+        if item ship_number of missile_row is at least 0:
+            for step_number from 1 to 3:
+                set item ship_number of missile_column to wrap_column(item ship_number of missile_column + item ship_number of missile_across)
+                set item ship_number of missile_row to wrap_row(item ship_number of missile_row + item ship_number of missile_down)
+                if item ship_number of missile_row is at least 0:
+                    if item ship_number of missile_column is item other_ship of ship_column and item ship_number of missile_row is item other_ship of ship_row:
+                        add 1 to item ship_number of ship_score
+                        print "Player {ship_number + 1} hits player {other_ship + 1}!"
+                        set item ship_number of missile_row to -1
+                        run place_the_ships_at_the_start
+        if item ship_number of ship_column is 20 and item ship_number of ship_row is 10:
+            add 1 to item other_ship of ship_score
+            print "Player {ship_number + 1} flew into the star!"
+            run place_the_ships_at_the_start
+
+run place_the_ships_at_the_start
+print "ORBIT DUEL   (two keys per turn: player one, then player two. q quits.)"
+run draw_the_arena
+Let numbers be called first_key and second_key
+while not the_duel_is_over:
+    read the next character into first_key
+    read the next character into second_key
+    if input_ok is 0 or first_key is 113 or second_key is 113:
+        set the_duel_is_over to yes
+        print "The duel was abandoned."
+    else:
+        add 1 to turns_passed
+        call fly_ship with 0 and first_key and 97 and 100 and 119 and 102
+        call fly_ship with 1 and second_key and 106 and 108 and 105 and 104
+        run move_the_missiles_and_score_hits
+        run draw_the_arena
+        if item 0 of ship_score is at least 3:
+            print "PLAYER ONE WINS {item 0 of ship_score} to {item 1 of ship_score}!"
+            set the_duel_is_over to yes
+        if item 1 of ship_score is at least 3:
+            print "PLAYER TWO WINS {item 1 of ship_score} to {item 0 of ship_score}!"
+            set the_duel_is_over to yes

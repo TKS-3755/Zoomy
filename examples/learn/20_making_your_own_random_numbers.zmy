@@ -1,0 +1,36 @@
+(Lesson 20: computers make "random" numbers with a formula. This one, a linear congruential generator, gives the same numbers every time you start it from the same seed, which is exactly what you want when testing a game.)
+
+make random_state a global number
+
+define seed_the_generator with seed_value:
+    set random_state to seed_value mod 2147483647
+    if random_state is 0:
+        set random_state to 1
+
+define next_random_number:
+    set random_state to (random_state * 48271) mod 2147483647
+    give back random_state
+
+define roll_a_die_with_sides with side_count:
+    give back (next_random_number() mod side_count) + 1
+
+call seed_the_generator with 2026
+print "Ten rolls of a six-sided die:"
+for roll_number from 1 to 10:
+    write roll_a_die_with_sides(6)
+    write " "
+print ""
+
+print ""
+print "Rolling two dice 600 times, how often does each total appear?"
+Create an array named total_counts with 13 slots
+Let a number be called two_dice_total
+repeat 600 times:
+    set two_dice_total to roll_a_die_with_sides(6) + roll_a_die_with_sides(6)
+    add 1 to item two_dice_total of total_counts
+for possible_total from 2 to 12:
+    write possible_total
+    write ": "
+    repeat (item possible_total of total_counts) / 5 times:
+        write "#"
+    print " {item possible_total of total_counts}"

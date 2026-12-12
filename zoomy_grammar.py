@@ -376,9 +376,13 @@ class Resolver:
                 return node, None
             self.terr(f"cannot add {tname(ta)} and {tname(tb)} (to join text and numbers use \"{{...}}\" inside the text)")
             return node, None
-        for t in (ta, tb):
+        for t, operand in ((ta, e[2]), (tb, e[3])):
             if t not in (None, "number"):
-                self.terr(f"cannot {word} {tname(t)}: arithmetic works on numbers")
+                hint = ""
+                if is_list(t) and isinstance(operand, list) and operand and operand[0] == "var" and str(operand[1]).endswith("s"):
+                    hint = (f" ('{operand[1]}' ends in s, so Zoomy reads it as a collection; for one number pick a singular name, "
+                            f"like '{str(operand[1]).rstrip('s')}_count' or '{str(operand[1]).rstrip('s')}_total')")
+                self.terr(f"cannot {word} {tname(t)}: arithmetic works on numbers{hint}")
         return node, ("number" if ta == "number" and tb == "number" else None)
 
     def agree(self, left, ta, cop):

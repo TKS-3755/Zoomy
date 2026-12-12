@@ -1,0 +1,28 @@
+(Lesson 2: arithmetic reads left to right, like a recipe, unless you ask for textbook rules.)
+
+Let numbers be called start_value, left_to_right_result and textbook_result
+
+set start_value to 10
+set left_to_right_result to start_value + 5 * 2
+print "Left to right: 10 + 5 * 2 is {left_to_right_result}."
+
+Structurally,
+    set textbook_result to start_value + 5 * 2
+print "With textbook rules: 10 + 5 * 2 is {textbook_result}."
+
+(A pipeline changes one variable step by step, in order.)
+Let a number be called running_total
+set running_total to 10 and add 5 and multiply by 2 and subtract 6
+print "Pipeline result: {running_total}."
+
+(Several assignments in one sentence: the word "set" is only needed once.)
+Let numbers be called width, height and area
+set width to 7 and height to 4 and area to width * height
+print "A {width} by {height} rectangle has an area of {area}."
+
+(Other helpful words.)
+Let numbers be called remainder_after_division and square_root_of_area
+set remainder_after_division to area mod 5
+set square_root_of_area to square root of area
+print "{area} divided by 5 leaves {remainder_after_division}."
+print "The square root of {area} is {rounded square_root_of_area to 3 places}."

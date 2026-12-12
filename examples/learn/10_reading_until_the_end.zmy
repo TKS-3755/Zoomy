@@ -1,0 +1,25 @@
+(Lesson 10: read numbers from the keyboard until the input runs out, then report.)
+(Try: printf "4 8 15 16 23 42" | ./10_reading_until_the_end)
+
+Let numbers be called next_number, how_many, total, smallest and largest
+set smallest to 1000000000
+set largest to -1000000000
+
+repeat forever:
+    read next_number
+    if input_ok is 0:
+        stop
+    add 1 to how_many
+    add next_number to total
+    if next_number is below smallest:
+        set smallest to next_number
+    if next_number is above largest:
+        set largest to next_number
+
+if how_many is 0:
+    print "No numbers were typed."
+else:
+    print "Read {how_many} numbers."
+    print "Total: {total}"
+    print "Smallest: {smallest}  Largest: {largest}"
+    print "Average: {total / how_many}"

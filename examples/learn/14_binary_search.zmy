@@ -1,0 +1,30 @@
+(Lesson 14: finding a number in a sorted array by halving the search area each time.)
+
+Create an array named sorted_numbers with 16 slots
+Let numbers be called position, number_to_find, lowest_position, highest_position, middle_position, guesses_made and found_position
+
+for position from 0 to 15:
+    set item position of sorted_numbers to position * 7 + 3
+
+print "The array holds 3, 10, 17 ... 108."
+print "Which number should I look for?"
+read number_to_find
+
+set lowest_position to 0
+set highest_position to 15
+set found_position to -1
+while lowest_position is at most highest_position and found_position is below 0:
+    set middle_position to floor of ((lowest_position + highest_position) / 2)
+    add 1 to guesses_made
+    print "  guess {guesses_made}: position {middle_position} holds {item middle_position of sorted_numbers}"
+    if item middle_position of sorted_numbers is number_to_find:
+        set found_position to middle_position
+    else if item middle_position of sorted_numbers is below number_to_find:
+        set lowest_position to middle_position + 1
+    else:
+        set highest_position to middle_position - 1
+
+if found_position is at least 0:
+    print "Found {number_to_find} at position {found_position} after {guesses_made} guesses."
+else:
+    print "{number_to_find} is not in the array (checked in {guesses_made} guesses)."

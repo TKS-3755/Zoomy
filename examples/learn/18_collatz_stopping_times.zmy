@@ -1,0 +1,17 @@
+(Lesson 18: start at any number; if it is even halve it, if odd triple it and add one. Does it always reach 1?)
+
+Let numbers be called starting_number, current_number, steps_taken, longest_steps and longest_start
+for starting_number from 1 to 30:
+    set current_number to starting_number
+    set steps_taken to 0
+    while current_number is not 1:
+        if current_number mod 2 is 0:
+            set current_number to current_number / 2
+        else:
+            set current_number to current_number * 3 + 1
+        add 1 to steps_taken
+    if steps_taken is greater than longest_steps:
+        set longest_steps to steps_taken
+        set longest_start to starting_number
+    print "{starting_number} reaches 1 in {steps_taken} steps"
+print "The longest journey below 31 starts at {longest_start} and takes {longest_steps} steps."

@@ -1,0 +1,52 @@
+(Lesson 24: print the calendar for any month. The trick is working out which weekday the month starts on, which Zeller's formula does.)
+(Type a year, then a month number from 1 to 12.)
+
+Let numbers be called year, month, first_weekday, days_in_month, day_number, shifted_month, shifted_year, century_digits and year_digits
+
+print "Year?"
+read year
+print "Month (1-12)?"
+read month
+
+define is_leap_year with year_to_check:
+    if year_to_check mod 400 is 0:
+        give back yes
+    if year_to_check mod 100 is 0:
+        give back no
+    give back year_to_check mod 4 is 0
+
+(Zeller's formula treats January and February as months 13 and 14 of the year before.)
+set shifted_month to month
+set shifted_year to year
+if month is below 3:
+    add 12 to shifted_month
+    subtract 1 from shifted_year
+set century_digits to floor of (shifted_year / 100)
+set year_digits to shifted_year mod 100
+(This formula comes from a textbook, so it is written with the usual rules: multiply before adding.)
+Structurally,
+    set first_weekday to (1 + floor of (13 * (shifted_month + 1) / 5) + year_digits + floor of (year_digits / 4) + floor of (century_digits / 4) + 5 * century_digits) mod 7
+(Zeller counts 0 as Saturday; shift so that 0 is Sunday.)
+set first_weekday to (first_weekday + 6) mod 7
+
+set days_in_month to 31
+if month is 4 or month is 6 or month is 9 or month is 11:
+    set days_in_month to 30
+if month is 2:
+    set days_in_month to 28
+    if is_leap_year(year):
+        set days_in_month to 29
+
+print ""
+print "{month}/{year}"
+print "Su Mo Tu We Th Fr Sa"
+repeat first_weekday times:
+    write "   "
+for day_number from 1 to days_in_month:
+    if day_number is below 10:
+        write " "
+    write day_number
+    write " "
+    if (first_weekday + day_number) mod 7 is 0:
+        print ""
+print ""

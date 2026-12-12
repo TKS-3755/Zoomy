@@ -1,0 +1,34 @@
+(Lesson 15: the same Fibonacci number computed three ways, to show why remembering answers matters.)
+
+make recursive_calls_made a global number
+Create an array named remembered_answers with 60 slots
+
+define slow_fibonacci with position:
+    add 1 to recursive_calls_made
+    if position is at most 1:
+        give back position
+    give back slow_fibonacci(position - 1) + slow_fibonacci(position - 2)
+
+define remembering_fibonacci with position:
+    add 1 to recursive_calls_made
+    if position is at most 1:
+        give back position
+    if item position of remembered_answers is not 0:
+        give back item position of remembered_answers
+    Let a number be called answer
+    set answer to remembering_fibonacci(position - 1) + remembering_fibonacci(position - 2)
+    set item position of remembered_answers to answer
+    give back answer
+
+Let numbers be called before_one and before_two and current and position
+print "Fibonacci number 25 the slow, recursive way: {slow_fibonacci(25)} ({recursive_calls_made} calls)"
+set recursive_calls_made to 0
+print "Fibonacci number 25 remembering answers:     {remembering_fibonacci(25)} ({recursive_calls_made} calls)"
+
+set before_two to 0
+set before_one to 1
+for position from 2 to 50:
+    set current to before_one + before_two
+    set before_two to before_one
+    set before_one to current
+print "Fibonacci number 50 with a plain loop:        {current}"
