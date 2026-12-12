@@ -6,6 +6,8 @@ The chess engine APEX-Z has its own repository and version since 7.2 ([github.co
 
 ## Zoomy 8.4 (2026-12-09)
 
+* Fix: a name that is also a statement word (`stop`, `slot`) can end a list of names: `Let numbers be called total, slot and stop` is one declaration, not a declaration plus a statement.
+
 * Several assignments in one sentence: after `set a to ...`, each further `and PLACE to VALUE` is another assignment, so the repeated `set` can be left out: `set row to item sq of rowof and fl to item sq of colof`, `set item 16 of letter to 71 and item 17 of letter to 87`. It mixes with the older pipeline (`set x to 3 and add 4 and y to x + 1`) and works on every backend. A boolean `and` is not affected: the new reading only applies when the name after `and` is followed by `to`.
 
 ## Zoomy 8.3 (2026-12-06)

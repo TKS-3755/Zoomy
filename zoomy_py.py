@@ -1095,6 +1095,8 @@ class Blk:
 
 _DECL_START = re.compile(r"(?i)(let|create|define)\s+(?:there\s+be\s+)?(?:(?:a|an)\s|shared\s+arrays\s|(?:numbers|indexes|indices|strings|texts|flags|values|tables|arrays|lists|pairs|triples|quads)\s)")
 
+_PLURAL_DECL = re.compile(r"(?i)(let|create|define)\s+(?:there\s+be\s+)?(?:shared\s+arrays|numbers|indexes|indices|strings|texts|flags|values|tables|arrays|lists|pairs|triples|quads)\s")
+
 
 def split_declarations(stmt):
     """'Let a number be called x and set x to 5'  ->  two statements (making and filling stay separate actions,
@@ -1117,7 +1119,11 @@ def split_declarations(stmt):
             rest = stmt[k + 5:]
             nxt_word = rest.split(None, 1)[0].lower() if rest.split() else ""
             # 'Let a number be called a, b and c' is a list of names; only a following statement ('... and set x to 5') starts a new one
-            if (_DECL_START.match(head.strip()) or _DECL_START.match(rest.lstrip())) and (nxt_word in zs.STMT_VERBS or _DECL_START.match(rest.lstrip())):
+            words_after = rest.split()
+            # '... called total and stop' : a name that happens to be a statement verb ('stop', 'slot') is still just the last name
+            still_a_name = (len(words_after) == 1 or (len(words_after) > 1 and words_after[1].lower() in ("with", "and", "named", "called"))) \
+                and bool(_PLURAL_DECL.match(head.strip())) and not _DECL_START.match(rest.lstrip())
+            if (_DECL_START.match(head.strip()) or _DECL_START.match(rest.lstrip())) and (nxt_word in zs.STMT_VERBS or _DECL_START.match(rest.lstrip())) and not still_a_name:
                 cuts.append(k + 5)
                 k += 4
         k += 1

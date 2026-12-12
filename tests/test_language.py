@@ -131,6 +131,7 @@ CASES_ENGLISH = [
 ("pipelines", 'Let a number be called x\nset x to 10 and add 5 and multiply by 2\nprint x\nLet a number be called y\nset y to 3\nadd 1 to x and y\nprint x, " ", y', "", "30\n31 4\n", 0),
 ("try and handler variable", 'try:\n    print item 5 of [1, 2]\nif it fails as oops:\n    print "failed: ", oops', "", "failed: array index out of range\n", 0),
 ("ask and read into declared names", 'Let a string be called line\nLet a number be called n\nread line into line\nread n\nprint line, "|", n + 1', "hello\n41", "hello|42\n", 0),
+("english names that are statement verbs", 'Let numbers be called total, slot and stop\nset total to 1 and slot to 2 and stop to 3\nprint total, " ", slot, " ", stop\nLet numbers be called first and second and set first to 4\nprint first', "", "1 2 3\n4\n", 0),
 ("english set several with and, items too", 'Let numbers be called p, q and r\nCreate an array named xs with 4 slots\nset p to 4 and q to p + 1 and item 2 of xs to q * 2 and r to item 2 of xs\nprint p, " ", q, " ", r\nset p to 3 and add 4 and q to p + 1\nprint p, " ", q', "", "4 5 10\n7 8\n", 0),
 ]
 
