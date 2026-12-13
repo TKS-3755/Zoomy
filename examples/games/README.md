@@ -1,6 +1,6 @@
 # How the games were made
 
-Ten games, all written in Zoomy, all playable in a terminal. This guide explains how they are built, so you can read one, learn the pattern, and write your own. If you have never seen Zoomy, do the lessons in [`../learn/`](../learn/README.md) first (lessons 1 to 6 are enough).
+Eleven games, all written in Zoomy, all playable in a terminal. This guide explains how they are built, so you can read one, learn the pattern, and write your own. If you have never seen Zoomy, do the lessons in [`../learn/`](../learn/README.md) first (lessons 1 to 6 are enough).
 
 Run any game with:
 
@@ -21,6 +21,7 @@ python3 zoomy.py examples/games/snake_garden.zmy --run
 | `maze_muncher` | mazes from text, chasing, a timed power-up |
 | `hillside_hopper` | a scrolling level, jumping and gravity, stomping |
 | `shadow_courier` | stealth: vision lines, patrols, distraction |
+| `ascii_rpg_engine` | a picture canvas, sprites with depth, an Undertale-style dialogue box; see [ASCII_RPG_ENGINE.md](ASCII_RPG_ENGINE.md) |
 | `the_chronicles_of_dorrit_nance` | a full RPG: quests, shops, levelling, battles, two endings |
 
 ## The house rules
