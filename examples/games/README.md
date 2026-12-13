@@ -1,6 +1,6 @@
 # How the games were made
 
-Eleven games, all written in Zoomy, all playable in a terminal. This guide explains how they are built, so you can read one, learn the pattern, and write your own. If you have never seen Zoomy, do the lessons in [`../learn/`](../learn/README.md) first (lessons 1 to 6 are enough).
+Nine games, all written in Zoomy, all playable in a terminal. This guide explains how they are built, so you can read one, learn the pattern, and write your own. If you have never seen Zoomy, do the lessons in [`../learn/`](../learn/README.md) first (lessons 1 to 6 are enough).
 
 Run any game with:
 
@@ -21,8 +21,6 @@ python3 zoomy.py examples/games/snake_garden.zmy --run
 | `maze_muncher` | mazes from text, chasing, a timed power-up |
 | `hillside_hopper` | a scrolling level, jumping and gravity, stomping |
 | `shadow_courier` | stealth: vision lines, patrols, distraction |
-| `ascii_rpg_engine` | a picture canvas, sprites with depth, an Undertale-style dialogue box; see [ASCII_RPG_ENGINE.md](ASCII_RPG_ENGINE.md) |
-| `the_chronicles_of_dorrit_nance` | a full RPG: quests, shops, levelling, battles, two endings |
 
 ## The house rules
 
@@ -87,7 +85,7 @@ define next_random_number:
 
 This is a linear congruential generator. Start with any `random_state`, and each call gives the next number. Use `next_random_number() mod 4` for "0, 1, 2 or 3". A fixed starting seed makes the game repeatable, which is what lets the tests replay it.
 
-### 2. A grid in one flat array (`maze_muncher`, `hillside_hopper`, `shadow_courier`, the RPG)
+### 2. A grid in one flat array (`maze_muncher`, `hillside_hopper`, `shadow_courier`)
 
 Zoomy arrays are one-dimensional. A grid of 19 columns becomes one array, and one tiny function turns (column, row) into a slot:
 
@@ -101,7 +99,7 @@ if item cell_of(column, row) of wall_here is 1:
 
 You get a different array for each kind of thing (`wall_here`, `food_here`), instead of one array of objects.
 
-### 3. Levels as pictures (`maze_muncher`, `hillside_hopper`, the RPG)
+### 3. Levels as pictures (`maze_muncher`, `hillside_hopper`)
 
 Draw the level as text, store it in a text array, and let a routine read it once:
 
@@ -114,7 +112,7 @@ for each letter in item row of maze_picture:
     add 1 to column
 ```
 
-A list literal has to stay on **one line** (multi-line lists are not allowed), so long levels are one long line. If you need to look something up by column later, convert letters to character codes once (`character code of letter`) and store them in a number array. The RPG does this for its 56-by-22 map.
+A list literal has to stay on **one line** (multi-line lists are not allowed), so long levels are one long line. If you need to look something up by column later, convert letters to character codes once (`character code of letter`) and store them in a number array.
 
 ### 4. Arithmetic goes left to right
 
@@ -199,21 +197,6 @@ A crawler is stomped when the player lands on it in a turn that started with a f
 ### 13. Seeing and being seen (`shadow_courier`)
 
 A guard sees a square if, measured in the guard's own facing direction, the square is 1 to 6 tiles ahead, at most 1 tile to the side (and only when 3 or more tiles ahead, which makes the cone widen), and no wall lies on the straight line between them. The same function, `guard_sees`, both **draws** the `:` cones and **catches** the player, so what you see is exactly what can see you. The pebble (`f`) sets a `guard_curious_turns` counter and a target square: while the counter runs, a guard walks toward the target instead of patrolling.
-
-## The RPG: how a story is structured
-
-`the_chronicles_of_dorrit_nance.zmy` is the largest example. A real story needs very little machinery if you pick the right one:
-
-* **One number carries the whole plot:** `quest_stage` goes 0, 1, 2 ... 6. Every character looks at it to decide what to say (`if quest_stage is 2: ...`), and every plot event sets it to the next value. Adding a character means adding one `if` ladder.
-* **Characters are routines**, one `talk_to_...` per person, each a ladder over the stages. That gives them memory without any memory: Reeve Tarn says something different at each stage, and what he finally admits at stage 5 recasts everything he said at stage 0.
-* **Places are letters on the map.** Stepping on `V`, `C`, `M`, `S` or `K` calls that place's routine, which runs a small menu loop (`while key_code is not 108:` where 108 is `l` for leave).
-* **Combat is one function**, `fight_with enemy_number`. The enemies are parallel arrays (`enemy_health_list`, `enemy_attack_list`, ...) indexed by `enemy_number`, so adding a monster means adding one value to each array. Bosses can't be run from (`enemy_number is at least 5`). The function gives back 1 (won), 2 (fell) or 0 (ran away).
-* **Levelling** is a loop, `while hero_experience is at least hero_level * 20:`, so a big reward can give two levels at once.
-* **Randomness** (one step in nine on open ground starts a fight) uses the same LCG as every game, so a scripted session always plays the same way.
-* **Dying is not game over.** Dorrit wakes at the inn minus half her coin. A story game that throws the player out for dying wastes the story.
-* **The ending is a choice, not a boss.** The boss fight comes first, then a key (`r` or `b`) picks one of two epilogues. The game's themes (promises, guilt, who pays for a debt to the sea) are in the dialogue; the mechanics only hold it up.
-
-To write your own story game: decide the stages on paper, write one `talk_to_` routine per character as a ladder over those stages, and give the player one reason to visit each place.
 
 ## Testing a game
 

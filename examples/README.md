@@ -1,7 +1,7 @@
 # Zoomy examples
 
 * `learn/` has 25 numbered lessons (see [learn/README.md](learn/README.md)), from printing and arithmetic to sorting, recursion, mazes, ciphers and a bank built from tables. Read them in order; each one prints what it is doing.
-* `games/` (see [games/README.md](games/README.md), which explains how every game was made) has turn-driven games that play in a terminal (one key per turn, then a new frame): Star Defender, Endless Corridor Runner, Orbit Duel, Paddle Rally, Snake Garden, and the homages Block Tumble, Maze Muncher, Hillside Hopper and Shadow Courier, the picture-based **ASCII RPG engine** (see [games/ASCII_RPG_ENGINE.md](games/ASCII_RPG_ENGINE.md)), and the full role-playing adventure **The Chronicles of Dorrit Nance** (a fen-country story with an overworld, five places, a five-step quest, shops, levelling, turn-based battles and a choice of two endings). Run one with `python3 zoomy.py examples/games/snake_garden.zmy --run`.
+* `games/` (see [games/README.md](games/README.md), which explains how every game was made) has turn-driven games that play in a terminal (one key per turn, then a new frame): Star Defender, Endless Corridor Runner, Orbit Duel, Paddle Rally, Snake Garden, and the homages Block Tumble, Maze Muncher, Hillside Hopper and Shadow Courier. Run one with `python3 zoomy.py examples/games/snake_garden.zmy --run`.
 
 ## House rules for examples
 
