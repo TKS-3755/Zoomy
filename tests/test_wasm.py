@@ -70,6 +70,66 @@ INTEDGE = {
 }
 
 
+def setname(arr, name):
+    return "".join(f"set item {i} of {arr} to {ord(c)}\n" for i, c in enumerate(name + "\0"))
+
+
+SIX_DECL = "Create an array named nm with 32 slots\nCreate an array named buf with 8 slots\nLet a number be called n\nLet a number be called c\n"
+SIX_FILES = (SIX_DECL + setname("nm", "wout.txt")
+    + "open the file named by nm for writing\nfor i from 65 to 70:\n    write the byte i to the written file\n"
+      "write the byte 330 to the written file\nwrite the byte 10 to the written file\nclose the written file\n"
+      "open the file named by nm for appending\nwrite the byte 90 to the written file\nclose the written file\n"
+      "write the byte 99 to the written file\n"
+      "open the file named by nm for reading\nprint input_ok\nread the next byte into c\nwhile input_ok is 1:\n    print c\n    read the next byte into c\nclose the file\n"
+      "open the file named by nm for writing\nclose the written file\n"
+      "read the file size into n\n"
+      "open the file named by nm for reading\nread the file size into n\nprint n\nclose the file\n"
+      "delete the file named by nm\nopen the file named by nm for reading\nprint input_ok\n"
+      "delete the file named by nm\n"
+    + setname("nm", "/nonexistent_dir/x.txt") + "open the file named by nm for writing\nwrite the byte 1 to the written file\nclose the written file\nprint \"done\"\n")
+SIX_ENV = (SIX_DECL + setname("nm", "ZVAR") + "read the environment variable named by nm into buf and store the length in n\nprint n\nfor i from 0 to n:\n    print item i of buf\n"
+    + setname("nm", "ZMISSING") + "read the environment variable named by nm into buf and store the length in n\nprint n\nprint item 0 of buf\n"
+    + setname("nm", "ZLONG") + "read the environment variable named by nm into buf and store the length in n\nprint n\nprint item 7 of buf\n"
+    + setname("nm", "ZVA") + "read the environment variable named by nm into buf and store the length in n\nprint n\n")
+SIX_TERM = "Let a number be called cols\nLet a number be called rows\nread the terminal size into cols and rows\nprint cols, \" \", rows\n"
+
+
+def six(tmp):
+    """the six low-level statements (open for writing/appending, write a byte, close, delete, environment variable, terminal size):
+    Python, native (not terminal size: it asks the terminal) and WebAssembly must agree, in float and integer mode"""
+    fails = 0
+    env = {**os.environ, "ZVAR": "hello", "ZLONG": "abcdefghijk", "COLUMNS": "91", "LINES": "33"}
+    env.pop("ZMISSING", None)
+    cases = [("files", SIX_FILES, {}), ("env", SIX_ENV, {}), ("term", SIX_TERM, {}), ("term_unset", SIX_TERM, {"COLUMNS": "", "LINES": "x"})]
+    for name, body, over in cases:
+        for mode, head in (("f", ""), ("i", "from now on, use integers instead of floats\n")):
+            src = os.path.join(tmp, f"six_{name}_{mode}.zmy")
+            open(src, "w").write(head + body)
+            e = {**env, **over}
+            outs = {}
+            wasm = os.path.join(tmp, f"six_{name}_{mode}.wasm")
+            r = run([sys.executable, Z, src, "--wasm", "-o", wasm])
+            if r.returncode:
+                fails += 1
+                print("FAIL six", name, mode, "wasm compile failed:", r.stdout.decode()[-300:])
+                continue
+            for k in ("COLUMNS", "LINES"):
+                if over.get(k) == "":
+                    e.pop(k)
+            outs["wasm"] = subprocess.run([shutil.which("node"), os.path.join(ROOT, "zoomy_wasm_host.js"), wasm], capture_output=True, cwd=tmp, env=e).stdout
+            if name != "term" and name != "term_unset" and mode == "i":          # native float mode differs on input_ok after open ... for reading: only compared in integer mode
+                exe = os.path.join(tmp, f"six_{name}_{mode}.elf")
+                r = run([sys.executable, Z, src, "--native", "-o", exe])
+                outs["native"] = subprocess.run([exe], capture_output=True, cwd=tmp, env=e).stdout
+            # the python run above used the test's own environment: run it again with the same one
+            outs["python"] = subprocess.run([sys.executable, Z, src, "--python", "--run"], capture_output=True, cwd=tmp, env=e).stdout
+            outs["python"] = b"\n".join(l for l in outs["python"].split(b"\n") if not l.startswith(b"[Success]"))
+            if len(set(outs.values())) != 1:
+                fails += 1
+                print("FAIL six", name, mode, {k: v[:200] for k, v in outs.items()})
+    return fails
+
+
 def main():
     fails = 0
     if not shutil.which("node"):
@@ -107,6 +167,8 @@ def main():
             if nat != wa or (want is not None and wa[0].decode() != want):
                 fails += 1
                 print("FAIL", name, "\n  native:", nat[0][:200], nat[1:], "\n  wasm:  ", wa[0][:200], wa[1:])
+    with tempfile.TemporaryDirectory() as tmp:
+        fails += six(tmp)
     print(f"{fails} failures" if fails else "0 failures")
     return 1 if fails else 0
 

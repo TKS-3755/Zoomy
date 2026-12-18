@@ -325,6 +325,12 @@ class Lower:
             return t0[1] if isinstance(t0, tuple) else None
         if f == "ask":
             return T
+        if f == "env":
+            return T
+        if f in ("termwidth", "termheight"):
+            return N
+        if f == "exists":
+            return F
         if f == "rounded":
             return N
         if f == "keys":
@@ -446,6 +452,13 @@ class Lower:
         elif k == "callstore":
             self.assign_place(s[3], self.ty(s[2]))
         elif k == "check":
+            self.ty(s[2])
+        elif k == "readfile":
+            self.ty(s[2])
+            self.assign_place(s[3], T)
+        elif k == "writefile":
+            self.ty(s[3]); self.ty(s[4])
+        elif k == "delete":
             self.ty(s[2])
         elif k in ("fail", "warn"):
             pass
@@ -724,6 +737,14 @@ class Lower:
             return call("lfirst", xs[0])
         if f == "last":
             return call("llast", xs[0])
+        if f == "env":
+            return call("env_text", xs[0])
+        if f == "termwidth":
+            return call("term_dimension", num(0))
+        if f == "termheight":
+            return call("term_dimension", num(1))
+        if f == "exists":
+            return call("file_exists", xs[0])
         if f == "ask":
             self.emit(self.S("exprstmt", call("wtext", self.ex_text(args[0]))))
             t = self.tmp()
@@ -875,6 +896,17 @@ class Lower:
     def st_clear(self, s):
         c = self.ty(s[2])
         self.emit(self.S("exprstmt", call("lclear" if c[0] == "L" else "tbclear", self.lx(s[2]))))
+
+    def st_readfile(self, s):                                   # read file PATH into TEXT
+        if s[3][0] != "var":
+            raise Unsupported("reading a file into a list or table item")
+        self.emit(self.S("set", s[3], call("file_read_all", self.ex_text(s[2]))))
+
+    def st_writefile(self, s):                                  # write VALUE to file PATH / append VALUE to file PATH
+        self.emit(self.S("exprstmt", call("file_write_all", self.ex_text(s[3]), self.ex_text(s[4]), num(0 if s[2] == "w" else 1))))
+
+    def st_delete(self, s):                                     # delete file PATH
+        self.emit(self.S("exprstmt", call("file_delete", self.ex_text(s[2]))))
 
     def st_read(self, s):
         if s[3][0] != "var":

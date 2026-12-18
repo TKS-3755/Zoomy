@@ -1,5 +1,5 @@
 // Runs a Zoomy .wasm program under Node.js (WASI preview 1):  node zoomy_wasm_host.js program.wasm
-// The program's standard input, output and error are this process's; files it opens are looked up in the current directory.
+// The program's standard input, output and error are this process's; files it opens, writes or deletes are looked up in the current directory (an absolute path fails), and it sees this process's environment.
 // It runs in a worker thread with a large stack, so deeply recursive programs get the Zoomy error instead of a crash.
 const fs = require("fs");
 const { Worker, isMainThread, workerData, parentPort } = require("node:worker_threads");
@@ -7,13 +7,19 @@ const { Worker, isMainThread, workerData, parentPort } = require("node:worker_th
 if (isMainThread) {
   const file = process.argv[2];
   if (!file) { console.error("usage: node zoomy_wasm_host.js program.wasm"); process.exit(2); }
-  const w = new Worker(__filename, { workerData: { file }, resourceLimits: { stackSizeMb: 512 }, stdin: false, env: { ...process.env, NODE_NO_WARNINGS: "1" } });
+  // the program sees the real environment; COLUMNS and LINES come from the terminal when they are not set (WASI has no ioctl)
+  const env = { ...process.env, NODE_NO_WARNINGS: "1" };
+  if (env.COLUMNS === undefined && process.stdout.columns) env.COLUMNS = String(process.stdout.columns);
+  if (env.LINES === undefined && process.stdout.rows) env.LINES = String(process.stdout.rows);
+  const w = new Worker(__filename, { workerData: { file }, resourceLimits: { stackSizeMb: 512 }, stdin: false, env });
   w.on("message", (code) => { process.exitCode = code; });
   w.on("error", (e) => { console.error("zoomy: " + e.message); process.exitCode = 1; });
 } else {
   const { WASI } = require("node:wasi");
   const { file } = workerData;
-  const wasi = new WASI({ version: "preview1", args: [file], env: {}, preopens: { ".": "." }, returnOnExit: true });
+  const penv = { ...process.env };
+  delete penv.NODE_NO_WARNINGS;
+  const wasi = new WASI({ version: "preview1", args: [file], env: penv, preopens: { ".": "." }, returnOnExit: true });
   // standard input and output are done here (not by node:wasi): a full or empty pipe must make us wait, not lose data
   const imports = wasi.getImportObject();
   const w = imports.wasi_snapshot_preview1;

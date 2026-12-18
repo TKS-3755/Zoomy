@@ -790,6 +790,32 @@ class Resolver:
     def r_closef(self, s, sc):
         return [["closef", s[1]]]
 
+    def r_openwarr(self, s, sc):                            # Zoomy 8.6: open the file named by ARR for writing / appending
+        arr, _ = self.expr(s[2], sc)
+        return [["openwarr", s[1], arr, s[3]]]
+
+    def r_wbyte(self, s, sc):
+        val, _ = self.expr(s[2], sc)
+        return [["wbyte", s[1], val]]
+
+    def r_closew(self, s, sc):
+        return [["closew", s[1]]]
+
+    def r_unlinkarr(self, s, sc):
+        arr, _ = self.expr(s[2], sc)
+        return [["unlinkarr", s[1], arr]]
+
+    def r_envarr(self, s, sc):
+        name_arr, _ = self.expr(s[2], sc)
+        dest_arr, _ = self.expr(s[3], sc)
+        tgt, _ = self.assign(s[4], ["num", 0.0], "number", sc)
+        return [["envarr", s[1], name_arr, dest_arr, tgt]]
+
+    def r_termsize(self, s, sc):
+        cols, _ = self.assign(s[2], ["num", 0.0], "number", sc)
+        rows, _ = self.assign(s[3], ["num", 0.0], "number", sc)
+        return [["termsize", s[1], cols, rows]]
+
     def r_waitw(self, s, sc):
         return [["waitw", s[1]]]
 

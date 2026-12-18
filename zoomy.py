@@ -23,7 +23,7 @@ import subprocess
 import sys
 import tempfile
 
-VERSION = "8.5"
+VERSION = "8.6"
 
 # =============================================================================
 # Errors
@@ -315,6 +315,7 @@ RT_PRINT, RT_READ, RT_READCHAR, RT_INDEX_ERR, RT_POW = 0, 5, 10, 15, 20      # r
 RT_ERR_STEP, RT_ERR_LONG, RT_ERR_COUNT, RT_ERR_DEEP = 25, 30, 35, 40
 RT_PRINT_I, RT_READ_I, RT_ERR_DIV0, RT_POW_I, RT_ISQRT, RT_ERR_BIT, RT_READ_BYTE, RT_CLOCK, RT_PRINT_U, RT_ISQRT_U, RT_CORES = 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95      # integer mode (5.5)
 RT_OPENARR = 100
+RT_FOPEN2, RT_UNLINK2, RT_GETENV, RT_TERMSIZE = 105, 110, 115, 120          # Zoomy 8.6
 
 
 class SharedOff(int):
@@ -1002,60 +1003,69 @@ class Asm:
 # =============================================================================
 # --- BEGIN RUNTIME BLOB ---
 RT_BLOB_HEX = (
-    "e964000000e93d030000e902030000e942040000e990040000e94c050000e999050000e9de050000e91b060000e97f06"
-    "0000e940070000e9dc070000e90f080000e956080000e966090000e98c080000e924090000e9a9060000e9e0060000e9"
-    "8e080000e9d6080000534154415541564883ec504c8d6c2450488d3c24660f2ec00f8a8901000066480f7ec04889c148"
-    "c1e93f480fbaf03f66480f6ec048ba000000000000f07f4839d00f846c0100004885c00f847a01000048ba00003426f5"
-    "6b0c434839d0737248ba8dedb5a0f7c6b03e4839d072634885c97406c6072d48ffc7f2480f2cc0f2480f2ac8660f28d0"
-    "f20f5cd148ba0000000080842e4166480f6edaf20f59d3f2480f2dd24881fa40420f00720a48ffc04881ea40420f0049"
-    "89d6e8340100004d85f60f8409010000e853010000e9ff0000004885c97406c6072d48ffc74531e448ba000000000000"
-    "244066480f6eda48ba000000000000f03f66480f6ee2660f2ec37209f20f5ec349ffc4ebf1660f2ec47309f20f59c349"
-    "ffccebf1f2480f2cc0f2480f2ac8660f28d0f20f5cd148ba0000000080842e4166480f6eeaf20f59d5f2480f2dd24881"
-    "fa40420f00720a48ffc04881ea40420f004883f80a7208b80100000049ffc44989d6e8840000004d85f67405e8a70000"
-    "00c6076548ffc74d85e47805c6072beb06c6072d49f7dc48ffc74c89e04883f80a7306c6073048ffc7e84d000000eb29"
-    "c7076e616e004883c703eb1d4885c97406c6072d48ffc7c707696e66004883c703eb06c6073048ffc7498d75b04889fa"
-    "4829f2b801000000bf010000000f054883c450415e415d415c5bc34d89e841b90a00000031d249f7f180c23049ffc841"
-    "88104885c075ed418a00880749ffc048ffc74d39e872f0c3c6072e48ffc74c89f041b9a086010041ba0600000031d249"
-    "f7f10430880748ffc74889d14c89c831d241bb0a00000049f7f34989c14889c841ffca75d8807fff30750548ffcfebf5"
-    "c3488b074883f8ff740848c707ffffffffc3574883ec1031c0488b7ff0488d3424ba010000000f054883f80175060fb6"
-    "0424eb0748c7c0ffffffff4883c4105fc3534889fb4889dfe8b4ffffff4883f8ff741c4883f82074ec488d48f74883f9"
-    "0476e2f2480f2ac0b8010000005bc3660f57c031c05bc35341544155415641574889fb4889dfe876ffffff4883f8ff0f"
-    "84e10000004883f82074e8488d48f74883f90476de4531e44883f82d750841bc01000000eb064883f82b75084889dfe8"
-    "3dffffff660f57c048ba000000000000244066480f6eca4531ed4531f64531ff4883f8ff74454889c14883e9304883f9"
-    "097722f20f59c1f2480f2ad1f20f58c249ffc54d85ff740349ffc64889dfe8eefeffffebcb4883f82e750d4d85ff7508"
-    "41bf01000000ebe34889034d85ed743f48ba000000000000f03f66480f6eda4c89f14885c97409f20f59d948ffc9ebf2"
-    "f20f5ec34d85e4740f66480f7ec0480fbaf83f66480f6ec0b801000000eb0d48c703ffffffff660f57c031c0415f415e"
-    "415d415c5bc3b801000000bf02000000488d3513000000ba2f0000000f05bfff000000b83c0000000f057a6f6f6d793a"
-    "2072756e74696d65206572726f723a20617272617920696e646578206f7574206f662072616e67650a660f2ec90f8a82"
-    "000000660f28d148b8ffffffffffffff7f66480f7ed14821c148ba000000000000e0434839d1735d66480f6ed1f2480f"
-    "2cc2f2480f2ad8660f2eda754848ba000000000000f03f66480f6ed24885c07411a8017404f20f59d0f20f59c048d1e8"
-    "ebea66480f7ec94885c9791448ba000000000000f03f66480f6ec2f20f5ec2c3660f28c2c34883ec10f20f110c24dd04"
-    "24f20f110424dd0424d9f1d9c0d9fcdce9d9c9d9f0d9e8dec1d9fdddd9dd1c24f20f1004244883c410c3488d350a0000"
-    "00ba41000000e9850400007a6f6f6d793a2072756e74696d65206572726f723a20612027666f7227206c6f6f70206e65"
-    "656473206120737465702074686174206973206e6f74207a65726f0a488d350a000000ba39000000e9330400007a6f6f"
-    "6d793a2072756e74696d65206572726f723a20746869732027666f7227206c6f6f7020776f756c642072756e20746f6f"
-    "206c6f6e670a488d350a000000ba31000000e9e90300007a6f6f6d793a2072756e74696d65206572726f723a20612063"
-    "6f756e742063616e6e6f74206265206e656761746976650a488d350a000000ba58000000e9a70300007a6f6f6d793a20"
-    "72756e74696d65206572726f723a20746f6f206d616e79206e65737465642063616c6c732028612066756e6374696f6e"
-    "2063616c6c7320697473656c6620776974686f75742073746f7070696e673f290a534883ec20488d7424204889c34885"
-    "c0790348f7d841b80a00000031d249f7f080c23048ffce88164885c075ee4885db790648ffcec6062d488d5424204829"
-    "f2b801000000bf010000000f054883c4205bc3534883ec20488d74242041b80a00000031d249f7f080c23048ffce8816"
-    "4885c075ee488d5424204829f2b801000000bf010000000f054883c4205bc34989c031c0b90100000048c1e13e4c39c1"
-    "760748c1e90275f5c3488d14084939d0720b4929d048d1e84801c8eb0348d1e848c1e90275e3c3534154415541564889"
-    "fb4889dfe848fbffff4883f8ff747d4883f82074ec488d48f74883f90476e24531e44883f82d750841bc01000000eb06"
-    "4883f82b75084889dfe813fbffff4531ed4531f64883f8ff74244889c14883e9304883f90977144d6bf60a4901ce49ff"
-    "c54889dfe8e8faffffebd94889034d85ed74124d85e4740349f7de4c89f0ba01000000eb0b48c703ffffffff31c031d2"
-    "415e415d415c5bc3488d350a000000ba27000000e9d70100007a6f6f6d793a2072756e74696d65206572726f723a2064"
-    "69766973696f6e206279207a65726f0a4885c97820ba010000004885c97412f6c1017404480fafd0480fafc048d1e9eb"
-    "e94889d0c34883f801741b4883f8ff750df6c101741048c7c0ffffffffc34885c0748531c0c3b801000000c34885c07e"
-    "384989c0f2480f2ac0f20f51c0f2480f2cc84889c8480fafc04c39c0760548ffc9ebef488d4101480fafc04c39c07705"
-    "48ffc1ebee4889c8c331c0c3e8f0f9ffff4883f8ff7406ba01000000c331c031d2c34881ec88000000b8cc00000031ff"
-    "be800000004889e20f0531c94885c07e1948c1e80331d24839c27d0ef3480fb834d44801f148ffc2ebed4889c84885c0"
-    "7505b8010000004881c488000000c34881ec080100004889e731c9488b04ce88040f84c0741048ffc14881f9ff000000"
-    "72e9c6040f0031f631d2b8020000000f054881c408010000c34883ec10b8e4000000bf010000004889e60f05488b4424"
-    "0831d2b940420f0048f7f14889c1488b04244869c0e80300004801c84883c410c3488d3507000000ba41000000eb417a"
-    "6f6f6d793a2072756e74696d65206572726f723a2061207368696674206f7220626974206e756d626572206d75737420"
-    "62652066726f6d203020746f2036330ab801000000bf020000000f05bfff000000b83c0000000f05"
+    "e978000000e951030000e916030000e956040000e9a4040000e960050000e9ad050000e9f2050000e92f060000e99306"
+    "0000e954070000e9f0070000e923080000e96a080000e90f0b0000e9a0080000e9cd0a0000e9bd060000e9f4060000e9"
+    "a2080000e9ea080000e91f090000e96a090000e9aa090000e9610a0000534154415541564883ec504c8d6c2450488d3c"
+    "24660f2ec00f8a8901000066480f7ec04889c148c1e93f480fbaf03f66480f6ec048ba000000000000f07f4839d00f84"
+    "6c0100004885c00f847a01000048ba00003426f56b0c434839d0737248ba8dedb5a0f7c6b03e4839d072634885c97406"
+    "c6072d48ffc7f2480f2cc0f2480f2ac8660f28d0f20f5cd148ba0000000080842e4166480f6edaf20f59d3f2480f2dd2"
+    "4881fa40420f00720a48ffc04881ea40420f004989d6e8340100004d85f60f8409010000e853010000e9ff0000004885"
+    "c97406c6072d48ffc74531e448ba000000000000244066480f6eda48ba000000000000f03f66480f6ee2660f2ec37209"
+    "f20f5ec349ffc4ebf1660f2ec47309f20f59c349ffccebf1f2480f2cc0f2480f2ac8660f28d0f20f5cd148ba00000000"
+    "80842e4166480f6eeaf20f59d5f2480f2dd24881fa40420f00720a48ffc04881ea40420f004883f80a7208b801000000"
+    "49ffc44989d6e8840000004d85f67405e8a7000000c6076548ffc74d85e47805c6072beb06c6072d49f7dc48ffc74c89"
+    "e04883f80a7306c6073048ffc7e84d000000eb29c7076e616e004883c703eb1d4885c97406c6072d48ffc7c707696e66"
+    "004883c703eb06c6073048ffc7498d75b04889fa4829f2b801000000bf010000000f054883c450415e415d415c5bc34d"
+    "89e841b90a00000031d249f7f180c23049ffc84188104885c075ed418a00880749ffc048ffc74d39e872f0c3c6072e48"
+    "ffc74c89f041b9a086010041ba0600000031d249f7f10430880748ffc74889d14c89c831d241bb0a00000049f7f34989"
+    "c14889c841ffca75d8807fff30750548ffcfebf5c3488b074883f8ff740848c707ffffffffc3574883ec1031c0488b7f"
+    "f0488d3424ba010000000f054883f80175060fb60424eb0748c7c0ffffffff4883c4105fc3534889fb4889dfe8b4ffff"
+    "ff4883f8ff741c4883f82074ec488d48f74883f90476e2f2480f2ac0b8010000005bc3660f57c031c05bc35341544155"
+    "415641574889fb4889dfe876ffffff4883f8ff0f84e10000004883f82074e8488d48f74883f90476de4531e44883f82d"
+    "750841bc01000000eb064883f82b75084889dfe83dffffff660f57c048ba000000000000244066480f6eca4531ed4531"
+    "f64531ff4883f8ff74454889c14883e9304883f9097722f20f59c1f2480f2ad1f20f58c249ffc54d85ff740349ffc648"
+    "89dfe8eefeffffebcb4883f82e750d4d85ff750841bf01000000ebe34889034d85ed743f48ba000000000000f03f6648"
+    "0f6eda4c89f14885c97409f20f59d948ffc9ebf2f20f5ec34d85e4740f66480f7ec0480fbaf83f66480f6ec0b8010000"
+    "00eb0d48c703ffffffff660f57c031c0415f415e415d415c5bc3b801000000bf02000000488d3513000000ba2f000000"
+    "0f05bfff000000b83c0000000f057a6f6f6d793a2072756e74696d65206572726f723a20617272617920696e64657820"
+    "6f7574206f662072616e67650a660f2ec90f8a82000000660f28d148b8ffffffffffffff7f66480f7ed14821c148ba00"
+    "0000000000e0434839d1735d66480f6ed1f2480f2cc2f2480f2ad8660f2eda754848ba000000000000f03f66480f6ed2"
+    "4885c07411a8017404f20f59d0f20f59c048d1e8ebea66480f7ec94885c9791448ba000000000000f03f66480f6ec2f2"
+    "0f5ec2c3660f28c2c34883ec10f20f110c24dd0424f20f110424dd0424d9f1d9c0d9fcdce9d9c9d9f0d9e8dec1d9fddd"
+    "d9dd1c24f20f1004244883c410c3488d350a000000ba41000000e91a0600007a6f6f6d793a2072756e74696d65206572"
+    "726f723a20612027666f7227206c6f6f70206e65656473206120737465702074686174206973206e6f74207a65726f0a"
+    "488d350a000000ba39000000e9c80500007a6f6f6d793a2072756e74696d65206572726f723a20746869732027666f72"
+    "27206c6f6f7020776f756c642072756e20746f6f206c6f6e670a488d350a000000ba31000000e97e0500007a6f6f6d79"
+    "3a2072756e74696d65206572726f723a206120636f756e742063616e6e6f74206265206e656761746976650a488d350a"
+    "000000ba58000000e93c0500007a6f6f6d793a2072756e74696d65206572726f723a20746f6f206d616e79206e657374"
+    "65642063616c6c732028612066756e6374696f6e2063616c6c7320697473656c6620776974686f75742073746f707069"
+    "6e673f290a534883ec20488d7424204889c34885c0790348f7d841b80a00000031d249f7f080c23048ffce88164885c0"
+    "75ee4885db790648ffcec6062d488d5424204829f2b801000000bf010000000f054883c4205bc3534883ec20488d7424"
+    "2041b80a00000031d249f7f080c23048ffce88164885c075ee488d5424204829f2b801000000bf010000000f054883c4"
+    "205bc34989c031c0b90100000048c1e13e4c39c1760748c1e90275f5c3488d14084939d0720b4929d048d1e84801c8eb"
+    "0348d1e848c1e90275e3c3534154415541564889fb4889dfe848fbffff4883f8ff747d4883f82074ec488d48f74883f9"
+    "0476e24531e44883f82d750841bc01000000eb064883f82b75084889dfe813fbffff4531ed4531f64883f8ff74244889"
+    "c14883e9304883f90977144d6bf60a4901ce49ffc54889dfe8e8faffffebd94889034d85ed74124d85e4740349f7de4c"
+    "89f0ba01000000eb0b48c703ffffffff31c031d2415e415d415c5bc3488d350a000000ba27000000e96c0300007a6f6f"
+    "6d793a2072756e74696d65206572726f723a206469766973696f6e206279207a65726f0a4885c97820ba010000004885"
+    "c97412f6c1017404480fafd0480fafc048d1e9ebe94889d0c34883f801741b4883f8ff750df6c101741048c7c0ffffff"
+    "ffc34885c0748531c0c3b801000000c34885c07e384989c0f2480f2ac0f20f51c0f2480f2cc84889c8480fafc04c39c0"
+    "760548ffc9ebef488d4101480fafc04c39c0770548ffc1ebee4889c8c331c0c3e8f0f9ffff4883f8ff7406ba01000000"
+    "c331c031d2c34881ec88000000b8cc00000031ffbe800000004889e20f0531c94885c07e1948c1e80331d24839c27d0e"
+    "f3480fb834d44801f148ffc2ebed4889c84885c07505b8010000004881c488000000c34881ec080100004889e731c948"
+    "8b04ce88040f84c0741048ffc14881f9ff00000072e9c6040f0031f631d2b8020000000f054881c408010000c34881ec"
+    "080100004189d04889e74531c985c97408f24a0f2c04ceeb044a8b04ce4288040f84c0741149ffc14981f9ff00000072"
+    "dc42c6040f004489c6baa4010000b8020000000f054881c408010000c34881ec080100004889e74531c985c97408f24a"
+    "0f2c04ceeb044a8b04ce4288040f84c0741149ffc14981f9ff00000072dc42c6040f00b8570000000f054881c4080100"
+    "00c34881ec100100004531c985c97408f24a0f2c04ceeb044a8b04ce4288040c84c0741149ffc14981f9ff00000072dc"
+    "42c6040c00488b024885c0745b4531c9468a140c4584d2740b463a1408751349ffc1ebec42803c083d75074a8d440801"
+    "eb064883c208ebcd4531c94d8d58ff4d39d97327460fb614084585d2741d85c9740df2490f2ac2f2420f1104cfeb044e"
+    "8914cf49ffc1ebd74531c985c9740c660fefc0f2420f1104cfeb084ac704cf000000004c89c84881c410010000c34883"
+    "ec1048c7042400000000b810000000bf01000000be135400004889e20f054885c07911b81000000031ffbe1354000048"
+    "89e20f050fb74424020fb714244883c410c34883ec10b8e4000000bf010000004889e60f05488b44240831d2b940420f"
+    "0048f7f14889c1488b04244869c0e80300004801c84883c410c3488d3507000000ba41000000eb417a6f6f6d793a2072"
+    "756e74696d65206572726f723a2061207368696674206f7220626974206e756d626572206d7573742062652066726f6d"
+    "203020746f2036330ab801000000bf020000000f05bfff000000b83c0000000f05"
 )
 # --- END RUNTIME BLOB ---
 
@@ -1073,6 +1083,7 @@ MAX_FRAME_BYTES = 4 * 1024 * 1024
 PB_SLOT = 0          # slot 0 holds the stdin push-back byte for the runtime
 CH_SLOT = 1          # slot 1 is scratch for `print char`
 FD_SLOT = 2          # slot 2 holds the file that `read` takes input from (0 = standard input); rt_getc reads [pushback - 16]
+OUT_SLOT = 3         # slot 3 holds the file that `write the byte ... to the written file` writes to (0 = none open)
 
 
 class Compiler:
@@ -1085,7 +1096,7 @@ class Compiler:
         self.actions = []
         self.vars = {}               # name -> displacement
         self.arrays = {}             # name -> (base displacement, size)
-        self.slots = 3               # slots 0, 1 and 2 are hidden
+        self.slots = 4               # slots 0, 1, 2 and 3 are hidden
         self.sh_slots = 0            # slots of the memory shared between workers
         self.uses_workers = False
         self.compiled = set()
@@ -1199,6 +1210,24 @@ class Compiler:
 
     def hidden(self, slot):
         return -8 * (slot + 1)
+
+    def array_to(self, name, node, reg):
+        """reg (rsi or rdi) = the address of the first slot of an array"""
+        a = self.asm
+        base, size = self.array(name, node)
+        if isinstance(base, SharedOff):
+            a._emit((b'\x49\x8d\xb7' if reg == "rsi" else b'\x49\x8d\xbf') + _d32(int(base)), f"lea {reg}, [r15{int(base):+d}]")
+        else:
+            a._emit((b'\x48\x8d\xb5' if reg == "rsi" else b'\x48\x8d\xbd') + _d32(base), f"lea {reg}, [rbp{base:+d}]")
+        return size
+
+    def store_result_rax(self, var, n):
+        a = self.asm
+        if self.ints:
+            a.store_rax(self.var(var, n, write=True))
+        else:
+            a.cvtsi2sd_x0_rax()
+            a.store_x(self.var(var, n, write=True), 0)
 
     # -- operands ---------------------------------------------------------------------
     def load_operand(self, reg, opd, node):
@@ -2776,26 +2805,82 @@ class AstCompiler(Compiler):
             a.store_rax(self.var("input_ok", n, write=True))
             a.label(done)
         elif k == "openarr":                                # open the file named by ARR for reading (ARR = character codes, 0 at the end)
-            if not self.ints:
-                raise ZoomyError("'open the file named by' needs integer mode", n.file, n.line)
-            base, size = self.array(st[2][1], n)
-            if isinstance(base, SharedOff):
-                a._emit(b'\x49\x8d\xb7' + _d32(int(base)), f"lea rsi, [r15{int(base):+d}]")
-            else:
-                a._emit(b'\x48\x8d\xb5' + _d32(base), f"lea rsi, [rbp{base:+d}]")
-            a.call_rt(RT_OPENARR)
+            self.array_to(st[2][1], n, "rsi")
+            if self.ints:
+                a.call_rt(RT_OPENARR)
+            else:                                           # Zoomy 8.6: the slots are doubles
+                a._emit(b'\xb9' + struct.pack('<I', 1), "mov ecx, 1")
+                a.mov_edx(0)
+                a.call_rt(RT_FOPEN2)
             bad, done = a.new_label("noopen"), a.new_label("opened")
             a.i("test rax, rax")
             a.jump("js", bad)
             a.store_rax(self.hidden(FD_SLOT))
             a.store_imm_qword(self.hidden(PB_SLOT), -1)
-            a.mov_rax_imm64(1)
+            a.mov_rax_imm64(1 if self.ints else f64_bits(1.0))
             a.store_rax(self.var("input_ok", n, write=True))
             a.jump("jmp", done)
             a.label(bad)
             a.mov_rax_imm64(0)
             a.store_rax(self.var("input_ok", n, write=True))
             a.label(done)
+        elif k == "openwarr":                               # open the file named by ARR for writing / appending
+            self.array_to(st[2][1], n, "rsi")
+            a._emit(b'\xb9' + struct.pack('<I', 0 if self.ints else 1), "mov ecx, floats")
+            a.mov_edx(0x241 if st[3] == "w" else 0x441)       # O_WRONLY|O_CREAT|O_TRUNC, or O_WRONLY|O_CREAT|O_APPEND
+            a.call_rt(RT_FOPEN2)
+            bad, done = a.new_label("nowrite"), a.new_label("written")
+            a.i("test rax, rax")
+            a.jump("js", bad)
+            a.store_rax(self.hidden(OUT_SLOT))
+            a.jump("jmp", done)
+            a.label(bad)
+            a.store_imm_qword(self.hidden(OUT_SLOT), 0)
+            a.label(done)
+        elif k == "wbyte":                                  # write the byte E to the written file
+            self.ex(st[2])
+            self.x0_to_rax()
+            skip = a.new_label("nowbyte")
+            a._emit(b'\x50', "push rax")
+            a.load_rdi(self.hidden(OUT_SLOT))
+            a._emit(b'\x48\x85\xff', "test rdi, rdi")
+            a.jump("je", skip)
+            a._emit(b'\x48\x89\xe6', "mov rsi, rsp")
+            a.mov_edx(1)
+            a.mov_eax(1)
+            a.syscall()
+            a.label(skip)
+            a._emit(b'\x48\x83\xc4\x08', "add rsp, 8")
+        elif k == "closew":
+            skip = a.new_label("noclosew")
+            a.load_rax(self.hidden(OUT_SLOT))
+            a.i("test rax, rax")
+            a.jump("je", skip)
+            a.w("mov rdi, rax")
+            a.mov_eax(3)
+            a.syscall()
+            a.label(skip)
+            a.store_imm_qword(self.hidden(OUT_SLOT), 0)
+        elif k == "unlinkarr":                              # delete the file named by ARR
+            self.array_to(st[2][1], n, "rsi")
+            a._emit(b'\xb9' + struct.pack('<I', 0 if self.ints else 1), "mov ecx, floats")
+            a.call_rt(RT_UNLINK2)
+        elif k == "envarr":                                 # read the environment variable named by A into B and store the length in n
+            size = self.array_to(st[3][1], n, "rdi")
+            self.array_to(st[2][1], n, "rsi")
+            a._emit(b'\xb9' + struct.pack('<I', 0 if self.ints else 1), "mov ecx, floats")
+            a._emit(b'\x41\xb8' + struct.pack('<I', size), "mov r8d, size")
+            a._emit(b'\x48\x8b\x55\x08', "mov rdx, [rbp+8]")                 # argc
+            a._emit(b'\x48\x8d\x54\xd5\x18', "lea rdx, [rbp+rdx*8+24]")       # envp
+            a.call_rt(RT_GETENV)
+            self.store_result_rax(st[4][1], n)
+        elif k == "termsize":                               # read the terminal size into columns and rows
+            a.call_rt(RT_TERMSIZE)
+            a._emit(b'\x50', "push rax")
+            a._emit(b'\x48\x89\xd0', "mov rax, rdx")
+            self.store_result_rax(st[3][1], n)
+            a._emit(b'\x58', "pop rax")
+            self.store_result_rax(st[2][1], n)
         elif k == "closef":
             skip = a.new_label("noclose")
             a.load_rax(self.hidden(FD_SLOT))
@@ -3844,6 +3929,9 @@ def run_python_backend(src, backend, out_name, run, show_py, prog_args, ints=Non
     return 0
 
 
+WASM_HEAP_SLOTS = 4000000                  # default heap for text, lists and tables in a WebAssembly module (two arrays of 8 bytes per slot)
+
+
 def build_wasm(src, out_name, run, ints, mode, depth):
     """--wasm / --wasm-html: the number-only subset as a WebAssembly (WASI) module"""
     import zoomy_py
@@ -3857,11 +3945,24 @@ def build_wasm(src, out_name, run, ints, mode, depth):
                       "tables, Python libraries, ...): it handles the same number-only programs as the native compiler")
                 return 1
             prog = zoomy_big.lower(prog, zoomy_big.WASM_SLOTS)
+        shared = False
+        if not prog.native_ok and not (getattr(prog, "big", False) or getattr(prog, "bd", False)) and not os.environ.get("ZOOMY_NO_HEAP"):
+            import zoomy_heap
+            # text, lists and tables: the same rewrite the native compiler uses (one big array as the heap). WebAssembly memory is
+            # declared up front, so the default heap is 4,000,000 slots (32 MB per array); --heap-slots N / ZOOMY_HEAP_SLOTS=N changes it
+            os.environ.setdefault("ZOOMY_HEAP_SLOTS", str(WASM_HEAP_SLOTS))
+            try:
+                prog = zoomy_heap.lower(prog)
+                shared = True
+            except zoomy_heap.Unsupported as why:
+                print("[Error] this program uses things the WebAssembly backend cannot do (Python libraries, ...) "
+                      "[text, lists and tables: not possible here - " + str(why) + "]")
+                return 1
         if not prog.native_ok:
             print("[Error] this program uses things the WebAssembly backend cannot do (text values, lists, tables, "
                   "Python libraries, ...): it handles the same number-only programs as the native compiler")
             return 1
-        wasm = zoomy_wasm.compile_program(prog, depth or zoomy_wasm.MAX_DEPTH)
+        wasm = zoomy_wasm.compile_program(prog, depth or zoomy_wasm.MAX_DEPTH, allow_shared=shared)
     except zoomy_py.ZoomyError as e:
         _show_error(e, src)
         return 1

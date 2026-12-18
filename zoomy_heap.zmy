@@ -28,6 +28,8 @@ define toint with x:
 (mem slot 5 starts the list of big free blocks, slot 6 is where the heap starts, slot 7 counts the free blocks.)
 (gcfree at k is the list of free blocks of exactly k slots, linked through their first slot.)
 Create a shared array named mhd with 100000000 slots
+Create an array named pathbuf with 600 slots
+Create an array named envbuf with 4096 slots
 Create an array named gcfree with 65 slots
 Create an array named gcr with 8192 slots
 
@@ -781,6 +783,200 @@ define read_line:
         give back p
 
 (---- lists ----)
+define read_whole:
+    Structurally:
+        Let a number be called c
+        Let a number be called n
+        Let a number be called buf
+        Let a number be called b
+        Let a number be called p
+        Let a number be called m
+        Let a number be called i
+        Let a number be called cp
+        Let a number be called need
+        Let a number be called d
+        Let a number be called ok
+        Let a number be called x
+        read the next byte into c
+        if input_ok is 0:
+            set item 2 of mem to 0
+            give back tnew(0)
+        set buf to item 1 of mem
+        set n to 0
+        while input_ok is 1:
+            set b to alloc_raw(1)
+            set item b of mem to c
+            add 1 to n
+            read the next byte into c
+        set p to tnew(n)
+        set m to 0
+        set i to 0
+        while i is below n:
+            set b to buf + i
+            set c to item b of mem
+            set need to 0
+            set cp to c
+            if c is at least 192:
+                if c is below 224:
+                    set need to 1
+                    set cp to c - 192
+                else:
+                    if c is below 240:
+                        set need to 2
+                        set cp to c - 224
+                    else:
+                        if c is below 248:
+                            set need to 3
+                            set cp to c - 240
+            if c is at least 128:
+                if need is 0:
+                    set cp to 65533
+            if need is above 0:
+                set ok to 1
+                for d from 1 to need:
+                    if i + d is at least n:
+                        set ok to 0
+                        stop
+                    set b to buf + i + d
+                    set x to item b of mem
+                    if x is below 128:
+                        set ok to 0
+                        stop
+                    if x is at least 192:
+                        set ok to 0
+                        stop
+                    set cp to cp * 64 + (x - 128)
+                if ok is 0:
+                    set cp to 65533
+                    set need to 0
+            add 1 to m
+            call tput with p and m - 1 and cp
+            set i to i + need + 1
+        set item p of mem to m
+        set item 2 of mem to 1
+        give back p
+
+(---- lists ----)
+define wfile_char with c:
+    Structurally:
+        Let a number be called wide
+        if c is below 128:
+            write the byte c to the written file
+        else:
+            if c is below 2048:
+                set wide to floor of (c / 64)
+                write the byte 192 + wide to the written file
+                write the byte 128 + (c - wide * 64) to the written file
+            else:
+                if c is below 65536:
+                    set wide to floor of (c / 4096)
+                    write the byte 224 + wide to the written file
+                    set c to c - wide * 4096
+                    set wide to floor of (c / 64)
+                    write the byte 128 + wide to the written file
+                    write the byte 128 + (c - wide * 64) to the written file
+                else:
+                    set wide to floor of (c / 262144)
+                    write the byte 240 + wide to the written file
+                    set c to c - wide * 262144
+                    set wide to floor of (c / 4096)
+                    write the byte 128 + wide to the written file
+                    set c to c - wide * 4096
+                    set wide to floor of (c / 64)
+                    write the byte 128 + wide to the written file
+                    write the byte 128 + (c - wide * 64) to the written file
+
+
+(---- files, the environment and the terminal (Zoomy 8.6) ----)
+(copy a text into pathbuf as bytes, 0 at the end; anything above ASCII becomes a question mark)
+define path_fill with a:
+    Structurally:
+        Let a number be called n
+        Let a number be called i
+        Let a number be called c
+        set n to item a of mem
+        if n is above 590:
+            set n to 590
+        for i from 0 to n - 1:
+            set c to tget(a, i)
+            if c is at least 128:
+                set c to 63
+            set item i of pathbuf to c
+        set item n of pathbuf to 0
+        give back 0
+
+define file_exists with a:
+    Structurally:
+        Let a number be called ok
+        Let a number be called z
+        set z to path_fill(a)
+        open the file named by pathbuf for reading
+        set ok to input_ok
+        if ok is 1:
+            close the file
+        give back ok
+
+define file_read_all with a:
+    Structurally:
+        Let a number be called z
+        Let a number be called p
+        set z to path_fill(a)
+        open the file named by pathbuf for reading
+        if input_ok is 0:
+            fail with "cannot read file"
+        set p to read_whole()
+        close the file
+        give back p
+
+define file_write_all with a and path and mode:
+    Structurally:
+        Let a number be called z
+        Let a number be called n
+        Let a number be called i
+        Let a number be called c
+        set z to path_fill(path)
+        if mode is 0:
+            open the file named by pathbuf for writing
+        else:
+            open the file named by pathbuf for appending
+        set n to item a of mem
+        for i from 0 to n - 1:
+            set c to tget(a, i)
+            call wfile_char with c
+        close the written file
+        give back 0
+
+define file_delete with a:
+    Structurally:
+        Let a number be called z
+        set z to path_fill(a)
+        delete the file named by pathbuf
+        give back 0
+
+define env_text with a:
+    Structurally:
+        Let a number be called z
+        Let a number be called n
+        Let a number be called i
+        Let a number be called p
+        Let a number be called c
+        set z to path_fill(a)
+        read the environment variable named by pathbuf into envbuf and store the length in n
+        set p to tnew(n)
+        for i from 0 to n - 1:
+            set c to item i of envbuf
+            call tput with p and i and c
+        give back p
+
+define term_dimension with which:
+    Structurally:
+        Let a number be called columns
+        Let a number be called rows
+        read the terminal size into columns and rows
+        if which is 0:
+            give back columns
+        give back rows
+
 define lnew with cap:
     Structurally:
         Let a number be called p

@@ -936,6 +936,14 @@ class Parser:
                 return ["fn", "randbetween", [a, self.operand()]]
             finally:
                 self.no_and -= 1
+        if w == "environment" and nw == "variable":
+            self.i += 2
+            self.features.add("fn")
+            return ["fn", "env", [self.operand()]]
+        if w == "terminal" and nw in ("width", "height"):
+            self.i += 2
+            self.features.add("fn")
+            return ["fn", "termwidth" if nw == "width" else "termheight", []]
         if w == "current" and nw == "time":
             self.i += 2
             self.features.add("fn")
@@ -2251,10 +2259,15 @@ class Front:
                 p.expect_word("by")
                 arr = p.parse_or()
                 p.expect_word("for")
-                p.expect_word("reading")
+                how = p.peek()[1] if p.peek()[0] == "word" else ""
+                if how not in ("reading", "writing", "appending"):
+                    raise self.err(line, "write 'for reading', 'for writing' or 'for appending'")
+                p.i += 1
                 p.expect_end()
                 self.features.add("file")
-                return ["openarr", line, arr]
+                if how == "reading":
+                    return ["openarr", line, arr]
+                return ["openwarr", line, arr, "w" if how == "writing" else "a"]
             path = p.parse_or()
             p.expect_word("for")
             p.expect_word("reading")
@@ -2270,11 +2283,26 @@ class Front:
             p.expect_end()
             self.features.add("file")
             return ["seekf", line, pos]
+        if w == "close" and nw == "the" and p.is_word("written", 2):
+            p.i += 3
+            p.expect_word("file")
+            p.expect_end()
+            return ["closew", line]
         if w == "close" and nw == "the":
             p.i += 2
             p.expect_word("file")
             p.expect_end()
             return ["closef", line]
+        if w == "write" and nw == "the" and p.is_word("byte", 2):
+            p.i += 3
+            val = p.parse_add()
+            p.expect_word("to")
+            p.expect_word("the")
+            p.expect_word("written")
+            p.expect_word("file")
+            p.expect_end()
+            self.features.add("file")
+            return ["wbyte", line, val]
         if w == "read":
             p.i += 1
             if p.is_word("file") and p.peek(1)[0] != "eof":
@@ -2291,6 +2319,27 @@ class Front:
                 p.expect_end()
                 self.features.add("file")
                 return ["fsize", line, target]
+            if p.is_word("the") and p.is_word("environment", 1) and p.is_word("variable", 2) and p.is_word("named", 3):
+                p.i += 5
+                name_arr = p.parse_or()
+                p.expect_word("into")
+                dest_arr = p.parse_or()
+                p.expect_word("and")
+                p.expect_word("store")
+                p.expect_word("the")
+                p.expect_word("length")
+                p.expect_word("in")
+                target = self.place(p, line)
+                p.expect_end()
+                self.features.add("file")
+                return ["envarr", line, name_arr, dest_arr, target]
+            if p.is_word("the") and p.is_word("terminal", 1) and p.is_word("size", 2) and p.is_word("into", 3):
+                p.i += 4
+                cols = self.place(p, line)
+                p.expect_word("and")
+                rows = self.place(p, line)
+                p.expect_end()
+                return ["termsize", line, cols, rows]
             if p.is_word("the") and p.is_word("clock", 1) and p.is_word("into", 2):
                 p.i += 3
                 target = self.place(p, line)
@@ -2427,6 +2476,12 @@ class Front:
                 raise self.err(line, "expected 'seconds' (like: wait 2 seconds)")
             p.expect_end()
             return ["wait", line, e]
+        if w == "delete" and nw == "the" and p.is_word("file", 2) and p.is_word("named", 3):
+            p.i += 5
+            arr = p.parse_or()
+            p.expect_end()
+            self.features.add("file")
+            return ["unlinkarr", line, arr]
         if w == "delete" and nw == "file":
             p.i += 2
             self.features.add("file")
@@ -3247,7 +3302,7 @@ class Program:
         flags, other = set(), set()                             # yes/no names; names given anything else by a non-`set` statement
         sets = [s for s in allst if s[0] == "set" and s[2][0] == "var"]
         for s in allst:
-            if s[0] in ("aug", "calc", "load", "read", "convert", "callstore", "foreach", "for", "readfile", "openf", "openarr", "clock", "fsize", "syscall"):
+            if s[0] in ("aug", "calc", "load", "read", "convert", "callstore", "foreach", "for", "readfile", "openf", "openarr", "clock", "fsize", "syscall", "envarr", "termsize"):
                 other.update(assigned_names(s))
             elif s[0] == "define":
                 other.update(s[3])
@@ -3437,8 +3492,18 @@ class Program:
                 ok = True
             elif k == "openf":
                 ok = s[2][0] == "str" and len(s[2][1]) == 1 and isinstance(s[2][1][0], str)
-            elif k == "openarr":
+            elif k == "openarr" or k == "unlinkarr":
                 ok = s[2][0] == "var"
+            elif k == "openwarr":
+                ok = s[2][0] == "var"
+            elif k == "wbyte":
+                ok = self._nx(s[2])
+            elif k == "closew":
+                ok = True
+            elif k == "envarr":
+                ok = s[2][0] == "var" and s[3][0] == "var" and s[4][0] == "var"
+            elif k == "termsize":
+                ok = s[2][0] == "var" and s[3][0] == "var"
             elif k in ("extern", "pass"):
                 ok = True
             else:
@@ -3518,6 +3583,7 @@ FN_TEMPLATES = {
     "count": "float(({1}).count({0}))", "format": "_zformat({0}, {1})", "rounded": "_zrounded({0}, {1})",
     "randnum": "_zrandom.random()", "randbetween": "_zrandbetween({0}, {1})", "ask": "_zask({0})",
     "args": "_zargs()", "exists": "_zos.path.exists({0})", "now": "_ztime.time()",
+    "env": "_zos.environ.get(_zshow({0}), \"\")", "termwidth": "_zterm()[0]", "termheight": "_zterm()[1]",
 }
 BD_FN_TEMPLATES = {"sqrt": "_bd_sqrt({0})", "floor": "_bd_floor({0})", "ceil": "_bd_ceil({0})", "round": "_bd_round({0})",
                    "rem": "_bd_rem({0}, {1})", "first": "_zix({0}, 0)", "count": "(({1}).count({0}))"}
@@ -3593,9 +3659,11 @@ def stmt_exprs(s):
         return [s[3]]
     if k == "readfile":
         return [s[2], s[3]]
-    if k == "openf" or k == "openarr":
+    if k == "openf" or k == "openarr" or k == "openwarr" or k == "unlinkarr" or k == "wbyte":
         return [s[2]]
-    if k == "closef":
+    if k == "envarr":
+        return [s[2], s[3]]
+    if k == "closef" or k == "closew" or k == "termsize":
         return []
     if k == "print":
         return [i[1] for i in s[3]]
@@ -3695,6 +3763,11 @@ def assigned_names(s):
         place(s[3])
     elif k == "openf" or k == "openarr":
         out.append("input_ok")
+    elif k == "envarr":
+        place(s[4])
+    elif k == "termsize":
+        place(s[2])
+        place(s[3])
     elif k == "callstore":
         place(s[3])
     elif k == "convert":
@@ -3938,6 +4011,26 @@ class Gen:
 
     def s_openf(self, s):
         self.add(f"z_input_ok = _zopen({self.E(s[2])})")
+
+    def s_openwarr(self, s):
+        self.add(f"_zopenwarr({self.E(s[2])}, {s[3]!r})")
+
+    def s_wbyte(self, s):
+        self.add(f"_zwbyte({self.E(s[2])})")
+
+    def s_closew(self, s):
+        self.add("_zclosew()")
+
+    def s_unlinkarr(self, s):
+        self.add(f"_zunlinkarr({self.E(s[2])})")
+
+    def s_envarr(self, s):
+        self.assign(s[4], f"_zenvarr({self.E(s[2])}, {self.E(s[3])})")
+
+    def s_termsize(self, s):
+        self.add("_zt = _zterm()")
+        self.assign(s[2], "_zt[0]")
+        self.assign(s[3], "_zt[1]")
 
     def s_openarr(self, s):
         self.add(f"z_input_ok = _zopenarr({self.E(s[2])})")

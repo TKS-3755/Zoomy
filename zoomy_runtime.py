@@ -1432,3 +1432,58 @@ def _zdie(e, g, zlines, name):
         import traceback
         traceback.print_exception(type(e), e, e.__traceback__)
     raise SystemExit(255)
+
+
+# ---- low-level file output, environment and terminal size (Zoomy 8.6): the same statements the native and WebAssembly backends run
+_zwout = [None]
+
+
+def _zname_of(arr):
+    name = []
+    for c in arr:
+        c = int(c)
+        if c == 0:
+            break
+        name.append(chr(c))
+    return "".join(name)
+
+
+def _zopenwarr(arr, mode):
+    _zclosew()
+    try:
+        _zwout[0] = open(_zname_of(arr), "ab" if mode == "a" else "wb")
+    except OSError:
+        _zwout[0] = None
+
+
+def _zwbyte(value):
+    if _zwout[0] is not None:
+        _zwout[0].write(bytes([int(value) & 255]))
+
+
+def _zclosew():
+    if _zwout[0] is not None:
+        _zwout[0].close()
+        _zwout[0] = None
+
+
+def _zunlinkarr(arr):
+    try:
+        _zos.remove(_zname_of(arr))
+    except OSError:
+        pass
+
+
+def _zenvarr(name_arr, dest_arr):
+    value = _zos.environ.get(_zname_of(name_arr), "").encode("utf-8", "surrogateescape")
+    count = min(len(value), len(dest_arr) - 1)
+    for i in range(count):
+        dest_arr[i] = (value[i] if _ZINTS else float(value[i]))
+    dest_arr[count] = 0 if _ZINTS else 0.0
+    return count if _ZINTS else float(count)
+
+
+def _zterm():
+    import shutil
+    size = shutil.get_terminal_size((0, 0))
+    return (size.columns, size.lines) if _ZINTS else (float(size.columns), float(size.lines))

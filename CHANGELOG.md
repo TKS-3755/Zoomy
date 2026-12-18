@@ -4,6 +4,17 @@ The Zoomy version is `VERSION` in `zoomy.py` (`python3 zoomy.py --version`) and 
 
 The chess engine APEX-Z has its own repository and version since 7.2 ([github.com/TKS-3755/Apex-Z](https://github.com/TKS-3755/Apex-Z)); its history up to 7.2 stays below.
 
+## Zoomy 8.6 (2026-12-18)
+
+Native and WebAssembly backends can now do what a real program needs, so a large game can run without the Python backend.
+
+* New statements: `open the file named by ARR for reading|writing|appending`, `write the byte E to the written file`, `close the written file`, `delete the file named by ARR`, `read the environment variable named by ARR into ARR2 and store the length in N`, `read the terminal size into COLS and ROWS`.
+* Text-level forms work on all three backends: `write ... to file`, `append ... to file`, `read file ... into`, `file X exists`, `delete file`, `environment variable "NAME"` (empty text if unset), `terminal width`, `terminal height`.
+* Native `terminal size` uses the terminal ioctl only (0 when piped); WebAssembly reads `COLUMNS` and `LINES`. WebAssembly files live in the preopened current directory (relative paths).
+* WebAssembly: heaps up to about 4 GB (`--heap-slots`), fixed large-address global initialisers.
+* Fix: the scoping pass now renames the target variables of the new statements inside functions.
+* Tests: `tests/test_86.py`, `tests/test_wasm_heap.py`.
+
 ## Zoomy 8.5 (2026-12-13)
 
 Found by writing a large collection of example programs (`examples/learn`, `examples/games`) and playing them.

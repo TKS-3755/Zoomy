@@ -305,7 +305,7 @@ class Module:
         gl = []
         for ty, init, mutable in self.globals:
             if ty == I32:
-                e = b"\x41" + sleb(init)
+                e = b"\x41" + sleb(((init + (1 << 31)) % (1 << 32)) - (1 << 31))       # an address above 2 GB wraps to its signed form
             elif ty == I64:
                 e = b"\x42" + sleb(init)
             else:
@@ -328,6 +328,7 @@ class Module:
 IOV, NWR, RET64 = 16, 24, 32          # scratch words: an iovec (ptr, len), a 32-bit result, a 64-bit result
 SCR = 64                              # 64 bytes of digit scratch, 64..127
 PATH = 256                            # 256 bytes for a file name
+ENV_BYTES = 1 << 18                   # room for environ_get (the environment must fit; a bigger one reads as unset)
 OUT_BUF, OUT_SIZE = 1024, 4096
 IN_BUF, IN_SIZE = 5120, 4096
 DATA_START = 9216
@@ -351,8 +352,9 @@ ERR_TEXT = {
 class Runtime:
     """the helper functions every program may call; they are added to the module in a fixed order"""
 
-    def __init__(self, mod, string):
+    def __init__(self, mod, string, uses=(), floats=True):
         self.mod = mod
+        self.uses, self.floats = set(uses), floats
         m = mod
         self.fd_write = m.import_func(WASI, "fd_write", [I32, I32, I32, I32], [I32])
         self.fd_read = m.import_func(WASI, "fd_read", [I32, I32, I32, I32], [I32])
@@ -361,6 +363,13 @@ class Runtime:
         self.path_open = m.import_func(WASI, "path_open", [I32, I32, I32, I32, I32, I64, I64, I32, I32], [I32])
         self.fd_seek = m.import_func(WASI, "fd_seek", [I32, I64, I32, I32], [I32])
         self.fd_close = m.import_func(WASI, "fd_close", [I32], [I32])
+        if "unlinkarr" in self.uses:                                # only the WASI calls a program needs are imported
+            self.path_unlink_file = m.import_func(WASI, "path_unlink_file", [I32, I32, I32], [I32])
+        if self.uses & {"envarr", "termsize"}:
+            self.environ_sizes_get = m.import_func(WASI, "environ_sizes_get", [I32, I32], [I32])
+            self.environ_get = m.import_func(WASI, "environ_get", [I32, I32], [I32])
+        self.g_wfd = m.glob(I32, 0, name="wfd")                     # the one open output file (0 = none)
+        self.g_envbase = m.glob(I32, 0, name="envbase")             # where environ_get may write (set when the module is laid out)
         self.g_outlen = m.glob(I32, 0, name="outlen")
         self.g_inpos = m.glob(I32, 0, name="inpos")
         self.g_inend = m.glob(I32, 0, name="inend")
@@ -417,7 +426,20 @@ class Runtime:
         self.read_b = self.fn("read_b", [], [I32])
         self.clock_ms = self.fn("clock_ms", [], [I64])
         self.fopen = self.fn("fopen", [I32, I32], [I32])
-        self.copy_path = self.fn("copy_path", [I32], [I32])
+        self.copy_path = self.fn("copy_path", [I32, I32], [I32])
+        if "openwarr" in self.uses:
+            self.fopenw = self.fn("fopenw", [I32, I32], [I32])
+            self.fclosew = self.fn("fclosew")
+        if "wbyte" in self.uses:
+            self.wbyte = self.fn("wbyte", [I32])
+        if "unlinkarr" in self.uses:
+            self.funlink = self.fn("funlink", [I32])
+        if self.uses & {"envarr", "termsize"}:
+            self.envfind = self.fn("envfind", [I32, I32], [I32])
+        if "envarr" in self.uses:
+            self.envget = self.fn("envget", [I32, I32, I32], [I32])
+        if "termsize" in self.uses:
+            self.envnum = self.fn("envnum", [I32, I32], [I64])
         self.fclose = self.fn("fclose")
         self.fseek = self.fn("fseek", [I64])
         self.fsize = self.fn("fsize", [], [I64])
@@ -1190,19 +1212,113 @@ class Runtime:
                i32:32 i32.load gset:fd
                i32:-1 gset:pb
                i32:1""")
-        f = self.copy_path                        # copy_path(array): the characters (one per 8-byte slot, 0 at the end) into PATH
-        f.pn("src")
+        f = self.copy_path                        # copy_path(array, slots): the characters (one per 8-byte slot, 0 at the end) into PATH
+        f.pn("src", "n")
         i, t = f.var("i", I32), f.var("t", I32)
+        load = "i64.load i32.wrap_i64" if not self.floats else "f64.load i64.trunc_sat_f64_s i32.wrap_i64"
         f.s("""block:b loop:l
                  get:i i32:255 i32.ge_u br_if:b
-                 get:src get:i i32:3 i32.shl i32.add i64.load i32.wrap_i64 i32:255 i32.and set:t
+                 get:i get:n i32.ge_u br_if:b
+                 get:src get:i i32:3 i32.shl i32.add %s i32:255 i32.and set:t
                  i32:%d get:i i32.add get:t i32.store8
                  get:t i32.eqz if get:i ret end
                  get:i i32:1 i32.add set:i
                  br:l
                end end
                i32:%d get:i i32.add i32:0 i32.store8
-               get:i""" % (PATH, PATH))
+               get:i""" % (load, PATH, PATH))
+        if "openwarr" in self.uses:
+            f = self.fclosew
+            f.s("""gget:wfd if gget:wfd call:fd_close drop end
+                   i32:0 gset:wfd""")
+            f = self.fopenw                       # fopenw(len, append): the name is in PATH; ok flag
+            f.pn("len", "app")
+            f.s("""call:fclosew
+                   i32:3 i32:1 i32:%d get:len
+                   i32:1 i32:8 get:app i32.eqz i32.mul i32.or     # create, and truncate unless appending
+                   i64:4194372 i64:0                              # rights: fd_seek, fd_write, fd_filestat_set_size
+                   get:app                                        # fdflags: append
+                   i32:144 call:path_open
+                   if i32:0 ret end
+                   i32:144 i32.load gset:wfd
+                   i32:1""" % PATH)
+        if "wbyte" in self.uses:
+            f = self.wbyte                        # wbyte(b): the low 8 bits to the output file
+            f.pn("b")
+            f.s("""gget:wfd i32.eqz if ret end
+                   i32:128 get:b i32.store8
+                   i32:136 i32:128 i32.store  i32:136 i32:1 i32.store:4
+                   gget:wfd i32:136 i32:1 i32:144 call:fd_write drop""")
+        if "unlinkarr" in self.uses:
+            f = self.funlink
+            f.pn("len")
+            f.s("""i32:3 i32:%d get:len call:path_unlink_file drop""" % PATH)
+        if self.uses & {"envarr", "termsize"}:
+            # envfind(name, len): the address of the value of the environment variable whose name is at name..name+len, or 0
+            f = self.envfind
+            f.pn("name", "len")
+            cnt, i, p, j, okv = f.var("cnt", I32), f.var("i", I32), f.var("p", I32), f.var("j", I32), f.var("ok", I32)
+            f.s("""i32:152 i32:156 call:environ_sizes_get
+                   if i32:0 ret end
+                   i32:152 i32.load set:cnt
+                   get:cnt i32.eqz if i32:0 ret end
+                   get:cnt i32:2 i32.shl i32:156 i32.load i32.add i32:%d i32.gt_u if i32:0 ret end
+                   gget:envbase gget:envbase get:cnt i32:2 i32.shl i32.add call:environ_get
+                   if i32:0 ret end
+                   i32:0 set:i
+                   block:done loop:lp
+                     get:i get:cnt i32.ge_u br_if:done
+                     gget:envbase get:i i32:2 i32.shl i32.add i32.load set:p
+                     i32:1 set:ok  i32:0 set:j
+                     block:nm loop:cm
+                       get:j get:len i32.ge_u br_if:nm
+                       get:p get:j i32.add i32.load8_u get:name get:j i32.add i32.load8_u i32.ne
+                       if i32:0 set:ok br:nm end
+                       get:j i32:1 i32.add set:j
+                       br:cm
+                     end end
+                     get:ok get:p get:len i32.add i32.load8_u i32:61 i32.eq i32.and
+                     if get:p get:len i32.add i32:1 i32.add ret end
+                     get:i i32:1 i32.add set:i
+                     br:lp
+                   end end
+                   i32:0""" % ENV_BYTES)
+        if "envarr" in self.uses:
+            f = self.envget                       # envget(dest, slots, len): the name is in PATH; copy the bytes into the array, 0 slot after them; the count
+            f.pn("dest", "size", "len")
+            q, k, c = f.var("q", I32), f.var("k", I32), f.var("c", I32)
+            store = "i64.extend_i32_u i64.store" if not self.floats else "f64.convert_i32_u f64.store"
+            zero = "i64:0 i64.store" if not self.floats else "f64:0 f64.store"
+            f.s("""i32:%d get:len call:envfind set:q
+                   i32:0 set:k
+                   get:q if
+                     block:b loop:l
+                       get:k get:size i32:1 i32.sub i32.ge_u br_if:b
+                       get:q get:k i32.add i32.load8_u tee:c i32.eqz br_if:b
+                       get:dest get:k i32:3 i32.shl i32.add get:c %s
+                       get:k i32:1 i32.add set:k
+                       br:l
+                     end end
+                   end
+                   get:dest get:k i32:3 i32.shl i32.add %s
+                   get:k""" % (PATH, store, zero))
+        if "termsize" in self.uses:
+            f = self.envnum                       # envnum(name, len): the variable as a number of digits; 0 if unset or not a plain positive number
+            f.pn("name", "len")
+            q, k, c = f.var("q", I32), f.var("k", I32), f.var("c", I32)
+            m = f.var("m", I64)
+            f.s("""get:name get:len call:envfind set:q
+                   get:q i32.eqz if i64:0 ret end
+                   i64:0 set:m  i32:0 set:k
+                   block:b loop:l
+                     get:q get:k i32.add i32.load8_u tee:c i32.eqz br_if:b
+                     get:c i32:48 i32.sub i32:9 i32.gt_u if i64:0 ret end
+                     get:k i32:9 i32.ge_u if i64:0 ret end
+                     get:m i64:10 i64.mul get:c i32:48 i32.sub i64.extend_i32_u i64.add set:m
+                     get:k i32:1 i32.add set:k
+                     br:l
+                   end end
+                   get:m""")
         f = self.fclose
         f.s("""gget:fd if gget:fd call:fd_close drop end
                i32:0 gset:fd  i32:-1 gset:pb""")
@@ -1224,7 +1340,7 @@ class Runtime:
 # 3. The compiler
 # =============================================================================
 ARR_START = 1 << 20                   # arrays live above 1 MiB; the strings of the program are below
-ARR_LIMIT = 1 << 31                   # at most 2 GiB of arrays
+ARR_LIMIT = (1 << 32) - (1 << 21) - (1 << 18)   # WebAssembly memory is at most 4 GiB: arrays must fit below it (with the strings, 1 MiB, and room for the environment)
 MAX_DEPTH = 100000                    # calls a recursive function may nest (the native cap; the host stack must be big enough, see zoomy_wasm_host.js)
 
 UNSUPPORTED = {
@@ -1262,7 +1378,7 @@ def _strings_in(obj, out):
 class WasmCompiler:
     CMPOP = {"eq": "eq", "ne": "ne", "lt": "lt", "gt": "gt", "ge": "ge", "le": "le"}
 
-    def __init__(self, prog, max_depth=MAX_DEPTH):
+    def __init__(self, prog, max_depth=MAX_DEPTH, allow_shared=False):
         from zoomy_py import all_stmts, assigned_names
         self.prog, self.zall, self.zassigned = prog, all_stmts, assigned_names
         self.ints = getattr(prog, "ints", False)
@@ -1271,7 +1387,9 @@ class WasmCompiler:
         self.max_depth = max_depth
         self.mod = Module()
         self.strs, self.str_end = {}, DATA_START
-        self.rt = Runtime(self.mod, self.string)
+        self.allow_shared = allow_shared                # the lowered text/list/table programs declare their heap 'shared': one thread, so it is an ordinary array
+        uses = {st[0] for st in self.zall(prog.stmts)} & {"openwarr", "wbyte", "closew", "unlinkarr", "envarr", "termsize"}
+        self.rt = Runtime(self.mod, self.string, uses, not self.ints)
         self.gvars = {}
         self.arrays, self.arr_end = {}, ARR_START
         self.labels = 0
@@ -1372,7 +1490,7 @@ class WasmCompiler:
 
     # ------------------------------------------------------------------ arrays
     def allocate(self, name, size, shared):
-        if shared:
+        if shared and not self.allow_shared:
             raise self.fail("shared arrays need threads, which the WebAssembly backend does not have")
         if size < 1:
             raise self.fail("an array needs at least 1 slot")
@@ -1381,7 +1499,7 @@ class WasmCompiler:
                 raise self.fail(f"array '{name}' was already allocated with {self.arrays[name][1]} slots")
             return
         if self.arr_end - ARR_START + 8 * size > ARR_LIMIT:
-            raise self.fail("the arrays need more than 2 GB")
+            raise self.fail("the arrays need more than 4 GB (WebAssembly memory is 32-bit; with text, lists and tables lower --heap-slots)")
         self.arrays[name] = (self.arr_end, size)
         self.arr_end += 8 * size
 
@@ -1839,10 +1957,9 @@ class WasmCompiler:
             f.call(self.rt.fopen)
             self.ok_from_i32()
         elif k == "openarr":
-            if not self.ints:
-                raise self.fail("'open the file named by' needs integer mode")
             base, size = self.array(st[2][1])
             f.i32(base)
+            f.i32(size)
             f.call(self.rt.copy_path)
             t = self.tmp(I32)
             f.set(t)
@@ -1851,6 +1968,49 @@ class WasmCompiler:
             f.call(self.rt.fopen)
             self.drop(t, I32)
             self.ok_from_i32()
+        elif k == "openwarr":                                   # open for writing / appending: the one output file
+            base, size = self.array(st[2][1])
+            f.i32(base)
+            f.i32(size)
+            f.call(self.rt.copy_path)
+            f.i32(1 if st[3] == "a" else 0)
+            f.call(self.rt.fopenw)
+            f.op("drop")
+        elif k == "wbyte":
+            self.ex(st[2])
+            self.to_i64()
+            f.op("i32.wrap_i64")
+            f.call(self.rt.wbyte)
+        elif k == "closew":
+            f.call(self.rt.fclosew)
+        elif k == "unlinkarr":
+            base, size = self.array(st[2][1])
+            f.i32(base)
+            f.i32(size)
+            f.call(self.rt.copy_path)
+            f.call(self.rt.funlink)
+        elif k == "envarr":                                     # name array -> PATH, then the variable's bytes into the destination array
+            nbase, nsize = self.array(st[2][1])
+            dbase, dsize = self.array(st[3][1])
+            f.i32(nbase)
+            f.i32(nsize)
+            f.call(self.rt.copy_path)
+            t = self.tmp(I32)
+            f.set(t)
+            f.i32(dbase)
+            f.i32(dsize)
+            f.get(t)
+            self.drop(t, I32)
+            f.call(self.rt.envget)
+            self.bool_to_value()
+            self.vset(st[4][1])
+        elif k == "termsize":                                   # WASI has no ioctl: COLUMNS and LINES, else 0 and 0
+            for name, target in ((b"COLUMNS", st[2][1]), (b"LINES", st[3][1])):
+                f.i32(self.string(name))
+                f.i32(len(name))
+                f.call(self.rt.envnum)
+                self.from_i64()
+                self.vset(target)
         elif k == "closef":
             f.call(self.rt.fclose)
         elif k == "seekf":
@@ -2389,15 +2549,19 @@ class WasmCompiler:
                 self.compile_routine(name)
         self.ctx = main_ctx
         total = max(self.arr_end, self.str_end)
+        if self.rt.uses & {"envarr", "termsize"}:                # room for environ_get after everything else
+            ty, _, mu = self.mod.globals[self.mod.gnames["envbase"]]
+            self.mod.globals[self.mod.gnames["envbase"]] = (ty, total, mu)
+            total += ENV_BYTES
         self.mod.pages = max(1, -(-total // 65536))
-        if self.mod.pages > 32768:
-            raise self.fail("the program needs more than 2 GB of memory")
+        if self.mod.pages > 65536:
+            raise self.fail("the program needs more than 4 GB of memory")
         return self.mod.encode()
 
 
-def compile_program(prog, max_depth=MAX_DEPTH):
+def compile_program(prog, max_depth=MAX_DEPTH, allow_shared=False):
     """the statement tree of a native-subset program -> the bytes of a WebAssembly (WASI) module"""
-    return WasmCompiler(prog, max_depth).compile()
+    return WasmCompiler(prog, max_depth, allow_shared).compile()
 
 
 # =============================================================================
@@ -2491,6 +2655,7 @@ self.onmessage = async (ev) => {
   const dv = () => new DataView(mem.buffer);
   const wasi = {
     fd_write(fd, iovs, n, nw) {
+      if (fd !== 1 && fd !== 2) return 8;                // no files in a page: path_open always fails
       const d = dv(); let total = 0;
       for (let i = 0; i < n; i++) {
         const p = d.getUint32(iovs + 8 * i, true), l = d.getUint32(iovs + 8 * i + 4, true);
@@ -2513,6 +2678,9 @@ self.onmessage = async (ev) => {
     proc_exit(code) { throw new Exit(code); },
     clock_time_get(id, prec, out) { dv().setBigUint64(out, BigInt(Math.round(performance.now() * 1e6)), true); return 0; },
     path_open() { return 44; },
+    path_unlink_file() { return 44; },
+    environ_sizes_get(pc, ps) { const d = dv(); d.setUint32(pc, 0, true); d.setUint32(ps, 0, true); return 0; },
+    environ_get() { return 0; },
     fd_seek() { return 70; },
     fd_close() { return 0; },
   };

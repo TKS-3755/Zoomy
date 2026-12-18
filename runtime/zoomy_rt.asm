@@ -25,6 +25,10 @@
 ;     +90  rt_isqrt_u      rax = n (unsigned)      -> rax = floor(sqrt(n))
 ;     +95  rt_cores                         -> rax = number of processor cores this process may run on (sched_getaffinity)
 ;     +100 rt_openarr       rsi = &first slot of an array of character codes (0-terminated) -> rax = open(path, O_RDONLY): fd or -errno
+;     +105 rt_fopen2        rsi = &first slot of the name, ecx = 1 if the slots are doubles (0 = 64-bit integers), edx = open flags -> rax = fd or -errno (mode 0644)
+;     +110 rt_unlink2       rsi = &first slot of the name, ecx = 1 if doubles -> rax = unlink() result
+;     +115 rt_getenv        rsi = &name slots, rdi = &destination slots, ecx = 1 if doubles, rdx = envp, r8 = destination size in slots -> rax = value length
+;     +120 rt_termsize      -> rax = columns, rdx = rows (0 and 0 when neither standard output nor input is a terminal)
 ;     +80  rt_clock         -> rax = milliseconds on the monotonic clock
 ;     +65  rt_isqrt         rax = x -> rax = floor(sqrt(x)) (0 for x <= 0)
 ;
@@ -59,6 +63,10 @@ entry_table:
     jmp near rt_isqrt_u         ; +90
     jmp near rt_cores           ; +95
     jmp near rt_openarr         ; +100
+    jmp near rt_fopen2          ; +105
+    jmp near rt_unlink2         ; +110
+    jmp near rt_getenv          ; +115
+    jmp near rt_termsize        ; +120
 
 ; -----------------------------------------------------------------------------
 ; rt_print_f64 : print the double in xmm0 to stdout
@@ -824,6 +832,153 @@ rt_openarr:
     mov eax, 2                      ; open(path, O_RDONLY)
     syscall
     add rsp, 264
+    ret
+
+rt_fopen2:
+    sub rsp, 264
+    mov r8d, edx
+    mov rdi, rsp
+    xor r9d, r9d
+.lp:
+    test ecx, ecx
+    jz .int
+    cvttsd2si rax, [rsi+r9*8]
+    jmp .st
+.int:
+    mov rax, [rsi+r9*8]
+.st:
+    mov [rdi+r9], al
+    test al, al
+    jz .go
+    inc r9
+    cmp r9, 255
+    jb .lp
+    mov byte [rdi+r9], 0
+.go:
+    mov esi, r8d
+    mov edx, 420                    ; 0644
+    mov eax, 2                      ; open(path, flags, mode)
+    syscall
+    add rsp, 264
+    ret
+
+rt_unlink2:
+    sub rsp, 264
+    mov rdi, rsp
+    xor r9d, r9d
+.lp:
+    test ecx, ecx
+    jz .int
+    cvttsd2si rax, [rsi+r9*8]
+    jmp .st
+.int:
+    mov rax, [rsi+r9*8]
+.st:
+    mov [rdi+r9], al
+    test al, al
+    jz .go
+    inc r9
+    cmp r9, 255
+    jb .lp
+    mov byte [rdi+r9], 0
+.go:
+    mov eax, 87                     ; unlink(path)
+    syscall
+    add rsp, 264
+    ret
+
+rt_getenv:
+    sub rsp, 272
+    xor r9d, r9d
+.nl:
+    test ecx, ecx
+    jz .ni
+    cvttsd2si rax, [rsi+r9*8]
+    jmp .ns
+.ni:
+    mov rax, [rsi+r9*8]
+.ns:
+    mov [rsp+r9], al
+    test al, al
+    jz .scan
+    inc r9
+    cmp r9, 255
+    jb .nl
+    mov byte [rsp+r9], 0
+.scan:
+    mov rax, [rdx]
+    test rax, rax
+    jz .none
+    xor r9d, r9d
+.cmp:
+    mov r10b, [rsp+r9]
+    test r10b, r10b
+    jz .endname
+    cmp r10b, [rax+r9]
+    jne .next
+    inc r9
+    jmp .cmp
+.endname:
+    cmp byte [rax+r9], '='
+    jne .next
+    lea rax, [rax+r9+1]
+    jmp .copy
+.next:
+    add rdx, 8
+    jmp .scan
+.copy:
+    xor r9d, r9d
+    lea r11, [r8-1]
+.cl:
+    cmp r9, r11
+    jae .cdone
+    movzx r10d, byte [rax+r9]
+    test r10d, r10d
+    jz .cdone
+    test ecx, ecx
+    jz .ci
+    cvtsi2sd xmm0, r10
+    movsd [rdi+r9*8], xmm0
+    jmp .cn
+.ci:
+    mov [rdi+r9*8], r10
+.cn:
+    inc r9
+    jmp .cl
+.none:
+    xor r9d, r9d
+.cdone:
+    test ecx, ecx
+    jz .zi
+    pxor xmm0, xmm0
+    movsd [rdi+r9*8], xmm0
+    jmp .zd
+.zi:
+    mov qword [rdi+r9*8], 0
+.zd:
+    mov rax, r9
+    add rsp, 272
+    ret
+
+rt_termsize:
+    sub rsp, 16
+    mov qword [rsp], 0
+    mov eax, 16                     ; ioctl(1, TIOCGWINSZ, &winsize)
+    mov edi, 1
+    mov esi, 0x5413
+    mov rdx, rsp
+    syscall
+    test rax, rax
+    jns .ok
+    mov eax, 16                     ; not a terminal on standard output: ask standard input
+    xor edi, edi
+    mov esi, 0x5413
+    mov rdx, rsp
+    syscall
+.ok:
+    movzx eax, word [rsp+2]
+    movzx edx, word [rsp]
+    add rsp, 16
     ret
 
 rt_clock:
