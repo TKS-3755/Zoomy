@@ -453,6 +453,8 @@ class Lower:
             self.assign_place(s[3], self.ty(s[2]))
         elif k == "check":
             self.ty(s[2])
+        elif k == "clock":
+            self.assign_place(s[2], N)
         elif k == "readfile":
             self.ty(s[2])
             self.assign_place(s[3], T)
@@ -1051,6 +1053,11 @@ class Lower:
     def st_scope(self, s):
         for t in s[2]:
             self.stmt(t)
+
+    def st_clock(self, s):                                      # read the clock into N / read the core count into N
+        if s[2][0] != "var":
+            raise Unsupported("the clock stored into a list slot")
+        self.emit(list(s))
 
     def st_run(self, s):
         self.emit(list(s))
