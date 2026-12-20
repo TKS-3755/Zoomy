@@ -201,12 +201,29 @@ no agreement checks and no new grammar words. Handy for beginners and for old pr
             add i to total
         print total
 ```
+**Grouped commands.** One sentence may act on several variables. Each of these is read as the plain statements it stands for:
+```
+    set a, b and c to 0              (one value for every name, worked out once)
+    set a, b to 1, 2                 (one value for each name, in order)
+    set a, b to b, a                 (all values are read before any name changes: this swaps them)
+    set a, b to b, a + b             (a Fibonacci step)
+    swap a and b                     swap item 0 of scores and item 1 of scores      swap items i and j of scores
+    add 1 to a, b and c              increase a, b by 2         multiply a, b and c by 3
+    append 1, 2, 3 to scores         read a, b and c
+    Let numbers be called a, b and c and set them all to 0
+```
+Between names use a comma or `and`; between values, a comma (a boolean `and` stays a boolean `and`). Name each variable once per `set`;
+give one value for all of the names or exactly one for each. A function the values call may still read a variable the same `set` changes,
+because only the names written in the sentence are tracked. `swap` and the cyclic `set a, b to b, a` use a hidden variable
+(`__g1`, ...) that can hold any kind of value. `tests/test_group.py` checks all of it on the Python, native and WebAssembly backends.
+
 ### Statements
 ```
     (every variable below was made with Let/Create/Define first)
     set x to 3 + 4 * 2              add 5 to x       subtract 2 from x     multiply x by 3     divide x by 2
     set x to 10 and add 5 and multiply by 2    (conversational pipeline, strictly left to right -> 30)
-    divide x and y by 3             add 1 to x and y    (one action on several variables)
+    divide x and y by 3             add 1 to x, y and z   (one action on several variables)
+    set a, b and c to 0             set a, b to 1, 2      swap a and b      append 1, 2, 3 to list      read a, b and c   (grouped commands, below)
     set item 2 of list to 9         set table at "k" to 1      put 5 in table at "k"      store 5 in list at index 2
     calculate the square root of x and store the result in y              load from list at index 2 into v
     print "a", x, "b"               write "no newline"         print char 65

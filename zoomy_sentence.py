@@ -120,7 +120,7 @@ def first_word(text):
 STMT_VERBS = {"set", "add", "subtract", "multiply", "divide", "print", "write", "append", "insert", "remove", "sort", "reverse",
               "clear", "read", "delete", "store", "load", "put", "calculate", "convert", "call", "run", "wait", "finish", "fail",
               "check", "give", "stop", "skip", "show", "display", "say", "return", "continue", "increase", "decrease", "double",
-              "halve", "triple", "take", "warn", "ask", "let", "create", "define", "include", "use", "make", "ensure", "verify"}
+              "halve", "triple", "swap", "take", "warn", "ask", "let", "create", "define", "include", "use", "make", "ensure", "verify"}
 # words that may start a line and are written with a capital letter at the start of a sentence
 KEYWORDS = STMT_VERBS | {"if", "else", "otherwise", "unless", "until", "while", "repeat", "for", "routine", "action", "try", "always",
                          "when", "whenever", "provided", "only", "as", "global", "extern", "please", "first", "next", "then",

@@ -23,7 +23,7 @@ import subprocess
 import sys
 import tempfile
 
-VERSION = "8.6"
+VERSION = "8.7"
 
 # =============================================================================
 # Errors
@@ -320,6 +320,31 @@ RT_FOPEN2, RT_UNLINK2, RT_GETENV, RT_TERMSIZE = 105, 110, 115, 120          # Zo
 
 class SharedOff(int):
     """the displacement of an array that lives in the memory shared between workers (addressed from r15)"""
+
+
+
+def signed_magic(d):
+    """(M, s) so that for every 64-bit signed n and 2 <= d < 2^31:  n / d (truncated) = ((mulhi(n, M) [+ n if M < 0]) >> s) + (sign bit of that),
+    the multiply-by-reciprocal that replaces idiv (Hacker's Delight, 10-1)"""
+    two63 = 1 << 63
+    t = two63
+    anc = t - 1 - t % d
+    p = 63
+    q1, r1 = divmod(two63, anc)
+    q2, r2 = divmod(two63, d)
+    while True:
+        p += 1
+        q1, r1 = 2 * q1, 2 * r1
+        if r1 >= anc:
+            q1, r1 = q1 + 1, r1 - anc
+        q2, r2 = 2 * q2, 2 * r2
+        if r2 >= d:
+            q2, r2 = q2 + 1, r2 - d
+        delta = d - r2
+        if not (q1 < delta or (q1 == delta and r1 == 0)):
+            break
+    m = (q2 + 1) & ((1 << 64) - 1)
+    return (m - (1 << 64) if m >= two63 else m), p - 64
 
 
 def _d32(v):
@@ -853,7 +878,7 @@ class Asm:
     I_OPS = {
         "movq rcx, xmm1": b'\x66\x48\x0f\x7e\xc9', "movq rdi, xmm0": b'\x66\x48\x0f\x7e\xc7',
         "add rax, rcx": b'\x48\x01\xc8', "sub rax, rcx": b'\x48\x29\xc8', "imul rax, rcx": b'\x48\x0f\xaf\xc1',
-        "cqo": b'\x48\x99', "div rcx": b'\x48\xf7\xf1', "xor edx, edx": b'\x31\xd2', "idiv rcx": b'\x48\xf7\xf9', "neg rax": b'\x48\xf7\xd8', "not rax": b'\x48\xf7\xd0',
+        "cqo": b'\x48\x99', "imul rdx": b'\x48\xf7\xea', "div rcx": b'\x48\xf7\xf1', "xor edx, edx": b'\x31\xd2', "idiv rcx": b'\x48\xf7\xf9', "neg rax": b'\x48\xf7\xd8', "not rax": b'\x48\xf7\xd0',
         "and rax, rcx": b'\x48\x21\xc8', "or rax, rcx": b'\x48\x09\xc8', "xor rax, rcx": b'\x48\x31\xc8',
         "shl rax, cl": b'\x48\xd3\xe0', "shr rax, cl": b'\x48\xd3\xe8', "sar rax, cl": b'\x48\xd3\xf8',
         "rol rax, cl": b'\x48\xd3\xc0', "ror rax, cl": b'\x48\xd3\xc8',
@@ -1084,6 +1109,7 @@ PB_SLOT = 0          # slot 0 holds the stdin push-back byte for the runtime
 CH_SLOT = 1          # slot 1 is scratch for `print char`
 FD_SLOT = 2          # slot 2 holds the file that `read` takes input from (0 = standard input); rt_getc reads [pushback - 16]
 OUT_SLOT = 3         # slot 3 holds the file that `write the byte ... to the written file` writes to (0 = none open)
+HIDDEN_SLOTS = 4     # slots 0-3 belong to the runtime; every slot after them is a program variable and may live in a register
 
 
 class Compiler:
@@ -1153,7 +1179,7 @@ class Compiler:
 
     # -- variables ------------------------------------------------------------------
     def _check_name(self, name, node):
-        if name.startswith("__"):
+        if name.startswith("__") and not re.match(r"__g\d+$", name):        # __g1 ...: hidden variables of 'swap' and grouped 'set'
             raise ZoomyError(f"names starting with '__' are reserved ('{name}')", node.file, node.line)
 
     def var(self, name, node, write=False):
@@ -2177,6 +2203,30 @@ class AstCompiler(Compiler):
                 a.ialu("add", 2, ("reg", 0))
                 a.ialu("and", 2, ("imm", -c))
                 a.ialu("sub", 0, ("reg", 2))
+            return
+        if not os.environ.get("ZOOMY_NO_MAGICDIV"):          # any other constant: multiply by its reciprocal, not idiv (about 5 cycles, not 25-90)
+            m, sh = signed_magic(c)
+            a._mov_rr(1, 0)                                   # rcx = n
+            a.mov_ri(2, m)
+            a.i("imul rdx")                                   # rdx = high half of n * m
+            if m < 0:
+                a.ialu("add", 2, ("reg", 1))
+            if sh:
+                a.shift_ri("sar", 2, sh)
+            a._mov_rr(0, 2)
+            a.shift_ri("shr", 0, 63)
+            a.ialu("add", 2, ("reg", 0))                      # rdx = n / c, truncated toward zero
+            if divide:
+                a._mov_rr(0, 2)
+                return
+            a.imul(2, ("imm", c))
+            a._mov_rr(0, 1)
+            a.ialu("sub", 0, ("reg", 2))                      # rax = n - (n / c) * c : the remainder, sign of n
+            if op == "mod":                                   # the result takes the sign of the divisor: add c when it is negative
+                a._mov_rr(2, 0)
+                a.shift_ri("sar", 2, 63)
+                a.ialu("and", 2, ("imm", c))
+                a.ialu("add", 0, ("reg", 2))
             return
         a.mov_ri(1, c)
         a.i("cqo")
@@ -3802,7 +3852,7 @@ def allocate_registers(comp):
     comp.asm.weight_fn = lambda: (8 ** min(len(comp.loops), 3)) * (4 if (comp.cur_fn or comp.in_routine) else 1)
     comp.compile()
     asm1 = comp.asm
-    skip = set(asm1.pinned) | {comp.hidden(i) for i in range(8)}
+    skip = set(asm1.pinned) | {comp.hidden(i) for i in range(HIDDEN_SLOTS)}
     ranked = sorted(((n, d) for d, n in asm1.counts.items() if d not in skip), reverse=True)
     regs = (3, 12, 13, 14)
     fresh = AstCompiler(prog)
@@ -3818,7 +3868,7 @@ def allocate_leaf_registers(comp):
     comp.asm.weight_fn = lambda: (8 ** min(len(comp.loops), 3)) * (4 if comp.in_routine else 1)
     comp.compile()
     a1 = comp.asm
-    skip = set(a1.pinned) | {comp.hidden(i) for i in range(8)}
+    skip = set(a1.pinned) | {comp.hidden(i) for i in range(HIDDEN_SLOTS)}
     leaf_map = {}
     for fname, cnt in a1.fn_counts.items():
         if fname is None:
@@ -4284,7 +4334,11 @@ def main(argv=None):
             comp = Compiler(src)
             comp.load(nodes, os.path.dirname(os.path.abspath(src)))
         can_regs = isinstance(comp, AstCompiler) and not force_gcc and not any(st[0] == "extern" for st in comp.prog.stmts)
-        if REGS and can_regs:
+        # a program with no functions or routines has nothing for the leaf allocator to do, so its four hottest variables
+        # (loop counters, accumulators) go in registers without asking for --regs  (ZOOMY_NO_AUTOREGS=1 turns this off)
+        import zoomy_py as _zp
+        auto_regs = can_regs and not os.environ.get("ZOOMY_NO_AUTOREGS") and not any(st[0] in ("define", "routine") for st in _zp.all_stmts(comp.prog.stmts))
+        if (REGS or auto_regs) and can_regs:
             comp = allocate_registers(comp)
         elif can_regs and LEAFREGS:
             comp = allocate_leaf_registers(comp)

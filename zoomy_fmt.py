@@ -21,7 +21,7 @@ def _compile(text, filename):
         prog = zoomy_py.Program(filename)
         prog.load_text(text, filename)
         src, _ = zoomy_py.compile_python(prog)
-        src = re.sub(r"__q\d+", "__q", src)                  # the numbers of the hidden question variables count up per process
+        src = re.sub(r"__[qg]\d+", "__q", src)               # the numbers of the hidden question / swap variables count up per process
         return "ok", "\n".join(l for l in src.splitlines() if not l.startswith(("_ZLINES", "_ZNAME")))
     except zoomy_py.ZoomyError as e:
         return "error", re.sub(r"\bline \d+|:\d+:", "", str(e))

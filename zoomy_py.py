@@ -6,6 +6,7 @@ zoomy.py uses this module for every program that needs more than the native numb
 (text, lists, tables, functions, loops, files, Python libraries, ...). The output is one standalone
 Python file (zoomy_runtime.py is copied into it), so compiled programs need only Python 3.8+.
 """
+import copy
 import itertools
 import os
 import re
@@ -1142,7 +1143,22 @@ def split_declarations(stmt):
         out.append(stmt[a:c - 5].strip().rstrip(",").rstrip())
         a = c
     out.append(stmt[a:].strip())
-    return out
+    return _them_all(out)
+
+
+_THEM = re.compile(r"(?i)^set\s+(?:them\s+all|all\s+of\s+them|each\s+of\s+them|them|all|each)\s+to\b")
+
+
+def _them_all(parts):
+    """'Let numbers be called a, b and c and set them all to 0'  ->  '... and set a, b and c to 0'"""
+    if len(parts) < 2 or not _PLURAL_DECL.match(parts[0]):
+        return parts
+    m = re.search(r"(?i)\b(?:called|named|as|for)\s+(.+?)(?:,?\s+with\s+.+)?$", parts[0])
+    names = [n for n in re.split(r"\s*,\s*(?:and\s+)?|\s+and\s+", m.group(1).strip()) if n] if m else []
+    if len(names) < 2:
+        return parts
+    joined = ", ".join(names[:-1]) + " and " + names[-1]
+    return [parts[0]] + [_THEM.sub("set " + joined + " to", x, count=1) for x in parts[1:]]
 
 
 def parse_blocks(text, filename, trace=None):
@@ -2163,17 +2179,10 @@ class Front:
             return r
         if w == "set" and nxt[0] == "word":
             p.i += 1
-            target = self.place(p, line)
-            p.expect_word("to")
-            val = p.parse_or()
-            if not self.simply and p.is_op(","):                       # set the scores to 70, 85, 90
-                items = [val]
-                while p.accept_op(","):
-                    items.append(p.parse_or())
-                val = ["list", items, "bare"]
-                self.features.add("list")
-            p.expect_end()
-            return ["set", line, target, val]
+            out = self.set_group(p, line)
+            return out if len(out) != 1 else out[0]
+        if w == "swap" and nxt[0] != "eof":
+            return self.swap_stmt(p, line)
         if w in ("add", "subtract") and nxt[0] != "eof":
             p.i += 1
             val = p.parse_or()
@@ -2368,9 +2377,10 @@ class Front:
                     return ["read", line, kind, target]
             if (p.is_word("char") or p.is_word("byte")) and p.peek(1)[0] == "word":
                 raise self.err(line, "write 'read the next byte into c' or 'read the next character into c' (tools/migrate.py converts old programs)")
-            target = self.place(p, line)
+            targets = self.targets(p, line)                          # read a, b and c
             p.expect_end()
-            return ["read", line, kind, target]
+            reads = [["read", line, kind, t] for t in targets]
+            return reads if len(reads) > 1 else reads[0]
         if w == "tell" and p.is_word("me", 1) and p.is_word("a", 2) and p.is_word("story", 3):
             p.i += 4
             p.expect_end()
@@ -2415,10 +2425,15 @@ class Front:
                 p.expect_end()
                 self.features.add("file")
                 return ["writefile", line, "a", val, path]
+            vals = [val]
+            while p.accept_op(","):                                   # append 1, 2, 3 to scores
+                vals.append(p.parse_or())
             p.expect_word("to")
             target = p.parse_postfix()
             p.expect_end()
-            return ["append", line, val, target]
+            if len(vals) > 1:
+                self.features.add("multi")
+            return [["append", line, v, copy.deepcopy(target)] for v in vals] if len(vals) > 1 else ["append", line, val, target]
         if w == "insert" and nxt[0] != "eof":
             p.i += 1
             self.features.add("list")
@@ -2636,6 +2651,16 @@ class Front:
         t = toks[k + 1]
         if t[0] != "word" or t[1] in ARITH_VERBS | {"by", "to", "from"}:
             return False
+        depth = 0                                             # 'set a and b to 7': still inside the list of names, no 'to' yet
+        for kind, v, _ in toks[:k]:
+            if kind == "op" and v in "([":
+                depth += 1
+            elif kind == "op" and v in ")]":
+                depth -= 1
+            elif kind == "word" and v == "to" and depth == 0:
+                break
+        else:
+            return False
         cp = Parser(toks[k + 1:], self.file, line, self.features, self.structural, self.simply)
         try:
             self.place(cp, line, decl_ok=False)
@@ -2644,23 +2669,118 @@ class Front:
         return cp.is_word("to")
 
     def targets(self, p, line):
+        """A, B and C   /   A and B   /   A, B, C   (one action on several places)"""
         places = [self.place(p, line, decl_ok=False)]
-        while p.is_word("and") and p.peek(1)[0] == "word" and p.peek(1)[1] not in ARITH_VERBS | {"by", "to", "from"}:
+        while (p.is_word("and") or p.is_op(",")) and p.peek(1)[0] == "word" and p.peek(1)[1] not in ARITH_VERBS | {"by", "to", "from"}:
             p.i += 1
             places.append(self.place(p, line, decl_ok=False))
             self.features.add("multi")
         return places
+
+    # -- grouped assignment:  set a, b and c to 0   /   set a, b to 1, 2   /   swap a and b -------------------
+    @staticmethod
+    def _as_value(place):
+        return ["var", place[1]] if place[0] == "decl" else copy.deepcopy(place)
+
+    @staticmethod
+    def _base_name(place):
+        while place[0] in ("index", "attr"):
+            place = place[1]
+        return place[1] if place[0] in ("var", "decl") else None
+
+    @staticmethod
+    def _names_read(expr):
+        found = set()
+        walk(expr, lambda x: found.add(x[1]) if isinstance(x, list) and len(x) > 1 and x[0] == "var" else None)
+        return found
+
+    def _hidden(self, line, value):
+        """a hidden variable holding VALUE -> (statement that makes it, expression that reads it)"""
+        hid = f"__g{next(_QN)}"                                    # compiler-made: users cannot write names starting with __
+        return ["set", line, ["decl", hid, None, "simply"], value], ["var", hid]
+
+    def set_group(self, p, line, bare_list=True):
+        """after 'set':  PLACES to VALUES  ->  [statements].
+        One value goes to every place, evaluated once (the first place takes it, the others copy it).
+        Several values are matched to the places in order, as if all were read first: set a, b to b, a swaps them."""
+        places = [self.place(p, line)]
+        while (p.is_op(",") or p.is_word("and")) and p.peek(1)[0] == "word" and p.peek(1)[1] not in ARITH_VERBS | {"by", "to", "from"}:
+            p.i += 1
+            places.append(self.place(p, line))
+        p.expect_word("to")
+        val = p.parse_or()
+        if len(places) == 1:
+            if bare_list and not self.simply and p.is_op(","):                # set the scores to 70, 85, 90
+                items = [val]
+                while p.accept_op(","):
+                    items.append(p.parse_or())
+                val = ["list", items, "bare"]
+                self.features.add("list")
+            p.expect_end()
+            return [["set", line, places[0], val]]
+        vals = [val]
+        while p.accept_op(","):
+            vals.append(p.parse_or())
+        p.expect_end()
+        self.features.add("multi")
+        names = [self._base_name(t) for t in places if t[0] in ("var", "decl")]
+        if len(set(names)) != len(names):
+            dup = next(n for n in names if names.count(n) > 1)
+            raise self.err(line, f"'{dup}' is named twice in one 'set': name each variable once")
+        if len(vals) == 1:                                                    # set a, b and c to 0
+            out = [["set", line, places[0], val]]
+            out += [["set", line, t, self._as_value(places[0])] for t in places[1:]]
+            return out
+        if len(vals) != len(places):
+            raise self.err(line, f"{len(places)} names but {len(vals)} values: give one value for all of them, or one value for each")
+        reads = [self._names_read(v) for v in vals]
+        writes = [self._base_name(t) for t in places]
+        todo, out = list(range(len(places))), []
+        while todo:                                                           # an assignment may go once nobody left reads its target
+            for i in todo:
+                if not any(writes[i] in reads[j] for j in todo if j != i):
+                    out.append(["set", line, places[i], vals[i]])
+                    todo.remove(i)
+                    break
+            else:
+                break
+        if todo:                                                              # a cycle (a swap): read the values into hidden variables first
+            temps = {i: self._hidden(line, vals[i]) for i in todo}
+            out += [temps[i][0] for i in todo]
+            out += [["set", line, places[i], temps[i][1]] for i in todo]
+        return out
+
+    def swap_stmt(self, p, line):
+        """swap A and B   /   swap A with B   /   swap items I and J of LIST"""
+        p.i += 1
+        p.accept_words("the")
+        if p.is_word("items"):
+            p.i += 1
+            i = p.parse_add()
+            p.expect_word("and")
+            j = p.parse_add()
+            p.expect_word("of")
+            arr = p.parse_postfix()
+            p.expect_end()
+            a, b = ["index", arr, i], ["index", copy.deepcopy(arr), j]
+        else:
+            a = self.place(p, line)
+            if not (p.accept_words("and") or p.accept_words("with") or p.accept_op(",")):
+                raise self.err(line, "say what to swap it with: 'swap a and b' (or 'swap items 1 and 2 of scores')")
+            b = self.place(p, line)
+            p.expect_end()
+        self.features.add("multi")
+        first, ref = self._hidden(line, self._as_value(a))
+        return [first, ["set", line, a, self._as_value(b)], ["set", line, b, ref]]
 
     def clause(self, p, line, subject, first):
         verb = p.peek()[1]
         p.i += 1
         stmts = []
         if verb == "set":
-            target = self.place(p, line)
-            p.expect_word("to")
-            val = p.parse_or()
-            p.expect_end()
-            return [["set", line, target, val]], (["var", target[1]] if target[0] == "decl" else target)
+            sets = self.set_group(p, line, bare_list=False)
+            target = sets[0][2]
+            return sets, (["var", target[1]] if target[0] == "decl" else target) if len(sets) == 1 else None
         opname = {"add": "add", "subtract": "sub", "multiply": "mul", "divide": "div"}[verb]
         joiner = {"add": "to", "subtract": "from"}.get(verb)
         if joiner:                                            # add VALUE [to TARGETS]

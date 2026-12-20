@@ -11,7 +11,7 @@ import zoomy_py
 
 WORDS = ["set", "add", "subtract", "multiply", "divide", "print", "write", "append", "insert", "remove", "sort", "reverse",
          "clear", "read", "delete", "store", "show", "display", "say", "return", "continue", "increase", "decrease", "double",
-         "halve", "give", "stop", "skip", "finish", "define", "repeat", "while", "until", "for", "each", "from", "otherwise",
+         "halve", "swap", "give", "stop", "skip", "finish", "define", "repeat", "while", "until", "for", "each", "from", "otherwise",
          "else", "unless", "if", "then", "times", "with", "back", "called", "named", "slots", "into", "than", "equal", "greater",
          "less", "global", "include", "make", "create", "let", "check", "ask", "wait", "call", "to", "by", "in"]
 LITTLE = ["to", "by", "from", "in", "with", "as", "times", "then", "and", "the", "is", "of", "called", "named", "back"]
@@ -116,8 +116,8 @@ def hint(path_or_text, err, is_text=False):
             filename = path_or_text
         if getattr(err, "file", None) and os.path.abspath(err.file) != os.path.abspath(filename):
             return ""                                    # the error is in an included file
-        if "Did you mean" in str(err):
-            return ""
+        if "Did you mean" in str(err) or re.search(r"names but \d+ values|is named twice in one 'set'|say what to swap it with", str(err)):
+            return ""                                    # these messages already say how to fix the line
         s = suggest(text, filename, err)
         return f"        Did you mean this sentence: {s}" if s else ""
     except Exception:

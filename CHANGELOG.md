@@ -4,6 +4,28 @@ The Zoomy version is `VERSION` in `zoomy.py` (`python3 zoomy.py --version`) and 
 
 The chess engine APEX-Z has its own repository and version since 7.2 ([github.com/TKS-3755/Apex-Z](https://github.com/TKS-3755/Apex-Z)); its history up to 7.2 stays below.
 
+## Zoomy 8.7 (2026-12-20)
+
+Grouped commands, and faster native code. Programs compile to the same results as before.
+
+**Grouped commands** (one sentence, several things; every form below is rewritten into plain statements, so it stays native and works on all three backends):
+
+* `set a, b and c to 0`: one value for every name, worked out once (`set a, b to random between 1 and 6` gives both the same number).
+* `set a, b to 1, 2`: one value for each name, all read before any is changed, so `set a, b to b, a` swaps and `set a, b to b, a + b` is a Fibonacci step. Values that need an order get one; a cycle uses a hidden variable.
+* `swap a and b`, `swap a with b`, `swap item 0 of scores and item 1 of scores`, `swap items i and j of scores` (also `swap ... if ...`).
+* `add 1 to a, b and c`, `increase a, b by 2`, `multiply a, b and c by 3`: commas work as well as `and` between the names.
+* `append 1, 2, 3 to scores`; `read a, b and c`.
+* `Let numbers be called a, b and c and set them all to 0` (also `each of them`, `all of them`).
+* Mixing with the older forms still works: `set a, b to 1, 2 and c to 3`.
+* New errors: a name twice in one `set`, a different number of names and values, `swap` with nothing to swap with. `tests/test_group.py` checks every form on the Python, native and WebAssembly backends (a bubble sort with `swap` included).
+* `fmt` accepts the hidden `__g` variables the group forms make.
+
+**Faster native code** (integer mode):
+
+* Division by a constant is a multiply by its reciprocal instead of `idiv`: `n / 7`, `n mod 1000003`, `remainder of n divided by 641` (any constant from 3 to 2^31, powers of two were already shifts). `ZOOMY_NO_MAGICDIV=1` turns it off. Checked against the hardware divide for 25 constants and random and edge values on every build (`tests/test_magicdiv.py`, plus 83 000 comparisons by hand): 1.4x on a loop whose body is a `mod`.
+* A program with no functions or routines keeps its four hottest variables in registers without `--regs` (`ZOOMY_NO_AUTOREGS=1` turns it off): 3.6x on a plain counting loop. Programs with functions keep the leaf-function allocation. `tests/test_autoregs.py` builds crafted programs and every native example both ways and compares the output.
+* Fix: with `--regs`, the first four program variables were never eligible for a register (the check protected 8 runtime slots; the runtime owns 4).
+
 ## Zoomy 8.6 (2026-12-18)
 
 Native and WebAssembly backends can now do what a real program needs, so a large game can run without the Python backend.
