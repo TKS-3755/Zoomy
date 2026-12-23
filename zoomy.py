@@ -23,7 +23,7 @@ import subprocess
 import sys
 import tempfile
 
-VERSION = "8.7"
+VERSION = "8.8"
 
 # =============================================================================
 # Errors
@@ -2051,6 +2051,8 @@ class AstCompiler(Compiler):
             return self.load_to(0, o)
         if k == "num":
             a.mov_rax_imm64(int(e[1]) & self.M64)
+        elif k == "_rax":
+            pass                                                 # the value is already in rax (see store_elem_r)
         elif k == "neg":
             self.exr(e[1])
             a.neg_r(0)
@@ -2111,6 +2113,42 @@ class AstCompiler(Compiler):
             self.ex_int_x(e)
             a.movq_rax_x0()
 
+    def elem_rcx_ok(self, name, key):
+        """can load_elem_rcx take this item?  (a plain key that is a variable or lies inside the array)"""
+        o = self.opnd(key)
+        if o is None:
+            return False
+        base, size = self.array(name, self.node)
+        return o[0] == "var" or self.const_slot(key, base, size) is not None
+
+    def load_elem_rcx(self, name, key):
+        """rcx = name[key] for a constant or variable key, without touching rax (rdx holds a key that lives in memory); False if the key is anything else"""
+        a = self.asm
+        o = self.opnd(key)
+        if o is None:
+            return False
+        base, size = self.array(name, self.node)
+        d = self.const_slot(key, base, size)
+        if d is not None:
+            a.mem_load(1, d)
+            return True
+        if o[0] != "var":
+            return False
+        s = a.src(o[1])
+        if s[0] == "reg":                                      # the same check as key_to_rax, once per register
+            if a.chk.get(s[1], 1 << 62) > size:
+                a.cmp_r_imm(s[1], size)
+                a.jump_rt("jae", RT_INDEX_ERR)
+                a.chk[s[1]] = size
+            a.ixr = s[1]
+        else:
+            a.get(2, o[1])
+            a.cmp_r_imm(2, size)
+            a.jump_rt("jae", RT_INDEX_ERR)
+            a.ixr = 2
+        a.idx_load(1, base)
+        return True
+
     def two_r(self, l, r):
         """rax = l, rcx = r  (l is worked out first, like the Python backend)"""
         a = self.asm
@@ -2118,6 +2156,15 @@ class AstCompiler(Compiler):
         if o is not None:
             self.exr(l)
             self.load_to(1, o)
+            return
+        if r[0] == "index" and r[1][0] == "var" and self.opnd(r[2]) is not None and not os.environ.get("ZOOMY_NO_DIRECTLOAD"):
+            self.exr(l)                                          # an item with a plain index: load it into rcx, no push and pop
+            if self.load_elem_rcx(r[1][1], r[2]):
+                return
+            a.push_r(0)                                          # (not possible after all: the generic way, l is already in rax)
+            self.exr(r)
+            a._mov_rr(1, 0)
+            a.pop_r(0)
             return
         lo = self.opnd(l)
         if lo is not None and not self.has_call(r):          # a variable or constant has no side effects: read it last
@@ -2336,6 +2383,29 @@ class AstCompiler(Compiler):
                 return a.idx_store(base, s[1])
             self.load_to(1, vo)
             return a.idx_store(base, 1)
+        if (self.opnd(key) is None and value[0] in ("bitop", "bin") and len(value) > 3 and value[2] == ["index", ["var", name], key]
+                and not self.has_call(key) and not os.environ.get("ZOOMY_NO_RMW")):
+            # item K of A = (item K of A) op V, as in 'bitwise xor item (piece + 6) of boards with bit': the key is worked out and checked once
+            self.exr(key)
+            a.cmp_rax_imm(size)
+            a.jump_rt("jae", RT_INDEX_ERR)
+            a.push_r(0)
+            a.idx_load(0, base)
+            self.exr([value[0], value[1], ["_rax"], value[3]])
+            a._mov_rr(1, 0)
+            a.pop_r(2)
+            a.ixr = 2
+            a.idx_store(base, 1)
+            return
+        if (self.opnd(key) is None and value[0] == "index" and value[1][0] == "var" and self.opnd(value[2]) is not None
+                and self.elem_rcx_ok(value[1][1], value[2]) and not os.environ.get("ZOOMY_NO_DIRECTLOAD")):
+            # item (expression) of A = item plain-key of B: the item goes straight into rcx, the worked-out key waits in rax
+            self.exr(key)
+            a.cmp_rax_imm(size)
+            a.jump_rt("jae", RT_INDEX_ERR)
+            self.load_elem_rcx(value[1][1], value[2])
+            a.idx_store(base, 1)
+            return
         if self.opnd(key) is not None:                        # a plain index has no side effects: value first, then the index
             self.exr(value)
             a._mov_rr(1, 0)
