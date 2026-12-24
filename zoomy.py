@@ -126,7 +126,7 @@ def strip_comment(line):
         elif c == '"':
             in_str = True
         elif c == "'":
-            m = _CHR_RE.match(line, i) if "_CHR_RE" in globals() else CHR_RE.match(line, i)
+            m = _CHR_RE.match(line, i)
             if m:
                 i = m.end() - 1
         elif c in " \t":
@@ -405,7 +405,7 @@ class Asm:
     for _i in range(8, 16):
         for _p in ("", "d", "w", "b"):
             _ALIAS[f"r{_i}{_p}"] = f"r{_i}"
-    _NOWRITE = {"cmp", "test", "push", "nop", "jmp_", "ucomisd", "comisd"}
+    _NOWRITE = {"cmp", "test", "push", "nop", "ucomisd", "comisd"}
 
     def _raw(self, line):
         self.text.append(line)
@@ -423,8 +423,6 @@ class Asm:
         if op in ("jmp", "call", "ret", "syscall", "rep", "idiv", "div", "mul", "imul", "cqo", "cdq", "xchg", "xadd", "cmpxchg", "leave") or op.startswith(".") or len(parts) == 1:
             chk.clear()
             return
-        if op == "imul" and "," in parts[1]:
-            pass
         dest = parts[1].split(",", 1)[0].strip()
         if dest.startswith("[") or "ptr" in dest:
             return
@@ -3721,7 +3719,6 @@ class AstCompiler(Compiler):
         """The Python backend works out everything one print writes before writing any of it, so an error (or a function that
         prints) inside the statement never leaves half a line behind.  Do the same: when a risky value is involved,
         evaluate every value first, in order, then write."""
-        a = self.asm
         if any(self._risky(p) for e in seg for p in (e[1] if e[0] == "str" else [e]) if not isinstance(p, str)):
             new = []
             for e in seg:
@@ -4304,7 +4301,7 @@ def main(argv=None):
             try:
                 UNROLL = int(arg.split("=", 1)[1]) if "=" in arg else 16
             except ValueError:
-                print(f"[Error] --unroll=N needs a whole number, like --unroll=16")
+                print("[Error] --unroll=N needs a whole number, like --unroll=16")
                 return 1
         elif arg == "--heap-slots" or arg.startswith("--heap-slots="):
             val = arg.split("=", 1)[1] if "=" in arg else (argv[i + 1] if i + 1 < len(argv) else "")

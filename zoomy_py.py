@@ -94,7 +94,7 @@ def strip_comment(line):
         elif c == '"':
             in_str = True
         elif c == "'":
-            m = _CHR_RE.match(line, i) if "_CHR_RE" in globals() else CHR_RE.match(line, i)
+            m = CHR_RE.match(line, i)
             if m:
                 i = m.end() - 1
         elif c in " \t":
