@@ -10,6 +10,7 @@ Tighter code for array updates. Programs compile to the same results as before.
 
 * `set item K of A to item K of A <op> V` (xor, or, and, add, and so on) with a computed key `K` now works out `K` once, checks it once and reads and writes the element through the same address, instead of twice. A computed key on the right of an operator (`x + item (i * 8 + j) of table`) is loaded straight into `rcx` without going through the stack. `ZOOMY_NO_RMW=1` and `ZOOMY_NO_DIRECTLOAD=1` turn them off.
 * Out-of-range keys still stop with the same error. `tests/test_rmw.py` builds each shape both ways and compares output and errors.
+* Fixes found by an outside review: building with a custom `--heap-slots` or `ZOOMY_GC_STRESS=1` no longer leaves temporary library files behind (they are removed at exit). `include X as m` stops with a clear error when the library has a top-level name that is also a plain word of the language (`result`, `number`, `print`, ...), instead of silently renaming it inside sentences. Dead code removed in `lex`, `compile_python` and `zoomy_heap.py`. `tests/test_hygiene.py` covers both.
 * Measured on APEX-Z: 3.5 % fewer executed instructions (callgrind, 3 positions of 30 000 nodes), searches identical (nodes, score, best move) to 8.6 and 8.7. Wall-clock time moves by less than this machine's 3 to 9 % noise, so the claim is instructions, not seconds.
 
 ## Zoomy 8.7 (2026-12-20)

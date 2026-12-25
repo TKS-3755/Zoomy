@@ -198,7 +198,7 @@ def lex(s, err, pos=None):
                 raise err(f"a number cannot be followed by letters ('{mh.group(0)}{s[i]}...')")
             continue
         m = NUM_RE.match(s, i)
-        if m and not (c == '.' and toks and toks[-1][0] in ("word", "op") and toks[-1][1] in (")", "]") and False):
+        if m:
             if c == '.' and toks and (toks[-1][0] == "word" or toks[-1][1] in (")", "]")) and not sp:
                 pass                                   # attribute access like x.y handled below
             else:
@@ -2943,6 +2943,10 @@ def _map_code(text, fn_code):
     return "".join(out)
 
 
+_SYNTAX_WORDS = {"print", "set", "to", "add", "write", "result", "number", "numbers", "text", "texts", "list", "lists", "table", "tables", "flag", "flags",
+                                 "called", "item", "items", "first", "last", "store", "the", "each", "into", "from", "with", "then"}
+
+
 def rename_words(text, mapping):
     """whole-word renames of names in code (not in comments written as lines of their own, not in text literals)"""
     if not mapping:
@@ -3132,6 +3136,10 @@ class Program:
             text = f.read()
         if alias:                                    # Zoomy 8: `include X as m` - the file's own names become m_name, used as `m's name`
             names = top_level_names(text, found)
+            clash = sorted(n for n in names if n.lower() in _SYNTAX_WORDS)
+            if clash:
+                raise ZoomyError(f"'{clash[0]}' is also a word of the language, so 'include ... as {alias}' cannot rename it safely: "
+                                 f"give it another name in {os.path.basename(found)}, or include the file without 'as'", path, line)
             text = rename_words(text, {n: f"{alias}_{n}" for n in names})
         return self._load_text(text, found, os.path.dirname(found))
 
@@ -3550,7 +3558,7 @@ class Program:
             elif k == "calc":
                 ok = s[3][0] == "var" and self._nx(s[2])
             elif k == "convert":
-                ok = s[4][0] == "var" and (s[2] == "number" or True) and self._nx(s[3])
+                ok = s[4][0] == "var" and self._nx(s[3])
             elif k == "alloc":
                 ok = s[2] in self.n_arrays
             elif k == "store":
@@ -4500,15 +4508,8 @@ def compile_python(prog, warn=lambda m: None):
     if getattr(prog, "ints", False):
         lines.append("_zset_ints(True)" if getattr(prog, "uns", False) else "_zset_ints(False, True)" if getattr(prog, "big", False) else "_zset_ints()")
     lines.append(f"_ZNAME = {os.path.basename(prog.file)!r}")
-    lines.append("try:")
     zmap = {}
-    # the ZLINES literal is on one line; reserve its position first
-    zline_index = len(lines)
-    lines.append("")
-    # (the try: above is closed by the except below; ZLINES is defined before it, so move it)
-    lines.pop()
-    lines.pop()
-    lines.append("_ZLINES = {}")
+    lines.append("_ZLINES = {}")            # replaced by the real line table below, once the body is known
     lines.append("try:")
     for text, zl in body:
         lines.append(text)

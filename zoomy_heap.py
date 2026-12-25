@@ -103,6 +103,20 @@ def _lib_stmt(s):
 
 
 _LIB = None
+_TEMPS = []
+
+
+def _temp_library(text):
+    """a modified copy of the library file; deleted when the compiler exits"""
+    import atexit
+    import tempfile
+    tmp = tempfile.NamedTemporaryFile("w", suffix=".zmy", delete=False, encoding="utf-8")
+    tmp.write(text)
+    tmp.close()
+    _TEMPS.append(tmp.name)
+    if len(_TEMPS) == 1:
+        atexit.register(lambda: [os.path.exists(p) and os.remove(p) for p in _TEMPS])
+    return tmp.name
 
 
 def library():
@@ -110,24 +124,16 @@ def library():
     if _LIB is None:
         path = LIB_FILE
         if heap_slots() != DEFAULT_HEAP_SLOTS:        # ZOOMY_HEAP_SLOTS=N or --heap-slots N: a smaller or bigger native heap
-            import tempfile
             text = open(path, encoding="utf-8").read()
             text = text.replace(f"{DEFAULT_HEAP_SLOTS} slots", f"{heap_slots()} slots")
             text = text.replace("99999990", str(heap_slots() - 10))
             text = text.replace("if i is below 24000000:\n            set i to 24000000", f"if i is below {gc_start()}:\n            set i to {gc_start()}")
-            tmp = tempfile.NamedTemporaryFile("w", suffix=".zmy", delete=False, encoding="utf-8")
-            tmp.write(text)
-            tmp.close()
-            path = tmp.name
+            path = _temp_library(text)
         if os.environ.get("ZOOMY_GC_STRESS"):         # tests: collect at every safe point
-            import tempfile
             text = open(path, encoding="utf-8").read()
             text = text.replace(f"if i is below {gc_start()}:\n            set i to {gc_start()}", "if i is below 0:\n            set i to 0")
             text = text.replace("if i is below 24000000:\n            set i to 24000000", "if i is below 0:\n            set i to 0")
-            tmp = tempfile.NamedTemporaryFile("w", suffix=".zmy", delete=False, encoding="utf-8")
-            tmp.write(text)
-            tmp.close()
-            path = tmp.name
+            path = _temp_library(text)
         lib = zoomy_py.load_program(path)
         stmts = [copy.deepcopy(s) for s in lib.stmts]
         for s in stmts:
@@ -183,8 +189,6 @@ class Lower:
     def setv(self, name, t):
         self.seen.add(name)
         if t is None:
-            return
-        if t == F and False:
             return
         old = self.env.get(name)
         new = _join(old, t)
@@ -1012,7 +1016,6 @@ class Lower:
             self.emit(self.S("set", ["var", n], call("llen", ["var", h])))
             elem = call("lget", ["var", h], ["var", i])
         else:
-            copy_it = self.mutates(s[4]) or s[3][0] != "var"
             self.emit(self.S("set", ["var", h], call("lcopy", x) if self.mutates(s[4]) else x))
             self.emit(self.S("set", ["var", n], call("llen", ["var", h])))
             elem = call("lget", ["var", h], ["var", i])
