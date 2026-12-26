@@ -14,7 +14,7 @@ def check(label, ok, why=""):
         print("   ", why[-500:])
 
 
-SRC = "from now on, use integers instead of floats\nLet numbers be called w and i\nread the waiting input into w\nprint w\nset i to 0\nwhile w is 0 and i is less than 400000000:\n    add 1 to i\n    read the waiting input into w\nprint w\nread the next byte into i\nread the waiting input into w\nprint w\n"
+SRC = "from now on, use integers instead of floats\nLet numbers be called w and i\nread the waiting input into w\nprint w\nset i to 0\nwhile w is 0 and i is less than 400000000:\n    add 1 to i\n    read the waiting input into w\nprint w\nread the next byte into i\nset w to 0\nset i to 0\nwhile w is 0 and i is less than 400000000:\n    add 1 to i\n    read the waiting input into w\nprint w\n"
 with tempfile.TemporaryDirectory() as tmp:
     src = os.path.join(tmp, "p.zmy")
     open(src, "w").write(SRC)
@@ -27,6 +27,7 @@ with tempfile.TemporaryDirectory() as tmp:
         time.sleep(0.3)
         p.stdin.write("x")
         p.stdin.flush()
+        time.sleep(0.3)
         p.stdin.close()
         o = p.communicate()[0].split()
         # the first answer is 0 or 1 (a race with the writer); after the byte arrived it is 1; at the end of the input (EOF) it is 1
