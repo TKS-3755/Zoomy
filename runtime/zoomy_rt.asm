@@ -28,6 +28,7 @@
 ;     +105 rt_fopen2        rsi = &first slot of the name, ecx = 1 if the slots are doubles (0 = 64-bit integers), edx = open flags -> rax = fd or -errno (mode 0644)
 ;     +110 rt_unlink2       rsi = &first slot of the name, ecx = 1 if doubles -> rax = unlink() result
 ;     +115 rt_getenv        rsi = &name slots, rdi = &destination slots, ecx = 1 if doubles, rdx = envp, r8 = destination size in slots -> rax = value length
+;     +125 rt_input_ready   -> rax = 1 when a byte of standard input can be read now without waiting (or the input has ended), else 0
 ;     +120 rt_termsize      -> rax = columns, rdx = rows (0 and 0 when neither standard output nor input is a terminal)
 ;     +80  rt_clock         -> rax = milliseconds on the monotonic clock
 ;     +65  rt_isqrt         rax = x -> rax = floor(sqrt(x)) (0 for x <= 0)
@@ -67,6 +68,7 @@ entry_table:
     jmp near rt_unlink2         ; +110
     jmp near rt_getenv          ; +115
     jmp near rt_termsize        ; +120
+    jmp near rt_input_ready     ; +125
 
 ; -----------------------------------------------------------------------------
 ; rt_print_f64 : print the double in xmm0 to stdout
@@ -958,6 +960,30 @@ rt_getenv:
 .zd:
     mov rax, r9
     add rsp, 272
+    ret
+
+rt_input_ready:
+    cmp qword [rdi], -1             ; a pushed-back byte counts as waiting input
+    jne .yes
+    sub rsp, 16
+    mov dword [rsp], 0              ; struct pollfd { fd = 0, events = POLLIN, revents }
+    mov word [rsp+4], 1
+    mov word [rsp+6], 0
+    mov eax, 7                      ; poll(&pfd, 1, 0)
+    mov rdi, rsp
+    mov esi, 1
+    xor edx, edx
+    syscall
+    xor ecx, ecx
+    test rax, rax
+    jle .no
+    mov ecx, 1
+.no:
+    add rsp, 16
+    mov rax, rcx
+    ret
+.yes:
+    mov eax, 1
     ret
 
 rt_termsize:

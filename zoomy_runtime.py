@@ -1185,6 +1185,18 @@ def _zcores():
     return max(1, n) if _ZINTS else float(max(1, n))
 
 
+def _zinput():
+    import select
+    if _zin.pb != -1:
+        return 1 if _ZINTS else 1.0
+    try:
+        r = select.select([0], [], [], 0)[0]
+    except Exception:
+        r = []
+    n = 1 if r else 0
+    return n if _ZINTS else float(n)
+
+
 def _zclock():
     import time
     ms = time.monotonic_ns() // 1000000

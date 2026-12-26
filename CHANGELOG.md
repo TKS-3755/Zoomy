@@ -4,13 +4,20 @@ The Zoomy version is `VERSION` in `zoomy.py` (`python3 zoomy.py --version`) and 
 
 The chess engine APEX-Z has its own repository and version since 7.2 ([github.com/TKS-3755/Apex-Z](https://github.com/TKS-3755/Apex-Z)); its history up to 7.2 stays below.
 
+## Zoomy 8.9 (2026-12-26)
+
+One new statement, for programs that must keep listening while they work (a UCI chess engine that has to hear `stop`).
+
+* `read the waiting input into n` gives 1 when a byte of standard input can be read right now without waiting, or when the input has ended, and 0 otherwise. Native: `poll` with a zero timeout (runtime entry +125); Python: `select`; WebAssembly: always 0. `tests/test_waiting_input.py` covers it.
+* APEX-Z uses it for `go infinite` / `go ponder` and `stop` (see its changelog).
+* Fixes from an outside review (formerly listed under 8.8): building with a custom `--heap-slots` or `ZOOMY_GC_STRESS=1` no longer leaves temporary library files behind; `include X as m` stops with a clear error when the library has a top-level name that is also a plain word of the language; dead code removed in `lex`, `compile_python` and `zoomy_heap.py`.
+
 ## Zoomy 8.8 (2026-12-23)
 
 Tighter code for array updates. Programs compile to the same results as before.
 
 * `set item K of A to item K of A <op> V` (xor, or, and, add, and so on) with a computed key `K` now works out `K` once, checks it once and reads and writes the element through the same address, instead of twice. A computed key on the right of an operator (`x + item (i * 8 + j) of table`) is loaded straight into `rcx` without going through the stack. `ZOOMY_NO_RMW=1` and `ZOOMY_NO_DIRECTLOAD=1` turn them off.
 * Out-of-range keys still stop with the same error. `tests/test_rmw.py` builds each shape both ways and compares output and errors.
-* Fixes found by an outside review: building with a custom `--heap-slots` or `ZOOMY_GC_STRESS=1` no longer leaves temporary library files behind (they are removed at exit). `include X as m` stops with a clear error when the library has a top-level name that is also a plain word of the language (`result`, `number`, `print`, ...), instead of silently renaming it inside sentences. Dead code removed in `lex`, `compile_python` and `zoomy_heap.py`. `tests/test_hygiene.py` covers both.
 * Measured on APEX-Z: 3.5 % fewer executed instructions (callgrind, 3 positions of 30 000 nodes), searches identical (nodes, score, best move) to 8.6 and 8.7. Wall-clock time moves by less than this machine's 3 to 9 % noise, so the claim is instructions, not seconds.
 
 ## Zoomy 8.7 (2026-12-20)

@@ -2360,6 +2360,12 @@ class Front:
                 target = self.place(p, line)
                 p.expect_end()
                 return ["clock", line, target, "cores"]
+            if p.is_word("the") and p.is_word("waiting", 1) and p.is_word("input", 2) and p.is_word("into", 3):
+                # read the waiting input into n : 1 when a byte of standard input can be read right now without waiting, else 0
+                p.i += 4
+                target = self.place(p, line)
+                p.expect_end()
+                return ["clock", line, target, "input"]
             if p.is_word("line") and p.is_word("into", 1):
                 p.i += 2
                 target = self.place(p, line)
@@ -4252,7 +4258,7 @@ class Gen:
             self.assign(s[4], call)
 
     def s_clock(self, s):
-        self.assign(s[2], "_zcores()" if len(s) > 3 else "_zclock()")
+        self.assign(s[2], ("_zinput()" if s[3] == "input" else "_zcores()") if len(s) > 3 else "_zclock()")
 
     def s_workers(self, s):
         # the Python backend has one worker: this program is worker 0

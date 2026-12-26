@@ -33,6 +33,7 @@ CHECKS = [
     ("multi-variable declarations", ["tests/test_multidecl.py"], ZERO, {}, SAME),
     ("array items: one key check, direct loads", ["tests/test_rmw.py"], ZERO, {}, SAME),
     ("hygiene: temp files cleaned, alias clashes refused", ["tests/test_hygiene.py"], ZERO, {}, SAME),
+    ("read the waiting input", ["tests/test_waiting_input.py"], ZERO, {}, SAME),
     ("auto register allocation (same output on and off)", ["tests/test_autoregs.py"], ZERO, {}, SAME),
     ("division by a constant (multiply by the reciprocal)", ["tests/test_magicdiv.py"], ZERO, {}, SAME),
     ("grouped commands (set a, b to 1, 2; swap; ...)", ["tests/test_group.py"], ZERO, {}, SAME),

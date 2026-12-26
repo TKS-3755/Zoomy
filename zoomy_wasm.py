@@ -2022,8 +2022,8 @@ class WasmCompiler:
             self.from_i64()
             self.vset(st[2][1])
         elif k == "clock":
-            if len(st) > 3:                                     # 'clock ... cores': one, there are no threads
-                self.const(1)
+            if len(st) > 3:                                     # 'clock ... cores': one, there are no threads; '... input': nothing is ever waiting
+                self.const(0 if st[3] == "input" else 1)
             else:
                 f.call(self.rt.clock_ms)
                 self.from_i64()
