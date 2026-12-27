@@ -172,6 +172,7 @@ class Lower:
         self.ntemp = 0
         self.line = 1
         self.changed = False
+        self.static_funcs = set()      # functions whose variables a collection inside a function must be able to see
         self.gc_ok = True              # false when a handle could be kept where the collector cannot see it
         self.unset = set()
         self.params_of = set()
@@ -1111,10 +1112,87 @@ class Lower:
             keep.append(n)
         return keep
 
-    def gc_instrument(self, main):
-        names = self.gc_names(main)
+    def gc_functions(self, defs, main):
+        """the names of the functions and routines whose loops may collect too.
+
+        Variables are fixed memory slots, so a collection inside a function sees every variable of the program.  What it cannot
+        see is a value that is only on the machine stack: the saved variables of a recursive function, and a result a caller has
+        computed and is still holding while it calls.  A function that could run while there is such a value never collects,
+        and neither does anything it calls."""
+        bodies = {d[2]: d[4] if d[0] == "define" else d[3] for d in defs}
+
+        def callee(x):
+            if x and x[0] == "call" and isinstance(x[1], list) and x[1][0] == "var" and x[1][1] in bodies:
+                return x[1][1]
+            return None
+
+        calls, writes = {}, {}
+        for name, body in bodies.items():
+            calls[name], writes[name] = set(), set()
+            for st in all_stmts(body):
+                writes[name].update(zoomy_py.assigned_names(st))
+                if st[0] == "run":
+                    calls[name].add(st[2])
+                for e in _exprs(st):
+                    zoomy_py.walk(e, lambda x: calls[name].add(callee(x)) if callee(x) else None)
+
+        def reach(name):
+            seen, todo = set(), list(calls.get(name, ()))
+            while todo:
+                n = todo.pop()
+                if n not in seen:
+                    seen.add(n)
+                    todo += calls.get(n, ())
+            return seen
+
+        below = {n: reach(n) for n in bodies}
+        self.recursive = {n for n in bodies if n in below[n]}
+        bad = set(self.recursive)
+
+        def plain(e, written):
+            return e[0] == "num" or (e[0] == "var" and e[1] not in written)
+
+        def holding(e, others_fine):
+            """mark the functions called somewhere in e while some other computed value may be waiting"""
+            if not isinstance(e, list) or not e:
+                return
+            name = callee(e)
+            if name:
+                if not others_fine(writes[name].union(*[writes.get(n, set()) for n in below[name]])):
+                    bad.add(name)
+            kids = []
+
+            def gather(x):
+                if isinstance(x, list) and x:
+                    if isinstance(x[0], str):
+                        kids.append(x)
+                    else:
+                        for c in x:
+                            gather(c)
+            for c in e[1:]:
+                gather(c)
+            if e[0] == "call" and kids and kids[0] == e[1]:
+                kids = kids[1:]                                        # the name being called is not a value
+            for i, kid in enumerate(kids):
+                rest = kids[:i] + kids[i + 1:]
+                holding(kid, lambda w, rest=rest: others_fine(w) and all(plain(r, w) for r in rest))
+
+        for stmts in list(bodies.values()) + [main]:
+            for st in all_stmts(stmts):
+                exprs = list(_exprs(st))
+                for i, e in enumerate(exprs):
+                    rest = exprs[:i] + exprs[i + 1:]
+                    holding(e, lambda w, rest=rest: all(plain(r, w) for r in rest))
+        for n in list(bad):
+            bad |= below[n]
+        return set(bodies) - bad
+
+    def gc_instrument(self, main, defs):
+        """(main, defs) with a safe point at the start of every loop that may collect"""
+        inside = self.gc_functions(defs, main)
+        names = self.gc_names(main + [d for d in defs])
         if len(names) > 8000:
-            return main
+            return main, defs
         safepoint = [self.S("if", ["cmp", "gt", ["bin", "plus", mem(num(1)), mem(num(4))], mem(num(3))],
                             [self.S("set", ["index", ["var", "zh_gcr"], num(i)], ["var", n]) for i, n in enumerate(names)]
                             + [self.S("exprstmt", call("gc_collect", num(len(names))))], None)]
@@ -1136,7 +1214,21 @@ class Lower:
                         s[4] = walk(s[4])
                 out.append(s)
             return out
-        return walk(main)
+
+        def has_loop(body):
+            return any(s[0] in ("for", "while", "repeat") for s in all_stmts(body))
+        if any(d[2] in inside and has_loop(d[4] if d[0] == "define" else d[3]) for d in defs):
+            # native variables are fixed slots already; WebAssembly has to do the same for every function that is not recursive
+            self.static_funcs = {d[2] for d in defs if d[0] == "define" and d[2] not in self.recursive}
+
+        out_defs = []
+        for d in defs:
+            if d[2] in inside:
+                d = list(d)
+                i = 4 if d[0] == "define" else 3
+                d[i] = walk(d[i])
+            out_defs.append(d)
+        return walk(main), out_defs
 
     def run(self):
         self.out = []
@@ -1156,7 +1248,7 @@ class Lower:
         no_gc = not self.gc_ok or os.environ.get("ZOOMY_NO_GC") or any(
             s[0] == "workers" or (s[0] == "alloc" and len(s) > 4 and s[4] == "shared") for s in all_stmts(self.prog.stmts))
         if not no_gc:
-            main = self.gc_instrument(main)
+            main, out_defs = self.gc_instrument(main, out_defs)
         init = [["set", 1, mem(num(1)), num(0)]]          # patched below
         for k, text in enumerate(LIB_LITS):
             self.lit(text)
@@ -1213,6 +1305,7 @@ def lower(prog):
     stmts = new.stmts
     new.funcs = {s[2]: s for s in stmts if s[0] in ("routine", "define")}
     new.uses_extern = False
+    new.static_funcs = lw.static_funcs
     if not (new._native_analysis() and new._native_block(new.stmts) and new._char_vars_ok()):
         bad = None
         for s in stmts:

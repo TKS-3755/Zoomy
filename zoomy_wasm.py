@@ -1918,9 +1918,15 @@ class WasmCompiler:
         body = self.funcs.get(name + "#body", pub)
         self.node_line = d[1]
         locs = self.locals_of(d)
-        self.ctx = Ctx(body, False, locs)
-        for i, p in enumerate(d[3]):
-            self.ctx.vars[p] = i
+        if name in getattr(self.prog, "static_funcs", ()):      # text programs that collect inside functions: keep them visible
+            self.ctx = Ctx(body, False, set())
+            for i, p in enumerate(d[3]):
+                body.get(i)
+                self.vset(p)
+        else:
+            self.ctx = Ctx(body, False, locs)
+            for i, p in enumerate(d[3]):
+                self.ctx.vars[p] = i
         self.blk(d[4])
         self.const(0)                                           # a function that reaches its end gives 0
         if name in self.recursive:

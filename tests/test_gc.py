@@ -33,6 +33,17 @@ print length of keep
 print the first of keep
 print the last of keep
 """
+ROUTINE = """routine work:
+    Let a number be called i
+    Let a string be called s
+    Let a number be called total
+    set total to 0
+    for i from 1 to 14000000:
+        set s to "step {i} of the run"
+        add length of s to total
+    print total
+run work
+"""
 def build(path, name, env=None):
     exe = os.path.join(os.path.dirname(path), name)
     b = subprocess.run(Z + [path, "--native", "-o", exe], capture_output=True, text=True, env={**os.environ, **(env or {})})
@@ -49,6 +60,9 @@ with tempfile.TemporaryDirectory() as d:
     check("churn memory stays bounded", rss < 700 * 1024, rss // 1024)
     p, _ = run(build(src, "churn_nogc", {"ZOOMY_NO_GC": "1"}))
     check("without the collector the heap fills up", p.returncode != 0 and "out of memory" in p.stderr, (p.returncode, p.stderr))
+    src = os.path.join(d, "routine.zmy"); open(src, "w").write(ROUTINE)
+    p, _ = run(build(src, "routine"))
+    check("a loop inside a routine is collected too", p.returncode == 0 and p.stdout.strip() == "324888897", (p.returncode, p.stdout, p.stderr))
     src = os.path.join(d, "live.zmy"); open(src, "w").write(LIVE)
     for stress in (False, True):
         env = {"ZOOMY_GC_STRESS": "1"} if stress else {}
