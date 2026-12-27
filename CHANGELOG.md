@@ -6,6 +6,7 @@ The chess engine APEX-Z has its own repository and version since 7.2 ([github.co
 
 ## Unreleased
 
+* `read the waiting input` now works in WebAssembly builds (it always gave 0). The module asks with WASI `poll_oneoff`; `zoomy_wasm_host.js` answers it itself because Node's own version does not report when input can be read, and the web page answers that its input box is ready.
 * Fix (Python backend): `read the waiting input` gave 0 when the next bytes had already been read into Python's buffer (several lines sent in one burst). It now gives 1, as the native build does.
 * Fix (tests): `tests/test_waiting_input.py` printed no `0 failures` line, so `tests/run.py` reported it as failed although every check passed.
 
