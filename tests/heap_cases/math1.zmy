@@ -1,0 +1,27 @@
+(maths functions in a program that also uses text, a list and a table)
+define wave with x:
+    Let a number be called y
+    set y to sine of x
+    give back y
+
+Create an array named samples
+Let a table be called named
+Let a string be called label
+Let numbers be called x and y
+set samples to empty list
+set named to empty table
+for x from 0 to 6:
+    set y to wave(x)
+    append y to samples
+    set label to "wave {x}"
+    put cosine of x in named at label
+print samples
+print named
+set y to natural log of 10
+print "ln", y
+set y to exp of 2
+print "exp", y
+set y to tangent of 1
+print "tan", y
+set y to arctangent of 1
+print "atan", y

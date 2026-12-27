@@ -5,6 +5,7 @@ a text, a list or a table becomes a number (a "handle": where it starts in one b
 work on them is done by a small library written in Zoomy (zoomy_heap.zmy).  Types are worked out from the whole
 program first; anything that cannot be typed or is not supported raises Unsupported, and the program then simply
 goes to the Python backend as before.  The Python backend stays the reference: tests compare the two."""
+import zoomy_grammar
 import copy
 import os
 import re
@@ -1207,6 +1208,9 @@ def lower(prog):
     new.ints = new.uns = False
     new.big = False
     new.bd = False
+    new.res = zoomy_grammar.Resolver(prog.file)  # (the library is read like any file)
+    new._add_float_math()                         # sine, cosine, ln, exp ... become calls of zoomy_fmath.zmy here too
+    stmts = new.stmts
     new.funcs = {s[2]: s for s in stmts if s[0] in ("routine", "define")}
     new.uses_extern = False
     if not (new._native_analysis() and new._native_block(new.stmts) and new._char_vars_ok()):

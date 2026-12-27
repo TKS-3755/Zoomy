@@ -6,6 +6,7 @@ The chess engine APEX-Z has its own repository and version since 7.2 ([github.co
 
 ## Unreleased
 
+* Fix (native, WebAssembly): a program that used `sine`, `cosine`, `tangent`, `arctangent`, `natural log` or `exp` together with text, lists or tables was refused. It now builds. New heap case `math1.zmy`.
 * Tables are much faster in native and WebAssembly builds: lookups use a hash index instead of comparing every key (150,000 entries used to take minutes to fill). Order, printing and results are unchanged. New heap case `table3.zmy`.
 * `read the waiting input` now works in WebAssembly builds (it always gave 0). The module asks with WASI `poll_oneoff`; `zoomy_wasm_host.js` answers it itself because Node's own version does not report when input can be read, and the web page answers that its input box is ready.
 * Fix (Python backend): `read the waiting input` gave 0 when the next bytes had already been read into Python's buffer (several lines sent in one burst). It now gives 1, as the native build does.
