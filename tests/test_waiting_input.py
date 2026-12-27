@@ -18,6 +18,8 @@ SRC = "from now on, use integers instead of floats\nLet numbers be called w and 
 with tempfile.TemporaryDirectory() as tmp:
     src = os.path.join(tmp, "p.zmy")
     open(src, "w").write(SRC)
+    burst = os.path.join(tmp, "b.zmy")
+    open(burst, "w").write("from now on, use integers instead of floats\nLet numbers be called b and w\nread the next byte into b\nprint b\nread the waiting input into w\nprint w\n")
     for label, flag, out in (("native", ["--native"], "p"), ("python", [], "p.py")):
         exe = os.path.join(tmp, out)
         r = subprocess.run([sys.executable, ZOOMY, src] + flag + ["-o", exe], capture_output=True, text=True)
@@ -35,4 +37,15 @@ with tempfile.TemporaryDirectory() as tmp:
         check(f"{label}: waiting input at the end of the input", len(o) == 3 and o[2] == "1", str(o))
         q = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True)
         check(f"{label}: a closed input counts as ready", q.stdout.split()[:1] == ["1"], q.stdout)
+        # several bytes sent in one burst: after the first is read, the rest still count as waiting while the input stays open
+        exe2 = os.path.join(tmp, "b" + out)
+        r = subprocess.run([sys.executable, ZOOMY, burst] + flag + ["-o", exe2], capture_output=True, text=True)
+        check(f"{label}: the burst program builds", r.returncode == 0, r.stdout + r.stderr)
+        p = subprocess.Popen([exe2] if label == "native" else [sys.executable, exe2], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        p.stdin.write("ab\n")
+        p.stdin.flush()
+        time.sleep(0.5)
+        o = p.communicate()[0].split()
+        check(f"{label}: bytes already buffered count as waiting", o == ["97", "1"], str(o))
+print(f"{fails} failure(s)")
 sys.exit(1 if fails else 0)
