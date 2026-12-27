@@ -38,6 +38,8 @@ CHECKS = [
     ("division by a constant (multiply by the reciprocal)", ["tests/test_magicdiv.py"], ZERO, {}, SAME),
     ("grouped commands (set a, b to 1, 2; swap; ...)", ["tests/test_group.py"], ZERO, {}, SAME),
     ("zoomy 8.5 features", ["tests/test_85.py"], ZERO, {}, SAME),
+    ("zoomy 8.6 features", ["tests/test_86.py"], ZERO, {}, SAME),
+    ("wasm heap", ["tests/test_wasm_heap.py"], ZERO, {}, SAME),
     ("example collection", ["tests/test_example_collection.py"], ZERO, {}, SAME),
     ("big arrays beyond the stack frame", ["tests/test_bigmem.py"], ZERO, {}, SAME),
     ("nodoom 3D engine", ["tests/test_nodoom.py"], ZERO, {}, SAME),
