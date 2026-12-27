@@ -110,7 +110,7 @@ Output format, input parsing, comparisons and arithmetic are identical in both b
 
 ### Native text, lists and tables
 
-A program that uses text, lists or tables does not have to fall back to the Python backend: only Python libraries (and a few things listed below) do. The native compiler lowers them (`zoomy_heap.py`, with the runtime library `zoomy_heap.zmy`, written in Zoomy) onto one shared array: a text is `[length, characters]`, a list is `[length, capacity, pointer]`, a table is `[count, capacity, keys, values]`, and a variable holds a handle into that array. Types are inferred over the whole program; if inference cannot settle them, or the program uses something unsupported, the compiler quietly uses the Python backend (`--native` refuses and says why). Float mode only.
+A program that uses text, lists or tables does not have to fall back to the Python backend: only Python libraries (and a few things listed below) do. The native compiler lowers them (`zoomy_heap.py`, with the runtime library `zoomy_heap.zmy`, written in Zoomy) onto one shared array: a text is `[length, characters]`, a list is `[length, capacity, pointer]`, a table is `[count, capacity, keys, values, index, index size]`, and a variable holds a handle into that array. Types are inferred over the whole program; if inference cannot settle them, or the program uses something unsupported, the compiler quietly uses the Python backend (`--native` refuses and says why). Float mode only.
 
 Limits, stated plainly:
 * The heap has 100,000,000 slots by default; `--heap-slots N` (or `ZOOMY_HEAP_SLOTS=N`, 1,000,000 to 268,000,000) changes it. Only the pages a program touches use real memory. A program that keeps more than that live, or that builds very many texts inside a loop that is not collected (see the next section), ends with a runtime "out of memory" error where the Python backend would carry on.
@@ -132,7 +132,7 @@ How it works and where it applies, stated plainly:
 * **Memory.** Ordinary arrays that outgrow the 4 MB stack frame move to the mmap'd region automatically (programs that start workers keep the 4 MB limit so private arrays stay private). Only the *start* of an array has to lie below 2 GB, so the last array you declare can be far bigger than that (a 600,000,000 slot array, 4.8 GB of address space, works; pages cost memory only when touched): declare the biggest array last. `first of` / `last of` on an array that reaches past 2 GB are not supported yet (use `item N of`). The collector's header array and the heap are each limited to 268,000,000 slots for the same reason.
 * **Measured** (one thread, `tests/test_gc.py`): a loop building 14 million short texts finishes in 366 MB where the old heap ran out; a loop of 1,500,000 short texts takes 2.9 s and 366 MB against 0.9 s and 678 MB before; a growing list of 600,000 texts takes 0.6 s against 0.3 s. So the collector turns "crashes" into "works" for long running loops, saves memory, and costs speed in allocation heavy loops.
 * `ZOOMY_NO_GC=1` builds without it; `ZOOMY_GC_STRESS=1` collects at every safe point (the tests run every heap case that way too).
-* A separate, older limit that the collector does not touch: table lookups are linear, so a table of 150,000 entries takes minutes to fill.
+* Tables of more than 8 entries keep a hash index beside their keys, so a lookup does not slow down as the table grows (150,000 entries fill and read back in well under a second). Removing an entry still takes time proportional to the size of the table.
 
 ### WebAssembly
 
