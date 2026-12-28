@@ -1120,7 +1120,7 @@ class Runtime:
                i32:%(sub)d i64:1 i64.store
                i32:%(sub)d i32:0 i32.store8:8
                i32:%(sub)d i32:1 i32.store:16
-               i32:%(sub)d i64:0 i64.store:24
+               i32:%(sub)d i64:1000000 i64.store:24
                i32:%(sub)d i64:0 i64.store:32
                i32:%(sub)d i32:0 i32.store:40
                i32:%(rd)d i64:2 i64.store

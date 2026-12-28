@@ -1245,13 +1245,13 @@ class Lower:
                 new[3] = self.gc_flat(s[3], out, owner)
                 if s[2][0] == "index":
                     new[2] = ["index", s[2][1], self.gc_flat(s[2][2], out, owner)]
-            elif k == "exprstmt" and self.gc_callee(s[2]):
-                flat = self.gc_flat(s[2], out, owner)             # the call is made by the statement that fills the temporary
-                return out
-            elif k == "exprstmt":                                  # a helper that gives nothing back stays a statement
+            elif k == "exprstmt":                                  # a call made for its effect may give nothing back: it stays a statement
                 call_ = list(s[2])
                 call_[2] = [self.gc_flat(a, out, owner) for a in s[2][2]]
                 new[2] = call_
+                if self.gc_callee(s[2]) in self.collecting and owner in self.recursive:
+                    self.gc_park(owner, [new], out)
+                    return out
             elif k == "return":
                 new[2] = self.gc_flat(s[2], out, owner)
             elif k in ("if", "repeat"):
