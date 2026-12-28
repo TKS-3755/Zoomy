@@ -1024,6 +1024,35 @@ define lpush with h and v:
         set item h of mem to n + 1
 
 (the slot where item i is kept, after checking 0 <= i < length)
+(The collector's shadow stack is a list.  A recursive function parks its variables there around a call that may collect,)
+(because the ones it keeps on the machine stack meanwhile cannot be seen.  Dropped slots are zeroed so nothing lingers.)
+define gcdrop with h and count:
+    Structurally:
+        Let a number be called i
+        Let a number be called n
+        Let a number be called d
+        Let a number be called s
+        set s to h + 2
+        set d to item s of mem
+        for i from 1 to count:
+            set n to item h of mem
+            set s to d + n - 1
+            set item s of mem to 0
+            set item h of mem to n - 1
+
+(the item that is back places from the top: 1 is the top)
+define gcpeek with h and back:
+    Structurally:
+        Let a number be called n
+        Let a number be called d
+        Let a number be called s
+        set n to item h of mem
+        set s to h + 2
+        set d to item s of mem
+        set s to d + n - back
+        set n to item s of mem
+        give back n
+
 define lslot with h and i:
     Structurally:
         Let a number be called k

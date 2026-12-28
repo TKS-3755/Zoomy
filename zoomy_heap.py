@@ -147,6 +147,10 @@ def call(name, *args):
     return ["call", ["var", "zh_" + name], list(args), []]
 
 
+def var(n):
+    return ["var", n]
+
+
 def num(v):
     return ["num", float(v)]
 
@@ -173,6 +177,7 @@ class Lower:
         self.line = 1
         self.changed = False
         self.static_funcs = set()      # functions whose variables a collection inside a function must be able to see
+        self.recursive = set()         # the functions that can call themselves
         self.gc_ok = True              # false when a handle could be kept where the collector cannot see it
         self.unset = set()
         self.params_of = set()
@@ -1112,85 +1117,197 @@ class Lower:
             keep.append(n)
         return keep
 
-    def gc_functions(self, defs, main):
-        """the names of the functions and routines whose loops may collect too.
+    # A collection sees variables, which are fixed memory slots.  It cannot see a result that is only on the machine stack,
+    # so when functions may collect: (1) a statement that calls one first puts every computed value into a temporary, in the
+    # order the program computes them, and (2) a recursive function parks its variables on a shadow stack around such calls.
+    def gc_callee(self, x):
+        if isinstance(x, list) and x and x[0] == "call" and isinstance(x[1], list) and x[1][0] == "var" and x[1][1] in self.bodies:
+            return x[1][1]
+        return None
 
-        Variables are fixed memory slots, so a collection inside a function sees every variable of the program.  What it cannot
-        see is a value that is only on the machine stack: the saved variables of a recursive function, and a result a caller has
-        computed and is still holding while it calls.  A function that could run while there is such a value never collects,
-        and neither does anything it calls."""
-        bodies = {d[2]: d[4] if d[0] == "define" else d[3] for d in defs}
+    def gc_calls_in(self, e):
+        found = []
+        zoomy_py.walk(e, lambda x: found.append(self.gc_callee(x)) if self.gc_callee(x) else None)
+        return found
 
-        def callee(x):
-            if x and x[0] == "call" and isinstance(x[1], list) and x[1][0] == "var" and x[1][1] in bodies:
-                return x[1][1]
-            return None
-
-        calls, writes = {}, {}
-        for name, body in bodies.items():
-            calls[name], writes[name] = set(), set()
+    def gc_analyse(self, defs):
+        """which functions are recursive, and which may collect (have a loop, recurse, or call one that does)"""
+        self.bodies = {d[2]: d[4] if d[0] == "define" else d[3] for d in defs}
+        calls = {}
+        for name, body in self.bodies.items():
+            calls[name] = set()
             for st in all_stmts(body):
-                writes[name].update(zoomy_py.assigned_names(st))
                 if st[0] == "run":
                     calls[name].add(st[2])
                 for e in _exprs(st):
-                    zoomy_py.walk(e, lambda x: calls[name].add(callee(x)) if callee(x) else None)
-
-        def reach(name):
-            seen, todo = set(), list(calls.get(name, ()))
+                    calls[name].update(self.gc_calls_in(e))
+        self.below = {}
+        for name in self.bodies:
+            seen, todo = set(), list(calls[name])
             while todo:
                 n = todo.pop()
                 if n not in seen:
                     seen.add(n)
                     todo += calls.get(n, ())
-            return seen
+            self.below[name] = seen
+        self.recursive = {n for n in self.bodies if n in self.below[n]}
+        self.collecting = set(self.recursive)
+        self.collecting.update(n for n, b in self.bodies.items() if any(s[0] in ("for", "while", "repeat") for s in all_stmts(b)))
+        self.collecting.update(n for n in self.bodies if self.below[n] & self.collecting)
 
-        below = {n: reach(n) for n in bodies}
-        self.recursive = {n for n in bodies if n in below[n]}
-        bad = set(self.recursive)
+    def gc_needs(self, e):
+        return any(n in self.collecting for n in self.gc_calls_in(e))
 
-        def plain(e, written):
-            return e[0] == "num" or (e[0] == "var" and e[1] not in written)
+    def gc_flat(self, e, out, owner):
+        """e rewritten so that nothing computed is left waiting: the statements that compute its parts are added to out"""
+        k = e[0]
+        if k in ("num", "bool", "none") or (k == "var" and (e[1] in self.arrays or self.env.get(e[1]) == F)):
+            return e
+        line = self.line
+        if k in ("and", "or"):                                   # the right side must still only run when it is needed
+            t = self.tmp()
+            self.made.append(t)
+            truth = lambda a: a if a[0] in ("cmp", "not", "bool") else ["cmp", "ne", a, num(0)]
+            out.append(["set", line, var(t), num(1 if k == "or" else 0)])
+            first = truth(self.gc_flat(e[1], out, owner))
+            inner = []
+            second = truth(self.gc_flat(e[2], inner, owner))
+            settle = ["set", line, var(t), num(0 if k == "or" else 1)]
+            if k == "and":
+                inner.append(["if", line, second, [settle], None])
+                out.append(["if", line, first, inner, None])
+            else:
+                inner.append(["if", line, ["not", second], [settle], None])
+                out.append(["if", line, ["not", first], inner, None])
+            return ["cmp", "ne", var(t), num(0)]
+        new = list(e)
+        for i in range(1, len(e)):
+            c = e[i]
+            if (k in ("call", "index") and i == 1) or not isinstance(c, list) or not c:
+                continue                                          # the name of the function or array is not a value
+            if isinstance(c[0], str):
+                new[i] = self.gc_flat(c, out, owner)
+            elif all(isinstance(x, list) and x and isinstance(x[0], str) for x in c):
+                new[i] = [self.gc_flat(x, out, owner) for x in c]
+        if k in ("cmp", "not"):
+            return new
+        t = self.tmp()
+        self.made.append(t)
+        callee = self.gc_callee(e)
+        statement = ["set", line, var(t), new]
+        if callee in self.collecting and owner in self.recursive:
+            self.gc_park(owner, [statement], out, keep=t)
+        else:
+            out.append(statement)
+        return var(t)
 
-        def holding(e, others_fine):
-            """mark the functions called somewhere in e while some other computed value may be waiting"""
-            if not isinstance(e, list) or not e:
-                return
-            name = callee(e)
-            if name:
-                if not others_fine(writes[name].union(*[writes.get(n, set()) for n in below[name]])):
-                    bad.add(name)
-            kids = []
+    def gc_locals(self, name):
+        d = next(d for d in self.defs if d[2] == name)
+        names = set(d[3]) if d[0] == "define" else set()
+        for st in all_stmts(self.bodies[name]):
+            names.update(zoomy_py.assigned_names(st))
+        return names
 
-            def gather(x):
-                if isinstance(x, list) and x:
-                    if isinstance(x[0], str):
-                        kids.append(x)
-                    else:
-                        for c in x:
-                            gather(c)
-            for c in e[1:]:
-                gather(c)
-            if e[0] == "call" and kids and kids[0] == e[1]:
-                kids = kids[1:]                                        # the name being called is not a value
-            for i, kid in enumerate(kids):
-                rest = kids[:i] + kids[i + 1:]
-                holding(kid, lambda w, rest=rest: others_fine(w) and all(plain(r, w) for r in rest))
+    def gc_park(self, owner, call_statements, out, keep=None):
+        """call_statements with owner's variables held on the shadow stack meanwhile"""
+        routine = next(d for d in self.defs if d[2] == owner)[0] == "routine"
+        if routine:        # a routine's variables are shared by its calls: only put back the temporaries of this statement
+            names = sorted(set(self.made) - {keep})
+        else:
+            names = sorted(n for n in self.gc_locals(owner) | (set(self.made) - {keep})
+                           if n not in self.arrays and n != "input_ok" and self.env.get(n) not in (N, F))
+        line = self.line
+        do = lambda *c: ["exprstmt", line, call(*c)]
+        out.extend(do("lpush", var("zh_gcs"), var(n)) for n in names)
+        out.extend(call_statements)
+        if not names:
+            out.append(["gcpoint", line])
+            return
+        if routine:
+            out.extend(["set", line, var(n), call("gcpeek", var("zh_gcs"), num(len(names) - i))] for i, n in enumerate(names))
+        out.append(do("gcdrop", var("zh_gcs"), num(len(names))))
+        out.append(["gcpoint", line])                       # what the recursion built on the way back can be freed here
 
-        for stmts in list(bodies.values()) + [main]:
-            for st in all_stmts(stmts):
-                exprs = list(_exprs(st))
-                for i, e in enumerate(exprs):
-                    rest = exprs[:i] + exprs[i + 1:]
-                    holding(e, lambda w, rest=rest: all(plain(r, w) for r in rest))
-        for n in list(bad):
-            bad |= below[n]
-        return set(bodies) - bad
+    def gc_statement(self, s, owner):
+        """one statement (with its blocks) as a list of statements in which no computed value waits during a collection"""
+        k, self.line = s[0], s[1]
+        self.made = []
+        if k == "run":
+            if s[2] in self.collecting and owner in self.recursive:
+                out = []
+                self.gc_park(owner, [s], out)
+                return out
+            return [s]
+        out, new = [], list(s)
+        needs = any(self.gc_needs(e) for e in _exprs(s))
+        if needs:
+            if k == "set":
+                new[3] = self.gc_flat(s[3], out, owner)
+                if s[2][0] == "index":
+                    new[2] = ["index", s[2][1], self.gc_flat(s[2][2], out, owner)]
+            elif k == "exprstmt" and self.gc_callee(s[2]):
+                flat = self.gc_flat(s[2], out, owner)             # the call is made by the statement that fills the temporary
+                return out
+            elif k == "exprstmt":                                  # a helper that gives nothing back stays a statement
+                call_ = list(s[2])
+                call_[2] = [self.gc_flat(a, out, owner) for a in s[2][2]]
+                new[2] = call_
+            elif k == "return":
+                new[2] = self.gc_flat(s[2], out, owner)
+            elif k in ("if", "repeat"):
+                new[2] = self.gc_flat(s[2], out, owner)
+            elif k == "for":
+                for i in (3, 4, 5):
+                    if s[i]:
+                        new[i] = self.gc_flat(s[i], out, owner)
+            elif k == "print":
+                new[3] = [[item[0], self.gc_flat(item[1], out, owner)] + item[2:] for item in s[3]]
+            elif k != "while":
+                raise _KeepOut(k)
+        cond = None
+        if needs and k in ("if", "while"):
+            cond = new[2] if k == "if" else self.gc_flat(s[2], out, owner)
+        if k == "if":
+            new[3] = self.gc_block(s[3], owner)
+            new[4] = self.gc_block(s[4], owner) if s[4] else s[4]
+        elif k in ("while", "repeat"):
+            new[3] = self.gc_block(s[3], owner)
+        elif k == "for":
+            new[6] = self.gc_block(s[6], owner)
+        if needs and k in ("if", "while"):
+            if cond[0] not in ("cmp", "not", "and", "or", "bool"):
+                cond = ["cmp", "ne", cond, num(0)]
+            if k == "while":                                      # the condition is worked out again at the top of each turn
+                leave = ["if", s[1], ["not", cond], [["stop", s[1]]], None]
+                return [["while", s[1], ["cmp", "eq", num(0), num(0)], out + [leave] + new[3]]]
+            new[2] = cond
+        out.append(new)
+        return out
+
+    def gc_block(self, stmts, owner):
+        out = []
+        for s in stmts:
+            out.extend(self.gc_statement(s, owner))
+        return out
 
     def gc_instrument(self, main, defs):
-        """(main, defs) with a safe point at the start of every loop that may collect"""
-        inside = self.gc_functions(defs, main)
-        names = self.gc_names(main + [d for d in defs])
+        """(main, defs) with safe points at the start of loops and of recursive functions"""
+        self.defs = defs
+        self.gc_analyse(defs)
+        try:
+            new_defs = []
+            for d in defs:
+                d = list(d)
+                i = 4 if d[0] == "define" else 3
+                d[i] = self.gc_block(d[i], d[2])
+                new_defs.append(d)
+            new_main, inside = self.gc_block(main, None), True
+        except _KeepOut:          # a statement this pass does not know how to take apart: collect at the top level only
+            new_defs, new_main, inside = [list(d) for d in defs], main, False
+        names = self.gc_names(new_main + new_defs)
+        names = [n for n in names if self.env.get(n) not in (N, F)]
+        if inside and self.recursive:
+            names.append("zh_gcs")
         if len(names) > 8000:
             return main, defs
         safepoint = [self.S("if", ["cmp", "gt", ["bin", "plus", mem(num(1)), mem(num(4))], mem(num(3))],
@@ -1201,6 +1318,9 @@ class Lower:
             out = []
             for s in stmts:
                 k = s[0]
+                if k == "gcpoint":
+                    out.extend(safepoint)
+                    continue
                 if k == "for":
                     s = list(s)
                     s[6] = safepoint + walk(s[6])
@@ -1215,20 +1335,16 @@ class Lower:
                 out.append(s)
             return out
 
-        def has_loop(body):
-            return any(s[0] in ("for", "while", "repeat") for s in all_stmts(body))
-        if any(d[2] in inside and has_loop(d[4] if d[0] == "define" else d[3]) for d in defs):
-            # native variables are fixed slots already; WebAssembly has to do the same for every function that is not recursive
-            self.static_funcs = {d[2] for d in defs if d[0] == "define" and d[2] not in self.recursive}
-
-        out_defs = []
-        for d in defs:
-            if d[2] in inside:
-                d = list(d)
+        if inside:
+            for d in new_defs:
                 i = 4 if d[0] == "define" else 3
                 d[i] = walk(d[i])
-            out_defs.append(d)
-        return walk(main), out_defs
+                if d[2] in self.recursive:
+                    d[i] = safepoint + d[i]
+            if any(d[2] in self.collecting for d in defs):
+                # native variables are fixed slots already; WebAssembly has to do the same for every function that is not recursive
+                self.static_funcs = {d[2] for d in defs if d[0] == "define" and d[2] not in self.recursive}
+        return walk(new_main), new_defs
 
     def run(self):
         self.out = []
@@ -1263,7 +1379,13 @@ class Lower:
         init.append(["set", 1, mem(num(3)), num(self.pool_end + (0 if os.environ.get("ZOOMY_GC_STRESS") else gc_start()))])
         if self.pool_end > 3_000_000:
             raise Unsupported("too much literal text")
+        if self.recursive and not no_gc:
+            init.append(["set", 1, var("zh_gcs"), call("lnew", num(16))])
         return library() + out_defs + init + main
+
+
+class _KeepOut(Exception):
+    pass
 
 
 def _exprs(st):

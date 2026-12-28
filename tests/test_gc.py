@@ -44,6 +44,27 @@ ROUTINE = """routine work:
     print total
 run work
 """
+HELD = """define label with n:
+    Let a string be called s
+    Let a number be called i
+    for i from 1 to 1:
+        set s to "scratch {n} and some padding to use room"
+    give back s
+define rec with n:
+    Let a string be called junk
+    set junk to "frame {n} and some padding to use up room"
+    if n is 0:
+        give back 0
+    give back rec(n - 1) + 1
+Let a number be called i
+Let a number be called total
+Let a string be called t
+for i from 1 to 4000000:
+    set t to "{i} {label(i)}"
+for i from 1 to 100000:
+    add rec(60) to total
+print total
+"""
 def build(path, name, env=None):
     exe = os.path.join(os.path.dirname(path), name)
     b = subprocess.run(Z + [path, "--native", "-o", exe], capture_output=True, text=True, env={**os.environ, **(env or {})})
@@ -63,6 +84,9 @@ with tempfile.TemporaryDirectory() as d:
     src = os.path.join(d, "routine.zmy"); open(src, "w").write(ROUTINE)
     p, _ = run(build(src, "routine"))
     check("a loop inside a routine is collected too", p.returncode == 0 and p.stdout.strip() == "324888897", (p.returncode, p.stdout, p.stderr))
+    src = os.path.join(d, "held.zmy"); open(src, "w").write(HELD)
+    p, _ = run(build(src, "held"))
+    check("recursive functions and calls inside an expression are collected", p.returncode == 0 and p.stdout.strip() == "6000000", (p.returncode, p.stdout, p.stderr))
     src = os.path.join(d, "live.zmy"); open(src, "w").write(LIVE)
     for stress in (False, True):
         env = {"ZOOMY_GC_STRESS": "1"} if stress else {}

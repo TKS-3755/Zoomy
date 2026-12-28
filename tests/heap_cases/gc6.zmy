@@ -1,0 +1,78 @@
+(values that are waiting while a function runs, and recursion: every one of them must survive a collection)
+Let a string be called keep
+Let a number be called depth
+set keep to "start"
+define make with n:
+    Let a string be called s
+    Let a number be called i
+    set s to ""
+    for i from 1 to n:
+        set s to "made {i}"
+    give back s
+define change with n:
+    Let a number be called i
+    for i from 1 to n:
+        set keep to "changed {i}"
+    give back "ok"
+define tree with level:
+    Let a string be called left
+    Let a string be called right
+    Let a string be called mine
+    if level is 0:
+        give back make(2)
+    set mine to "node {level}"
+    set left to tree(level - 1)
+    set right to tree(level - 1)
+    give back "{mine}({left} {right})"
+define ping with n:
+    Let a string be called word
+    set word to "ping {n}"
+    if n is 0:
+        give back word
+    give back "{word} {pong(n - 1)}"
+define pong with n:
+    Let a string be called word
+    set word to "pong {n}"
+    if n is 0:
+        give back word
+    give back "{word} {ping(n - 1)}"
+define same with a and b:
+    give back "{a}={b}"
+routine dig:
+    add 1 to depth
+    set keep to "dig {depth} {make(3)}"
+    print keep
+    if depth is less than 4:
+        run dig
+    print "back", "{keep}|{make(2)}"
+Let a number be called round
+Let a string be called text
+for round from 1 to 12:
+    set text to "{keep} then {change(3)} then {keep}"
+    set text to same("x {round}", make(4))
+    set text to same(keep, change(2))
+    if make(3) is "made 3" and change(2) is "ok":
+        set text to "{text} / both {make(2)}"
+    if make(1) is "no" or make(2) is "made 2":
+        set text to "{text} / either"
+    while length of make(3) is above 100:
+        set text to "never"
+    if round mod 4 is 0:
+        print text
+        print "a {round}", make(2), "b {round}", change(1)
+        print tree(3)
+        print ping(5)
+run dig
+print keep
+(the same inside a while condition and a nested test in a recursive function)
+define probe with n:
+    Let a string be called tag
+    set tag to "tag {n}"
+    if n is 0:
+        give back tag
+    while length of same(tag, probe(n - 1)) is below 0:
+        set tag to "never"
+    if same(tag, make(1)) is "x" or probe(0) is "tag 0":
+        set tag to "{tag}!"
+    give back "{tag} {probe(n - 1)} {tag}"
+print probe(3)

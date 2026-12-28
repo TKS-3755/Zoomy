@@ -6,7 +6,7 @@ The chess engine APEX-Z has its own repository and version since 7.2 ([github.co
 
 ## Unreleased
 
-* The native and WebAssembly garbage collector now also runs in loops inside functions and routines (a long loop there ran out of memory). Recursive functions, and functions called while another computed value is waiting, are still not collected. In WebAssembly, programs that collect inside functions keep the variables of non-recursive functions in globals. New heap case `gc5.zmy` and a check in `tests/test_gc.py`.
+* The native and WebAssembly garbage collector now also runs in functions and routines, including recursive ones and ones called in the middle of an expression (long runs there ran out of memory). In WebAssembly, such programs keep the variables of non-recursive functions in globals. New heap cases `gc5.zmy`, `gc6.zmy` and checks in `tests/test_gc.py`.
 * Fix (native, WebAssembly): a program that used `sine`, `cosine`, `tangent`, `arctangent`, `natural log` or `exp` together with text, lists or tables was refused. It now builds. New heap case `math1.zmy`.
 * Tables are much faster in native and WebAssembly builds: lookups use a hash index instead of comparing every key (150,000 entries used to take minutes to fill). Order, printing and results are unchanged. New heap case `table3.zmy`.
 * `read the waiting input` now works in WebAssembly builds (it always gave 0). The module asks with WASI `poll_oneoff`; `zoomy_wasm_host.js` answers it itself because Node's own version does not report when input can be read, and the web page answers that its input box is ready.
