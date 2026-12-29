@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <b>A programming language that reads like English, and compiles to a real program.</b><br>·
+  <b>A programming language that reads like English, and compiles to a real program.</b><br>
   <a href="docs/README.md">Documentation</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
