@@ -4,8 +4,9 @@ The Zoomy version is `VERSION` in `zoomy.py` (`python3 zoomy.py --version`) and 
 
 The chess engine APEX-Z has its own repository and version since 7.2 ([github.com/TKS-3755/Apex-Z](https://github.com/TKS-3755/Apex-Z)); its history up to 7.2 stays below.
 
-## Unreleased
+## Zoomy 9.0 (2026-12-29)
 
+* New logo: a sliced Z bridges pseudocode (grey lines, orange) and compiled code (`>_`, pink). The lettering is drawn as shapes, so it looks the same on every computer.
 * The native and WebAssembly garbage collector now also runs in functions and routines, including recursive ones and ones called in the middle of an expression (long runs there ran out of memory). In WebAssembly, such programs keep the variables of non-recursive functions in globals. New heap cases `gc5.zmy`, `gc6.zmy` and checks in `tests/test_gc.py`.
 * Fix (native, WebAssembly): a program that used `sine`, `cosine`, `tangent`, `arctangent`, `natural log` or `exp` together with text, lists or tables was refused. It now builds. New heap case `math1.zmy`.
 * Tables are much faster in native and WebAssembly builds: lookups use a hash index instead of comparing every key (150,000 entries used to take minutes to fill). Order, printing and results are unchanged. New heap case `table3.zmy`.
