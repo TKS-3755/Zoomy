@@ -1,0 +1,41 @@
+Let a table be called t
+Let a string be called k
+Let numbers be called i and total
+set t to empty table
+for i from 1 to 600:
+    set k to "key{i}"
+    put i in t at k
+(overwrite every third entry, then remove every fifth)
+for i from 1 to 600:
+    set k to "key{i}"
+    if i mod 3 is 0:
+        add 1000 to t at k
+for i from 1 to 600:
+    set k to "key{i}"
+    if i mod 5 is 0:
+        remove k from t
+print length of t
+set total to 0
+for each k in keys of t:
+    add t at k to total
+print total
+for i from 1 to 30:
+    set k to "key{i}"
+    if t contains k:
+        print k, "=", t at k
+    else:
+        print k, "is gone"
+(put removed keys back: they go to the end)
+for i from 5 to 50 step 5:
+    set k to "key{i}"
+    put 0 - i in t at k
+print length of t
+print t at "key50"
+set t to empty table
+print length of t
+if t contains "key1":
+    print "still there"
+for i from 1 to 20:
+    set k to "again{i}"
+    put i in t at k
+print t

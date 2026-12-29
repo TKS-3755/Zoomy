@@ -1,0 +1,47 @@
+(loops inside functions and routines collect too: every handle that is still needed must survive)
+Let a string be called keep
+set keep to "start"
+define build with n:
+    Let a string be called s
+    Let a string be called piece
+    Let a number be called i
+    set s to ""
+    for i from 1 to n:
+        set piece to "item {i}"
+        set s to "{piece};"
+    give back s
+define wrap with prefix:
+    Let a string be called inner
+    Let a string be called out
+    set inner to build(20)
+    set out to "{prefix} {inner}"
+    give back out
+routine churn:
+    Let a number be called k
+    for k from 1 to 30:
+        set keep to "kept {k}"
+define clobber with n:
+    Let a number be called i
+    for i from 1 to n:
+        set keep to "clobbered {i}"
+    give back "done"
+define deep with n:
+    Let a string be called mine
+    Let a string be called other
+    if n is 0:
+        give back "bottom"
+    set mine to "level {n}"
+    set other to deep(n - 1)
+    give back "{mine}/{other}"
+Let a number be called round
+Let a string be called result
+Let a string be called joined
+for round from 1 to 40:
+    set result to wrap("round {round}")
+    run churn
+    set joined to "{keep} + {clobber(5)} + {keep}"
+    if round mod 10 is 0:
+        print result
+        print joined
+        print deep(6)
+        print keep, build(3), wrap("end")

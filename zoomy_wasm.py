@@ -332,6 +332,7 @@ ENV_BYTES = 1 << 18                   # room for environ_get (the environment mu
 OUT_BUF, OUT_SIZE = 1024, 4096
 IN_BUF, IN_SIZE = 5120, 4096
 DATA_START = 9216
+POLL = 512                            # 512..1023: poll_oneoff subscriptions (two of 48 bytes), events (two of 32) and the count
 WASI = "wasi_snapshot_preview1"
 LN2_HI, LN2_LO = 6.93147180369123816490e-01, 1.90821492927058770002e-10
 INT_MIN = -(1 << 63)
@@ -365,6 +366,8 @@ class Runtime:
         self.fd_close = m.import_func(WASI, "fd_close", [I32], [I32])
         if "unlinkarr" in self.uses:                                # only the WASI calls a program needs are imported
             self.path_unlink_file = m.import_func(WASI, "path_unlink_file", [I32, I32, I32], [I32])
+        if "inputready" in self.uses:
+            self.poll_oneoff = m.import_func(WASI, "poll_oneoff", [I32, I32, I32, I32], [I32])
         if self.uses & {"envarr", "termsize"}:
             self.environ_sizes_get = m.import_func(WASI, "environ_sizes_get", [I32, I32], [I32])
             self.environ_get = m.import_func(WASI, "environ_get", [I32, I32], [I32])
@@ -424,6 +427,8 @@ class Runtime:
         self.read_i = self.fn("read_i", [], [I32])
         self.read_c = self.fn("read_c", [], [I32])
         self.read_b = self.fn("read_b", [], [I32])
+        if "inputready" in self.uses:
+            self.inready = self.fn("inready", [], [I32])
         self.clock_ms = self.fn("clock_ms", [], [I64])
         self.fopen = self.fn("fopen", [I32, I32], [I32])
         self.copy_path = self.fn("copy_path", [I32, I32], [I32])
@@ -449,6 +454,8 @@ class Runtime:
         self.body_print()
         self.body_math()
         self.body_read()
+        if "inputready" in self.uses:
+            self.body_inready()
         self.body_files()
 
     # ------------------------------------------------------------------ output and errors
@@ -1104,6 +1111,27 @@ class Runtime:
                get:r""")
 
     # ------------------------------------------------------------------ input
+    def body_inready(self):
+        # 1 when a byte of standard input can be read now without waiting (or the input has ended), like the native poll.
+        # A byte pushed back or already buffered counts; otherwise ask the host: standard input (event 1) against a clock that is already due.
+        f = self.inready
+        f.s("""gget:pb i32:-1 i32.ne if i32:1 ret end
+               gget:inpos gget:inend i32.lt_u if i32:1 ret end
+               i32:%(sub)d i64:1 i64.store
+               i32:%(sub)d i32:0 i32.store8:8
+               i32:%(sub)d i32:1 i32.store:16
+               i32:%(sub)d i64:1000000 i64.store:24
+               i32:%(sub)d i64:0 i64.store:32
+               i32:%(sub)d i32:0 i32.store:40
+               i32:%(rd)d i64:2 i64.store
+               i32:%(rd)d i32:1 i32.store8:8
+               i32:%(rd)d i32:0 i32.store:16
+               i32:%(sub)d i32:%(ev)d i32:2 i32:%(n)d call:poll_oneoff
+               if i32:0 ret end
+               i32:%(ev)d i64.load i64:2 i64.eq if i32:1 ret end
+               i32:%(n)d i32.load i32:2 i32.lt_u if i32:0 ret end
+               i32:%(ev)d i64.load:32 i64:2 i64.eq""" % {"sub": POLL, "rd": POLL + 48, "ev": POLL + 128, "n": POLL + 200})
+
     def body_read(self):
         f = self.getc
         c = f.var("c", I32)
@@ -1389,6 +1417,8 @@ class WasmCompiler:
         self.strs, self.str_end = {}, DATA_START
         self.allow_shared = allow_shared                # the lowered text/list/table programs declare their heap 'shared': one thread, so it is an ordinary array
         uses = {st[0] for st in self.zall(prog.stmts)} & {"openwarr", "wbyte", "closew", "unlinkarr", "envarr", "termsize"}
+        if any(st[0] == "clock" and len(st) > 3 and st[3] == "input" for st in self.zall(prog.stmts)):
+            uses.add("inputready")
         self.rt = Runtime(self.mod, self.string, uses, not self.ints)
         self.gvars = {}
         self.arrays, self.arr_end = {}, ARR_START
@@ -1888,9 +1918,15 @@ class WasmCompiler:
         body = self.funcs.get(name + "#body", pub)
         self.node_line = d[1]
         locs = self.locals_of(d)
-        self.ctx = Ctx(body, False, locs)
-        for i, p in enumerate(d[3]):
-            self.ctx.vars[p] = i
+        if name in getattr(self.prog, "static_funcs", ()):      # text programs that collect inside functions: keep them visible
+            self.ctx = Ctx(body, False, set())
+            for i, p in enumerate(d[3]):
+                body.get(i)
+                self.vset(p)
+        else:
+            self.ctx = Ctx(body, False, locs)
+            for i, p in enumerate(d[3]):
+                self.ctx.vars[p] = i
         self.blk(d[4])
         self.const(0)                                           # a function that reaches its end gives 0
         if name in self.recursive:
@@ -2022,8 +2058,13 @@ class WasmCompiler:
             self.from_i64()
             self.vset(st[2][1])
         elif k == "clock":
-            if len(st) > 3:                                     # 'clock ... cores': one, there are no threads; '... input': nothing is ever waiting
-                self.const(0 if st[3] == "input" else 1)
+            if len(st) > 3:                                     # 'clock ... cores': one, there are no threads; '... input': ask the host
+                if st[3] == "input":
+                    f.call(self.rt.inready)
+                    f.s("i64.extend_i32_u")
+                    self.from_i64()
+                else:
+                    self.const(1)
             else:
                 f.call(self.rt.clock_ms)
                 self.from_i64()
@@ -2674,6 +2715,9 @@ self.onmessage = async (ev) => {
         if (k < l) break;
       }
       d.setUint32(nr, total, true); return 0;
+    },
+    poll_oneoff(subs, events, n, ne) {                   // the input box is all there is: it can always be read
+      const d = dv(); d.setBigUint64(events, 2n, true); d.setUint32(ne, 1, true); return 0;
     },
     proc_exit(code) { throw new Exit(code); },
     clock_time_get(id, prec, out) { dv().setBigUint64(out, BigInt(Math.round(performance.now() * 1e6)), true); return 0; },

@@ -11,6 +11,8 @@ if (isMainThread) {
   const env = { ...process.env, NODE_NO_WARNINGS: "1" };
   if (env.COLUMNS === undefined && process.stdout.columns) env.COLUMNS = String(process.stdout.columns);
   if (env.LINES === undefined && process.stdout.rows) env.LINES = String(process.stdout.rows);
+  // a socket as standard input cannot be re-opened for polling; touching process.stdin makes it non-blocking
+  try { if (fs.fstatSync(0).isSocket()) process.stdin.pause(); } catch (e) {}
   const w = new Worker(__filename, { workerData: { file }, resourceLimits: { stackSizeMb: 512 }, stdin: false, env });
   w.on("message", (code) => { process.exitCode = code; });
   w.on("error", (e) => { console.error("zoomy: " + e.message); process.exitCode = 1; });
@@ -41,11 +43,41 @@ if (isMainThread) {
     d.setUint32(nw, total, true);
     return 0;
   };
+  // 'read the waiting input': WASI's own poll_oneoff in Node does not say when input can be read, so look for ourselves:
+  // try to read without waiting, and keep what arrived for the next fd_read
+  let held = null, pollfd = -1;
+  const ready = () => {
+    if (held !== null) return true;
+    try {
+      if (fs.fstatSync(0).isFile()) return true;
+      if (pollfd < 0) {
+        try { pollfd = fs.openSync("/dev/stdin", fs.constants.O_RDONLY | fs.constants.O_NONBLOCK); } catch (e) { pollfd = 0; }
+      }
+      const buf = Buffer.alloc(4096);
+      held = buf.subarray(0, fs.readSync(pollfd, buf, 0, buf.length, null));
+      return true;
+    } catch (e) {
+      return e.code !== "EAGAIN";
+    }
+  };
+  w.poll_oneoff = (subs, events, n, ne) => {
+    const d = new DataView(mem.buffer);
+    d.setBigUint64(events, ready() ? 2n : 1n, true);       // the event's userdata: 2 = input, 1 = the clock
+    d.setUint32(ne, 1, true);
+    return 0;
+  };
   w.fd_read = (fd, iovs, n, nr) => {
     if (fd !== 0) return fd_read(fd, iovs, n, nr);
     const d = new DataView(mem.buffer);
     const p = d.getUint32(iovs, true), l = d.getUint32(iovs + 4, true);
     let got = 0;
+    if (held !== null) {
+      got = Math.min(l, held.length);
+      held.copy(Buffer.from(mem.buffer, p, l), 0, 0, got);
+      held = got < held.length ? held.subarray(got) : null;
+      d.setUint32(nr, got, true);
+      return 0;
+    }
     try { got = retry(() => fs.readSync(0, Buffer.from(mem.buffer, p, l), 0, l, null)); } catch (e) { if (e.code !== "EOF") return 29; }
     d.setUint32(nr, got, true);
     return 0;

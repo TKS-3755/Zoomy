@@ -1185,6 +1185,20 @@ def _zcores():
     return max(1, n) if _ZINTS else float(max(1, n))
 
 
+def _zbuffered():
+    """Bytes Python has already taken from standard input but not yet handed out; select cannot see them."""
+    import os
+    try:
+        was = os.get_blocking(0)
+        os.set_blocking(0, False)
+        try:
+            return bool(_zsys.stdin.buffer.peek(1))
+        finally:
+            os.set_blocking(0, was)
+    except Exception:
+        return False
+
+
 def _zinput():
     import select
     if _zin.pb != -1:
@@ -1193,7 +1207,7 @@ def _zinput():
         r = select.select([0], [], [], 0)[0]
     except Exception:
         r = []
-    n = 1 if r else 0
+    n = 1 if r or _zbuffered() else 0
     return n if _ZINTS else float(n)
 
 

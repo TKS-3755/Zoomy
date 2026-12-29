@@ -1,7 +1,7 @@
 (Zoomy 8 - the text, list and table library, written in Zoomy, for the machine-code compiler.)
 (Everything lives in one big shared array, mem. Slot 0 is never used (0 = no value), slot 1 = the next free slot, slot 2 = input_ok of read_line, slots 8.. = the handles of the library's own texts.)
 (A text is its length followed by one slot per character (code points).)
-(A list is 3 slots: length, capacity, where its items start. A table is 4 slots: count, capacity, where its keys start, where its values start.)
+(A list is 3 slots: length, capacity, where its items start. A table is 6 slots: count, capacity, where its keys start, where its values start, its hash index and the size of that index.)
 (A handle is the slot where the text, list or table starts. Values are numbers, or handles for text, lists and tables.)
 (Kinds of item, for printing and comparing: 0 = number, 1 = text, 2 = yes/no.)
 
@@ -1024,6 +1024,35 @@ define lpush with h and v:
         set item h of mem to n + 1
 
 (the slot where item i is kept, after checking 0 <= i < length)
+(The collector's shadow stack is a list.  A recursive function parks its variables there around a call that may collect,)
+(because the ones it keeps on the machine stack meanwhile cannot be seen.  Dropped slots are zeroed so nothing lingers.)
+define gcdrop with h and count:
+    Structurally:
+        Let a number be called i
+        Let a number be called n
+        Let a number be called d
+        Let a number be called s
+        set s to h + 2
+        set d to item s of mem
+        for i from 1 to count:
+            set n to item h of mem
+            set s to d + n - 1
+            set item s of mem to 0
+            set item h of mem to n - 1
+
+(the item that is back places from the top: 1 is the top)
+define gcpeek with h and back:
+    Structurally:
+        Let a number be called n
+        Let a number be called d
+        Let a number be called s
+        set n to item h of mem
+        set s to h + 2
+        set d to item s of mem
+        set s to d + n - back
+        set n to item s of mem
+        give back n
+
 define lslot with h and i:
     Structurally:
         Let a number be called k
@@ -1416,7 +1445,7 @@ define tbnew:
         Let a number be called p
         Let a number be called d
         Let a number be called b
-        set p to alloc(4)
+        set p to alloc(6)
         set d to alloc(4)
         set item p of mem to 0
         set b to p + 1
@@ -1428,6 +1457,61 @@ define tbnew:
         set item b of mem to d
         give back p
 
+(A table of more than 8 entries also has a hash index: open addressing, each slot holding an entry number plus 1, or 0 when empty.)
+(It is kept at most half full.  It holds no handles, so the collector is told not to look inside it.)
+define tbhash with k and m:
+    Structurally:
+        Let a number be called n
+        Let a number be called i
+        Let a number be called s
+        Let a number be called c
+        Let a number be called r
+        set n to item k of mem
+        set r to 0
+        for i from 0 to n - 1:
+            set s to k + i + 1
+            set c to item s of mem
+            set r to (r * 131 + c) mod 16777213
+        give back r mod m
+
+(put entry number e, whose key is k, into the index at d with m slots)
+define tbslot with d and m and k and e:
+    Structurally:
+        Let a number be called j
+        Let a number be called s
+        Let a number be called x
+        set j to tbhash(k, m)
+        set s to d + j
+        set x to item s of mem
+        while x is not 0:
+            set j to (j + 1) mod m
+            set s to d + j
+            set x to item s of mem
+        set item s of mem to e + 1
+
+(a new index with m slots, holding every entry of the table)
+define tbindex with h and m:
+    Structurally:
+        Let a number be called d
+        Let a number be called n
+        Let a number be called kd
+        Let a number be called i
+        Let a number be called s
+        Let a number be called x
+        set d to alloc(m)
+        set item d of mhd to m + 0.125
+        set n to item h of mem
+        set kd to h + 2
+        set kd to item kd of mem
+        for i from 0 to n - 1:
+            set s to kd + i
+            set x to item s of mem
+            call tbslot with d and m and x and i
+        set s to h + 4
+        set item s of mem to d
+        set s to h + 5
+        set item s of mem to m
+
 (the entry number of key k, or -1)
 define tbfind with h and k:
     Structurally:
@@ -1436,14 +1520,34 @@ define tbfind with h and k:
         Let a number be called i
         Let a number be called s
         Let a number be called x
+        Let a number be called m
+        Let a number be called j
+        Let a number be called t
         set n to item h of mem
+        set s to h + 5
+        set m to item s of mem
         set d to h + 2
         set d to item d of mem
-        for i from 0 to n - 1:
-            set s to d + i
+        if m is 0:
+            for i from 0 to n - 1:
+                set s to d + i
+                set x to item s of mem
+                if teq(x, k) is 1:
+                    give back i
+            give back -1
+        set t to h + 4
+        set t to item t of mem
+        set j to tbhash(k, m)
+        set s to t + j
+        set i to item s of mem
+        while i is not 0:
+            set s to d + i - 1
             set x to item s of mem
             if teq(x, k) is 1:
-                give back i
+                give back i - 1
+            set j to (j + 1) mod m
+            set s to t + j
+            set i to item s of mem
         give back -1
 
 define tbput with h and k and v:
@@ -1494,6 +1598,19 @@ define tbput with h and k and v:
             set s to vd + n
             set item s of mem to v
             set item h of mem to n + 1
+            if n + 1 is above 8:
+                set s to h + 5
+                set t to item s of mem
+                if (n + 1) * 2 is above t:
+                    if t is 0:
+                        set t to 32
+                    else:
+                        set t to t * 2
+                    call tbindex with h and t
+                else:
+                    set s to h + 4
+                    set s to item s of mem
+                    call tbslot with s and t and k and n
 
 define tbget with h and k:
     Structurally:
@@ -1539,6 +1656,11 @@ define tbdel with h and k:
             set t to vd + j
             set item t of mem to item s of mem
         set item h of mem to n - 1
+        (the entries after the removed one moved down, so the index is built again)
+        set s to h + 5
+        set t to item s of mem
+        if t is not 0:
+            call tbindex with h and t
 
 define tbkeys with h:
     Structurally:
@@ -1632,7 +1754,12 @@ define numfrom with a:
 
 define tbclear with h:
     Structurally:
+        Let a number be called s
         set item h of mem to 0
+        set s to h + 4
+        set item s of mem to 0
+        set s to h + 5
+        set item s of mem to 0
 
 (the text with its characters in the opposite order)
 define trev with a:

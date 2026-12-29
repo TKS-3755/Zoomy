@@ -1,0 +1,23 @@
+Create an array named scores
+Let a number be called n
+
+define sort_scores with n:
+    for pass from 1 to n:
+        for i from 0 to n - 2:
+            if item i of scores is greater than item i + 1 of scores:
+                swap items i and i + 1 of scores
+
+define walk with d and label:
+    if d is greater than 0:
+        call sort_scores with 6
+        call walk with d - 1 and label + "."
+        set n to n + length of label
+
+action start:
+    append 5, 3, 9, 1, 7, 2 to scores
+    call sort_scores with 6
+    for i from 0 to 5:
+        print item i of scores, " "
+    print ""
+    call walk with 300 and ""
+    print n
