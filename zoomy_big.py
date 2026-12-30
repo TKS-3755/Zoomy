@@ -537,13 +537,13 @@ class Lowerer:
         self.emit(["convert", self.line, "character", ["var", src], ["var", out]])
         self.do("bn_small", self.place(s[4]), ["var", out])
 
-    def s_wait(self, s):                            # unreleased: wait N seconds - the low 64 bits of N are the seconds
+    def s_wait(self, s):                            # Zoomy 9.1: wait N seconds - the low 64 bits of N are the seconds
         self.emit(["wait", self.line, self.call("bn_low", self.X(s[2]))])
 
-    def s_keymode(self, s):                         # unreleased: turn on / off key mode (no value to convert)
+    def s_keymode(self, s):                         # Zoomy 9.1: turn on / off key mode (no value to convert)
         self.emit(["keymode", self.line, s[2]])
 
-    def s_keyread(self, s):                         # unreleased: read a key without waiting into a Big Number
+    def s_keyread(self, s):                         # Zoomy 9.1: read a key without waiting into a Big Number
         v = self.fresh("v")
         self.emit(["keyread", self.line, ["var", v]])
         self.do("bn_small", self.place(s[2]), ["var", v])

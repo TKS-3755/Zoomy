@@ -1,4 +1,4 @@
-(unreleased: waiting inside a Big Numbers program. Big Numbers are whole numbers, so the wait is whole seconds.)
+(Zoomy 9.1: waiting inside a Big Numbers program. Big Numbers are whole numbers, so the wait is whole seconds.)
 from now on, use Big Numbers instead of floats
 Let a number be called total
 set total to 2 to the power of 70

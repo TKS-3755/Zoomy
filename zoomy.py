@@ -23,7 +23,7 @@ import subprocess
 import sys
 import tempfile
 
-VERSION = "9.0"
+VERSION = "9.1"
 
 # =============================================================================
 # Errors
@@ -317,7 +317,7 @@ RT_PRINT_I, RT_READ_I, RT_ERR_DIV0, RT_POW_I, RT_ISQRT, RT_ERR_BIT, RT_READ_BYTE
 RT_OPENARR = 100
 RT_FOPEN2, RT_UNLINK2, RT_GETENV, RT_TERMSIZE = 105, 110, 115, 120          # Zoomy 8.6
 RT_INPUT = 125                                                              # Zoomy 8.9
-RT_SLEEP, RT_KEY_ON, RT_KEY_RESTORE, RT_KEY_READ = 130, 135, 140, 145          # unreleased: wait N seconds, key mode
+RT_SLEEP, RT_KEY_ON, RT_KEY_RESTORE, RT_KEY_READ = 130, 135, 140, 145          # Zoomy 9.1: wait N seconds, key mode
 
 
 class SharedOff(int):
@@ -1354,7 +1354,7 @@ class Compiler:
             else:
                 self.load_operand(0, g[0], node)
                 a.cvttsd2si_rdi_x0()
-            a.call_rt(RT_KEY_RESTORE)                 # unreleased: leave key mode before exiting
+            a.call_rt(RT_KEY_RESTORE)                 # Zoomy 9.1: leave key mode before exiting
             a.mov_eax(60)
             a.syscall()
         elif name == "run":
@@ -1513,7 +1513,7 @@ class Compiler:
         a.store_imm_qword(self.hidden(PB_SLOT), -1)
         self.block(self.actions[0].children)
         a.xor_edi()                                   # falling off the end exits with code 0
-        a.call_rt(RT_KEY_RESTORE)                 # unreleased: leave key mode before exiting
+        a.call_rt(RT_KEY_RESTORE)                 # Zoomy 9.1: leave key mode before exiting
         a.mov_eax(60)
         a.syscall()
         while self.pending:
@@ -3013,14 +3013,14 @@ class AstCompiler(Compiler):
             self.store_result_rax(st[3][1], n)
             a._emit(b'\x58', "pop rax")
             self.store_result_rax(st[2][1], n)
-        elif k == "wait":                                   # unreleased: wait N seconds (rt_sleep: rdi = the value's bits, rcx = 1 for doubles)
+        elif k == "wait":                                   # Zoomy 9.1: wait N seconds (rt_sleep: rdi = the value's bits, rcx = 1 for doubles)
             self.ex(st[2])
             a._emit(b'\x66\x48\x0f\x7e\xc7', "movq rdi, xmm0")
             a._emit(b'\xb9' + struct.pack('<I', 0 if self.ints else 1), "mov ecx, floats")
             a.call_rt(RT_SLEEP)
-        elif k == "keymode":                                # unreleased: turn on key mode / turn off key mode
+        elif k == "keymode":                                # Zoomy 9.1: turn on key mode / turn off key mode
             a.call_rt(RT_KEY_ON if st[2] else RT_KEY_RESTORE)
-        elif k == "keyread":                                # unreleased: read a key into x without waiting (a byte, or -1)
+        elif k == "keyread":                                # Zoomy 9.1: read a key into x without waiting (a byte, or -1)
             a.lea_rdi_var(self.hidden(PB_SLOT))
             a.call_rt(RT_KEY_READ)
             if self.ints:
@@ -3153,7 +3153,7 @@ class AstCompiler(Compiler):
             a.mov_eax(1)
             a.syscall()
             a.mov_edi(1 if failing else 255)
-            a.call_rt(RT_KEY_RESTORE)                 # unreleased: leave key mode before exiting
+            a.call_rt(RT_KEY_RESTORE)                 # Zoomy 9.1: leave key mode before exiting
             a.mov_eax(60)
             a.syscall()
         elif k == "warnmsg":                                # Zoomy 8: `warn with` - one line on standard error, then carry on
@@ -3235,7 +3235,7 @@ class AstCompiler(Compiler):
             else:
                 self.ex(st[2])
                 self.x0_to_rdi()
-            a.call_rt(RT_KEY_RESTORE)                 # unreleased: leave key mode before exiting
+            a.call_rt(RT_KEY_RESTORE)                 # Zoomy 9.1: leave key mode before exiting
             a.mov_eax(60)
             a.syscall()
         elif k == "run":
@@ -3826,7 +3826,7 @@ class AstCompiler(Compiler):
             a.shared_prologue()
         self.blk(main)
         a.xor_edi()
-        a.call_rt(RT_KEY_RESTORE)                 # unreleased: leave key mode before exiting
+        a.call_rt(RT_KEY_RESTORE)                 # Zoomy 9.1: leave key mode before exiting
         a.mov_eax(60)
         a.syscall()
         self.in_routine = True

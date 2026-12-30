@@ -1,4 +1,4 @@
-(unreleased demo: a non-blocking key read, and waiting for a time. Piped input: the program must see the bytes at once and never wait.)
+(Zoomy 9.1 demo: a non-blocking key read, and waiting for a time. Piped input: the program must see the bytes at once and never wait.)
 Let a number be called key_code
 Let a number be called count
 Let a number be called started

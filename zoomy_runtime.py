@@ -1228,7 +1228,7 @@ _zkey_registered = False
 
 
 def _zkeymode(on):
-    """unreleased: turn key mode on (no line buffering, no echo, reads return at once) or off (back to normal)."""
+    """Zoomy 9.1: turn key mode on (no line buffering, no echo, reads return at once) or off (back to normal)."""
     global _zkey_saved, _zkey_registered
     try:
         import termios
@@ -1254,7 +1254,7 @@ def _zkeymode(on):
 
 
 def _zkeyread():
-    """unreleased: the next byte if one is waiting right now, else -1. Never waits."""
+    """Zoomy 9.1: the next byte if one is waiting right now, else -1. Never waits."""
     import select
     if _zin.pb != -1:
         c, _zin.pb = _zin.pb, -1

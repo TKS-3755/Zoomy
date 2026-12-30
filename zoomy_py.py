@@ -2315,7 +2315,7 @@ class Front:
         if w == "read":
             p.i += 1
             if p.is_word("a") and p.is_word("key", 1):
-                # unreleased: the next key (byte) if one is waiting right now, else -1; never waits
+                # Zoomy 9.1: the next key (byte) if one is waiting right now, else -1; never waits
                 p.i += 2
                 p.expect_word("into")
                 target = self.place(p, line)
@@ -2492,7 +2492,7 @@ class Front:
         if w == "start" and (nxt[0] == "num" or (nxt[0] == "word" and p.peek(2)[1] in ("workers", "worker"))):
             return self.workers_stmt(p, line)
         if w == "turn" and nw in ("on", "off") and p.is_word("key", 2) and p.is_word("mode", 3):
-            # unreleased: turn on key mode (no line buffering or echo) / turn off key mode
+            # Zoomy 9.1: turn on key mode (no line buffering or echo) / turn off key mode
             p.i += 4
             p.expect_end()
             return ["keymode", line, nw == "on"]

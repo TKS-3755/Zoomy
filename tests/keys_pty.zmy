@@ -1,4 +1,4 @@
-(unreleased: key mode on a real terminal. Each key is shown the moment it is typed, with no Enter. The letter q ends the game.)
+(Zoomy 9.1: key mode on a real terminal. Each key is shown the moment it is typed, with no Enter. The letter q ends the game.)
 Let a number be called key_code
 set key_code to -1
 turn on key mode

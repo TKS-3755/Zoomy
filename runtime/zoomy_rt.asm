@@ -1051,7 +1051,7 @@ rt_fail:
     syscall
 
 ; -----------------------------------------------------------------------------
-; unreleased: waiting and keys
+; Zoomy 9.1: waiting and keys
 ; -----------------------------------------------------------------------------
 ; rt_sleep: nanosleep for the number of seconds given. rcx = 1 when rdi holds the
 ; bits of a double (float mode), 0 when rdi is a whole number of seconds.

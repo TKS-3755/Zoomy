@@ -4,7 +4,7 @@ The Zoomy version is `VERSION` in `zoomy.py` (`python3 zoomy.py --version`) and 
 
 The chess engine APEX-Z has its own repository and version since 7.2 ([github.com/TKS-3755/Apex-Z](https://github.com/TKS-3755/Apex-Z)); its history up to 7.2 stays below.
 
-## Unreleased (next: 9.1)
+## Zoomy 9.1 (2026-12-30)
 
 Real-time terminal games: a program can wait for a time and read keys without stopping to wait for them. Native, Python and WebAssembly (Node.js) builds all do it.
 

@@ -366,9 +366,9 @@ class Runtime:
         self.fd_close = m.import_func(WASI, "fd_close", [I32], [I32])
         if "unlinkarr" in self.uses:                                # only the WASI calls a program needs are imported
             self.path_unlink_file = m.import_func(WASI, "path_unlink_file", [I32, I32, I32], [I32])
-        if self.uses & {"inputready", "sleep"}:                     # unreleased: waiting for input or for a time is one poll_oneoff call
+        if self.uses & {"inputready", "sleep"}:                     # Zoomy 9.1: waiting for input or for a time is one poll_oneoff call
             self.poll_oneoff = m.import_func(WASI, "poll_oneoff", [I32, I32, I32, I32], [I32])
-        if "keymode" in self.uses:                                  # unreleased: key mode is the host's business (the zoomy module, not WASI)
+        if "keymode" in self.uses:                                  # Zoomy 9.1: key mode is the host's business (the zoomy module, not WASI)
             self.key_mode = m.import_func("zoomy", "key_mode", [I32], [])
         if self.uses & {"envarr", "termsize"}:
             self.environ_sizes_get = m.import_func(WASI, "environ_sizes_get", [I32, I32], [I32])
@@ -431,9 +431,9 @@ class Runtime:
         self.read_b = self.fn("read_b", [], [I32])
         if "inputready" in self.uses:
             self.inready = self.fn("inready", [], [I32])
-        if "sleep" in self.uses:                                    # unreleased: wait N seconds (nanoseconds in)
+        if "sleep" in self.uses:                                    # Zoomy 9.1: wait N seconds (nanoseconds in)
             self.sleep = self.fn("sleep", [I64])
-        if "keyread" in self.uses:                                  # unreleased: read a key without waiting (a byte, or -1)
+        if "keyread" in self.uses:                                  # Zoomy 9.1: read a key without waiting (a byte, or -1)
             self.keyread = self.fn("keyread", [], [I32])
         self.clock_ms = self.fn("clock_ms", [], [I64])
         self.fopen = self.fn("fopen", [I32, I32], [I32])
@@ -1448,7 +1448,7 @@ class WasmCompiler:
         uses = {st[0] for st in self.zall(prog.stmts)} & {"openwarr", "wbyte", "closew", "unlinkarr", "envarr", "termsize"}
         if any(st[0] == "clock" and len(st) > 3 and st[3] == "input" for st in self.zall(prog.stmts)):
             uses.add("inputready")
-        kinds = {st[0] for st in self.zall(prog.stmts)}              # unreleased: real-time statements
+        kinds = {st[0] for st in self.zall(prog.stmts)}              # Zoomy 9.1: real-time statements
         if "wait" in kinds:
             uses.add("sleep")
         if "keyread" in kinds:
@@ -2093,7 +2093,7 @@ class WasmCompiler:
             f.call(self.rt.fsize)
             self.from_i64()
             self.vset(st[2][1])
-        elif k == "wait":                                   # unreleased: wait N seconds -> nanoseconds for the host's poll
+        elif k == "wait":                                   # Zoomy 9.1: wait N seconds -> nanoseconds for the host's poll
             self.ex(st[2])
             if self.ints:
                 f.s("i64:1000000000 i64.mul")
@@ -2102,10 +2102,10 @@ class WasmCompiler:
                 f.op("f64.mul")
             self.to_i64()
             f.call(self.rt.sleep)
-        elif k == "keymode":                                # unreleased: turn key mode on or off (the host does it)
+        elif k == "keymode":                                # Zoomy 9.1: turn key mode on or off (the host does it)
             f.i32(1 if st[2] else 0)
             f.call(self.rt.key_mode)
-        elif k == "keyread":                                # unreleased: the next key without waiting, into a variable
+        elif k == "keyread":                                # Zoomy 9.1: the next key without waiting, into a variable
             if st[2][0] != "var":
                 raise self.fail("'read a key into' needs a variable in WebAssembly (not an array item yet)")
             f.call(self.rt.keyread)
