@@ -28,6 +28,10 @@ define road_ahead_distance with row_number:
     (Rows near the bottom of the screen look a short way ahead, rows near the top look far ahead.)
     give back 2 + ((17 - row_number) * (17 - row_number) * 0.6)
 
+define gradient_at with distance:
+    (Metres of height gained per metre travelled at this point of the loop: positive going uphill.)
+    give back (hill_height_at(distance + 5) - hill_height_at(distance)) / 5
+
 define half_road_columns_at with ahead_distance:
     give back floor of (900 / (ahead_distance + 40))
 
@@ -52,12 +56,21 @@ routine draw_the_screen:
     Let a number be called rival_gap
     Let a number be called rival_row
     Let a number be called position_now
+    Let a number be called slope_now
+    set slope_now to gradient_at(player_total_distance)
     set position_now to player_position()
     set laps_done to floor of (player_total_distance / the_track_length)
     write char 27
     write char 91
     write char 72
     print "LAP CHASE   P{position_now}   {floor of (player_speed * 3.6)} km/h   lap {laps_done + 1} of 3"
+    if slope_now is above 0.02:
+        print "Road: going uphill, the car slows down"
+    else:
+        if slope_now is below -0.02:
+            print "Road: going downhill, the car speeds up"
+        else:
+            print "Road: flat"
     for row_number from 0 to 17:
         set ahead_distance to road_ahead_distance(row_number)
         set half_width to half_road_columns_at(ahead_distance)
@@ -102,6 +115,10 @@ routine move_the_cars:
             set player_side to 9
         if player_side is below -9:
             set player_side to -9
+    (Gravity: going uphill slows the car, going downhill speeds it up.)
+    set player_speed to player_speed - (gradient_at(player_total_distance) * 9.8 * 3 * frame_time_seconds)
+    if player_speed is below 0:
+        set player_speed to 0
     set player_total_distance to player_total_distance + (player_speed * frame_time_seconds)
     for rival_number from 0 to 2:
         add rival_speed[rival_number] * frame_time_seconds to item rival_number of rival_total_distance

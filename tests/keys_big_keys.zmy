@@ -1,0 +1,9 @@
+(Waiting for a key inside a Big Numbers program: the key arrives as a Big Number, -1 when none is waiting.)
+from now on, use Big Numbers instead of floats
+Let a number be called key_code
+(The input may arrive a moment after the program starts, so wait for it first.)
+wait 1 second
+read a key into key_code without waiting
+print key_code
+read a key into key_code without waiting
+print key_code

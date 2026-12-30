@@ -366,8 +366,10 @@ class Runtime:
         self.fd_close = m.import_func(WASI, "fd_close", [I32], [I32])
         if "unlinkarr" in self.uses:                                # only the WASI calls a program needs are imported
             self.path_unlink_file = m.import_func(WASI, "path_unlink_file", [I32, I32, I32], [I32])
-        if "inputready" in self.uses:
+        if self.uses & {"inputready", "sleep"}:                     # unreleased: waiting for input or for a time is one poll_oneoff call
             self.poll_oneoff = m.import_func(WASI, "poll_oneoff", [I32, I32, I32, I32], [I32])
+        if "keymode" in self.uses:                                  # unreleased: key mode is the host's business (the zoomy module, not WASI)
+            self.key_mode = m.import_func("zoomy", "key_mode", [I32], [])
         if self.uses & {"envarr", "termsize"}:
             self.environ_sizes_get = m.import_func(WASI, "environ_sizes_get", [I32, I32], [I32])
             self.environ_get = m.import_func(WASI, "environ_get", [I32, I32], [I32])
@@ -429,6 +431,10 @@ class Runtime:
         self.read_b = self.fn("read_b", [], [I32])
         if "inputready" in self.uses:
             self.inready = self.fn("inready", [], [I32])
+        if "sleep" in self.uses:                                    # unreleased: wait N seconds (nanoseconds in)
+            self.sleep = self.fn("sleep", [I64])
+        if "keyread" in self.uses:                                  # unreleased: read a key without waiting (a byte, or -1)
+            self.keyread = self.fn("keyread", [], [I32])
         self.clock_ms = self.fn("clock_ms", [], [I64])
         self.fopen = self.fn("fopen", [I32, I32], [I32])
         self.copy_path = self.fn("copy_path", [I32, I32], [I32])
@@ -456,6 +462,10 @@ class Runtime:
         self.body_read()
         if "inputready" in self.uses:
             self.body_inready()
+        if "sleep" in self.uses:
+            self.body_sleep()
+        if "keyread" in self.uses:
+            self.body_keyread()
         self.body_files()
 
     # ------------------------------------------------------------------ output and errors
@@ -1111,6 +1121,25 @@ class Runtime:
                get:r""")
 
     # ------------------------------------------------------------------ input
+    def body_sleep(self):
+        # one poll_oneoff with one clock subscription (tag 0, clock 1, relative timeout): the host waits that long
+        f = self.sleep
+        f.pn("nanoseconds")
+        f.s("""get:nanoseconds i64:0 i64.lt_s if i64:0 set:nanoseconds end       # a negative time waits for nothing
+               i32:%(sub)d i64:1 i64.store
+               i32:%(sub)d i32:0 i32.store8:8
+               i32:%(sub)d i32:1 i32.store:16
+               i32:%(sub)d get:nanoseconds i64.store:24
+               i32:%(sub)d i64:0 i64.store:32
+               i32:%(sub)d i32:0 i32.store:40
+               i32:%(sub)d i32:%(ev)d i32:1 i32:%(n)d call:poll_oneoff drop""" % {"sub": POLL, "ev": POLL + 128, "n": POLL + 200})
+
+    def body_keyread(self):
+        # a byte waiting now (or pushed back), else -1; the byte comes from getc, which also reports the end of input as -1
+        f = self.keyread
+        f.s("""call:inready i32.eqz if i32:-1 ret end
+               call:getc""")
+
     def body_inready(self):
         # 1 when a byte of standard input can be read now without waiting (or the input has ended), like the native poll.
         # A byte pushed back or already buffered counts; otherwise ask the host: standard input (event 1) against a clock that is already due.
@@ -1419,6 +1448,13 @@ class WasmCompiler:
         uses = {st[0] for st in self.zall(prog.stmts)} & {"openwarr", "wbyte", "closew", "unlinkarr", "envarr", "termsize"}
         if any(st[0] == "clock" and len(st) > 3 and st[3] == "input" for st in self.zall(prog.stmts)):
             uses.add("inputready")
+        kinds = {st[0] for st in self.zall(prog.stmts)}              # unreleased: real-time statements
+        if "wait" in kinds:
+            uses.add("sleep")
+        if "keyread" in kinds:
+            uses |= {"keyread", "inputready"}
+        if "keymode" in kinds:
+            uses.add("keymode")
         self.rt = Runtime(self.mod, self.string, uses, not self.ints)
         self.gvars = {}
         self.arrays, self.arr_end = {}, ARR_START
@@ -2055,6 +2091,25 @@ class WasmCompiler:
             f.call(self.rt.fseek)
         elif k == "fsize":
             f.call(self.rt.fsize)
+            self.from_i64()
+            self.vset(st[2][1])
+        elif k == "wait":                                   # unreleased: wait N seconds -> nanoseconds for the host's poll
+            self.ex(st[2])
+            if self.ints:
+                f.s("i64:1000000000 i64.mul")
+            else:
+                f.f64(1e9)
+                f.op("f64.mul")
+            self.to_i64()
+            f.call(self.rt.sleep)
+        elif k == "keymode":                                # unreleased: turn key mode on or off (the host does it)
+            f.i32(1 if st[2] else 0)
+            f.call(self.rt.key_mode)
+        elif k == "keyread":                                # unreleased: the next key without waiting, into a variable
+            if st[2][0] != "var":
+                raise self.fail("'read a key into' needs a variable in WebAssembly (not an array item yet)")
+            f.call(self.rt.keyread)
+            f.s("i64.extend_i32_s")
             self.from_i64()
             self.vset(st[2][1])
         elif k == "clock":
@@ -2717,7 +2772,13 @@ self.onmessage = async (ev) => {
       d.setUint32(nr, total, true); return 0;
     },
     poll_oneoff(subs, events, n, ne) {                   // the input box is all there is: it can always be read
-      const d = dv(); d.setBigUint64(events, 2n, true); d.setUint32(ne, 1, true); return 0;
+      const d = dv();
+      if (n === 1 && d.getUint8(subs + 8) === 0) {       // 'wait N seconds': a page cannot sleep, so it spins until the time has passed
+        const until = performance.now() + Number(d.getBigUint64(subs + 24, true)) / 1e6;
+        while (performance.now() < until) { /* spin */ }
+        d.setBigUint64(events, 1n, true); d.setUint32(ne, 1, true); return 0;
+      }
+      d.setBigUint64(events, 2n, true); d.setUint32(ne, 1, true); return 0;
     },
     proc_exit(code) { throw new Exit(code); },
     clock_time_get(id, prec, out) { dv().setBigUint64(out, BigInt(Math.round(performance.now() * 1e6)), true); return 0; },
@@ -2729,7 +2790,7 @@ self.onmessage = async (ev) => {
     fd_close() { return 0; },
   };
   try {
-    const { instance } = await WebAssembly.instantiate(ev.data.wasm, { wasi_snapshot_preview1: wasi });
+    const { instance } = await WebAssembly.instantiate(ev.data.wasm, { wasi_snapshot_preview1: wasi, zoomy: { key_mode() {} } });
     mem = instance.exports.memory;
     instance.exports._start();
     self.postMessage({ done: true, code: 0 });

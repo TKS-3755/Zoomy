@@ -35,7 +35,7 @@ A Zoomy program in a terminal reads whole characters from standard input. It can
 
 ## Real-time games (unreleased)
 
-`lap_chase` keeps moving whether or not a key is pressed. It turns on key mode, so each key arrives the moment it is typed, and in every frame it reads whatever keys are waiting without stopping for one (`read a key into k without waiting`), then moves the world and waits a fraction of a second (`wait 0.05 seconds`). When the input has ended, it sees "ready but no key" for two frames in a row and stops. Key mode is restored on every exit, including after a runtime error. Piped input works the same way, so the tests can script it.
+`lap_chase` keeps moving whether or not a key is pressed, and its hills slow the car going uphill. It turns on key mode, so each key arrives the moment it is typed, and in every frame it reads whatever keys are waiting without stopping for one (`read a key into k without waiting`), then moves the world and waits a fraction of a second (`wait 0.05 seconds`). When the input has ended, it sees "ready but no key" for two frames in a row and stops. Key mode is restored on every exit, including after a runtime error. Piped input works the same way, so the tests can script it.
 
 ## The skeleton every game shares
 

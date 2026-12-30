@@ -35,7 +35,7 @@ BIG_MESSAGES = {"count": "a count cannot be negative", "step": "a 'for' loop nee
 BD_NO_FN = {"rounded", "format"}
 UNSUPPORTED = {"workers": "workers", "waitw": "workers", "syscall": "syscall", "extern": "extern", "runwith": "runwith",
                "openf": "files", "openarr": "files", "closef": "files", "seekf": "files", "fsize": "files",
-               "clock": "'read the clock'", "keyread": "key input", "keymode": "key input"}
+               "clock": "'read the clock'"}
 
 
 def _rn(name):
@@ -536,6 +536,17 @@ class Lowerer:
         out = self.fresh("v")
         self.emit(["convert", self.line, "character", ["var", src], ["var", out]])
         self.do("bn_small", self.place(s[4]), ["var", out])
+
+    def s_wait(self, s):                            # unreleased: wait N seconds - the low 64 bits of N are the seconds
+        self.emit(["wait", self.line, self.call("bn_low", self.X(s[2]))])
+
+    def s_keymode(self, s):                         # unreleased: turn on / off key mode (no value to convert)
+        self.emit(["keymode", self.line, s[2]])
+
+    def s_keyread(self, s):                         # unreleased: read a key without waiting into a Big Number
+        v = self.fresh("v")
+        self.emit(["keyread", self.line, ["var", v]])
+        self.do("bn_small", self.place(s[2]), ["var", v])
 
     def s_read(self, s):
         kind, target = s[2], s[3]

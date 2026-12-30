@@ -27,6 +27,24 @@ if (isMainThread) {
   const w = imports.wasi_snapshot_preview1;
   const { fd_write, fd_read } = w;
   let mem = null;
+  // 'turn on key mode' / 'turn off key mode': no line buffering or echo on a terminal, given back on exit (stty does it, the way a terminal program can)
+  const { execFileSync } = require("node:child_process");
+  const isTerminal = require("node:tty").isatty(0);
+  const keyState = { saved: null };
+  const stty = (args) => execFileSync("stty", args, { stdio: ["inherit", "pipe", "ignore"] }).toString().trim();
+  const keyMode = (on) => {
+    if (!isTerminal) return;
+    try {
+      if (on) {
+        if (keyState.saved === null) keyState.saved = stty(["-g"]);
+        stty(["-icanon", "-echo", "min", "0", "time", "0"]);
+      } else if (keyState.saved !== null) {
+        stty([keyState.saved]);
+        keyState.saved = null;
+      }
+    } catch (e) { /* no stty: the program still runs, with line input */ }
+  };
+  const giveBackKeys = () => keyMode(false);
   const nap = new Int32Array(new SharedArrayBuffer(4));
   const retry = (f) => { for (;;) { try { return f(); } catch (e) { if (e.code !== "EAGAIN") throw e; Atomics.wait(nap, 0, 0, 2); } } };
   w.fd_write = (fd, iovs, n, nw) => {
@@ -62,6 +80,12 @@ if (isMainThread) {
   };
   w.poll_oneoff = (subs, events, n, ne) => {
     const d = new DataView(mem.buffer);
+    if (n === 1 && d.getUint8(subs + 8) === 0) {            // one clock subscription: 'wait N seconds' - sleep for its time
+      const nanoseconds = Number(d.getBigInt64(subs + 24, true));
+      if (nanoseconds > 0) Atomics.wait(nap, 0, 0, nanoseconds / 1e6);
+      d.setBigUint64(events, 1n, true); d.setUint32(ne, 1, true);
+      return 0;
+    }
     d.setBigUint64(events, ready() ? 2n : 1n, true);       // the event's userdata: 2 = input, 1 = the clock
     d.setUint32(ne, 1, true);
     return 0;
@@ -82,6 +106,7 @@ if (isMainThread) {
     d.setUint32(nr, got, true);
     return 0;
   };
+  imports.zoomy = { key_mode: (on) => keyMode(on !== 0) };
   WebAssembly.compile(fs.readFileSync(file)).then((m) => WebAssembly.instantiate(m, imports)).then((inst) => {
     mem = inst.exports.memory;
     try {
@@ -91,6 +116,8 @@ if (isMainThread) {
         fs.writeSync(2, "zoomy: runtime error: too many nested calls (a function calls itself without stopping?)\n");
         parentPort.postMessage(255);
       } else throw e;
+    } finally {
+      giveBackKeys();
     }
-  }).catch((e) => { fs.writeSync(2, "zoomy: " + e.message + "\n"); parentPort.postMessage(1); });
+  }).catch((e) => { giveBackKeys(); fs.writeSync(2, "zoomy: " + e.message + "\n"); parentPort.postMessage(1); });
 }

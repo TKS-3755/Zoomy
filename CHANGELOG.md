@@ -6,14 +6,18 @@ The chess engine APEX-Z has its own repository and version since 7.2 ([github.co
 
 ## Unreleased (next: 9.1)
 
-Real-time terminal games: a program can wait for a time and read keys without stopping to wait for them. Native and Python backends; WebAssembly refuses these statements with a clear message.
+Real-time terminal games: a program can wait for a time and read keys without stopping to wait for them. Native, Python and WebAssembly (Node.js) builds all do it.
 
 * `wait N seconds` (Python backend: `wait` of a negative time waits for nothing, as the native build always did; it used to be a crash). Native: `nanosleep` in the runtime (entry +130).
 * `turn on key mode` / `turn off key mode`: no line buffering and no echo, so a key is read the moment it is pressed. Native: `termios` ioctls in the runtime (entries +135, +140); the terminal is given back on every exit, including runtime errors. A standard input that is not a terminal is left alone.
 * `read a key into k without waiting`: the next byte if one is waiting, else -1. Never waits. Native: `poll` plus a one-byte read (entry +145).
 * New example `examples/games/lap_chase.zmy`: a real-time three-lap terminal racer with rivals, bends, hills and a km/h readout. Built on these statements.
-* `tests/test_keys.py` covers piped input on both backends, that `wait` really waits, key mode on a real pseudo-terminal (a key arrives with no Enter, and the terminal is restored after a normal exit and after a runtime error), Big Numbers with `wait` on the Python backend (native refuses it clearly), and the WebAssembly refusal.
-* Not yet: WebAssembly key mode and waiting (WASI has no way to change terminal mode), and `wait` in Big Numbers natively.
+* WebAssembly: `wait N seconds` is one `poll_oneoff` call with a clock subscription, so Node.js sleeps for real (`Atomics.wait`); a page cannot sleep, so it spins until the time has passed. `read a key ... without waiting` uses the same readiness check as `read the waiting input`. `turn on key mode` is a host call (`zoomy.key_mode`): Node.js runs `stty -icanon -echo min 0 time 0` on the terminal and puts the saved settings back on exit, including after a runtime error; the web page does nothing with it.
+* Big Numbers: `wait` takes the low 64 bits of the number as seconds (native and WebAssembly), and `read a key into k without waiting` reads a key as a Big Number (-1 when none is waiting).
+* Fix (Big Numbers): converting a negative 64-bit value to a Big Number (`bn_small`) gave the positive value 2^64 - 1 for -1 and other negative values. Sign extension now sets every high limb, tested by the key and wait checks.
+* `examples/games/lap_chase.zmy` now uses the hills: going uphill slows the car and downhill speeds it up, and the screen shows the road's slope.
+* `tests/test_keys.py` covers piped input, that `wait` really waits (and a negative wait does nothing), Big Numbers waiting and reading keys, key mode on a real pseudo-terminal (a key arrives with no Enter, and the terminal is restored after a normal exit and after a runtime error), on all three backends.
+* Still not available: key mode in a web page (a page has no terminal to change); `read a key into` an array item on WebAssembly (the same limit `read` has there today).
 
 ## Zoomy 9.0 (2026-12-29)
 

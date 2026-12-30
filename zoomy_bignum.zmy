@@ -37,6 +37,14 @@ define bn_small with pd and v:
     set item pd of bn to lo
     set j to pd + 1
     set item j of bn to hi
+    (The top bit tells the sign, and this also works when the program counts unsigned: a negative value has ones in every limb above the low 64 bits.)
+    Let a number be called sign_bit
+    set sign_bit to v
+    shift sign_bit right by 63 bits
+    if sign_bit is 1:
+        Let a number be called limb_index
+        for limb_index from pd + 2 to pd + 31:
+            set item limb_index of bn to 4294967295
 
 define bn_isneg with pa:
     Let a number be called j

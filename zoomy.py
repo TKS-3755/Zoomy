@@ -4089,13 +4089,6 @@ def build_wasm(src, out_name, run, ints, mode, depth):
     import zoomy_wasm
     try:
         prog = zoomy_py.load_program(src, ints)
-        # unreleased: waiting for a time and key mode are native and Python only for now (WebAssembly has no clock sleep and no keyboard mode)
-        _new_kinds = {"wait": "wait N seconds", "keymode": "turn on key mode", "keyread": "read a key ... without waiting"}
-        for _st in zoomy_py.all_stmts(prog.stmts):
-            if _st[0] in _new_kinds:
-                print(f"[Error] this program uses things the WebAssembly backend cannot do yet: '{_new_kinds[_st[0]]}' "
-                      "(WebAssembly has no way to wait for a time or to read keys without Enter)")
-                return 1
         if getattr(prog, "big", False) or getattr(prog, "bd", False):
             import zoomy_big
             if not prog.big_native_ok:
