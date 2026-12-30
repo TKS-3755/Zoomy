@@ -32,6 +32,10 @@
 ;     +120 rt_termsize      -> rax = columns, rdx = rows (0 and 0 when neither standard output nor input is a terminal)
 ;     +80  rt_clock         -> rax = milliseconds on the monotonic clock
 ;     +65  rt_isqrt         rax = x -> rax = floor(sqrt(x)) (0 for x <= 0)
+;     +130 rt_sleep         rdi = seconds (rcx = 0: integer seconds) or the bits of a double (rcx = 1)  -> sleeps (no result)
+;     +135 rt_key_on        standard input: no line buffering, no echo, reads return at once (no-op when not a terminal)
+;     +140 rt_key_restore   if standard input is in key mode (ICANON off), put back line buffering and echo; keeps rdi, rsi, rdx
+;     +145 rt_key_read      rdi = &pushback slot -> rax = next byte 0..255 if one is waiting now, else -1 (never waits)
 ;
 ; Everything is raw Linux syscalls; no libc, no data section, no relocations.
 ; Number format of rt_print_f64:
@@ -69,6 +73,10 @@ entry_table:
     jmp near rt_getenv          ; +115
     jmp near rt_termsize        ; +120
     jmp near rt_input_ready     ; +125
+    jmp near rt_sleep           ; +130
+    jmp near rt_key_on          ; +135
+    jmp near rt_key_restore     ; +140
+    jmp near rt_key_read        ; +145
 
 ; -----------------------------------------------------------------------------
 ; rt_print_f64 : print the double in xmm0 to stdout
@@ -450,6 +458,7 @@ rt_index_error:
     mov edx, .msg_end - .msg
     syscall
     mov edi, 255
+    call rt_key_restore
     mov eax, 60
     syscall
 .msg:
@@ -1037,5 +1046,141 @@ rt_fail:
     mov edi, 2
     syscall
     mov edi, 255
+    call rt_key_restore
     mov eax, 60
     syscall
+
+; -----------------------------------------------------------------------------
+; unreleased: waiting and keys
+; -----------------------------------------------------------------------------
+; rt_sleep: nanosleep for the number of seconds given. rcx = 1 when rdi holds the
+; bits of a double (float mode), 0 when rdi is a whole number of seconds.
+; Negative times sleep for nothing. Nothing is returned.
+rt_sleep:
+    sub rsp, 16
+    test ecx, ecx
+    jz .whole
+    movq xmm0, rdi
+    cvttsd2si rax, xmm0             ; whole seconds
+    cvtsi2sd xmm1, rax
+    subsd xmm0, xmm1                ; the fraction left over
+    mov rcx, 0x41CDCD6500000000     ; 1e9, as a double
+    movq xmm1, rcx
+    mulsd xmm0, xmm1
+    cvttsd2si rdx, xmm0             ; nanoseconds
+    jmp .have
+.whole:
+    mov rax, rdi
+    xor edx, edx
+.have:
+    test rax, rax
+    jns .seconds_ok
+    xor eax, eax
+    xor edx, edx
+.seconds_ok:
+    test rdx, rdx
+    jns .nanoseconds_ok
+    xor edx, edx
+.nanoseconds_ok:
+    mov [rsp], rax
+    mov [rsp+8], rdx
+    mov eax, 35                     ; nanosleep(&time, NULL)
+    mov rdi, rsp
+    xor esi, esi
+    syscall
+    add rsp, 16
+    ret
+
+; rt_key_on: put standard input into key mode: no line buffering, no echo, and a
+; read returns at once (VMIN = 0, VTIME = 0). A standard input that is not a
+; terminal is left alone.
+; termios layout (Linux x86-64): c_iflag, c_oflag, c_cflag, c_lflag at 0, 4, 8, 12;
+; c_line at 16; c_cc at 17 with VTIME = 5 and VMIN = 6.
+rt_key_on:
+    sub rsp, 64
+    mov eax, 16                     ; ioctl(0, TCGETS, &t)
+    xor edi, edi
+    mov esi, 0x5401
+    mov rdx, rsp
+    syscall
+    test rax, rax
+    js .done
+    and dword [rsp+12], 0xFFFFFFF5  ; clear ICANON (2) and ECHO (8)
+    mov byte [rsp+17+6], 0          ; VMIN = 0
+    mov byte [rsp+17+5], 0          ; VTIME = 0
+    mov eax, 16                     ; ioctl(0, TCSETS, &t)
+    xor edi, edi
+    mov esi, 0x5402
+    mov rdx, rsp
+    syscall
+.done:
+    add rsp, 64
+    ret
+
+; rt_key_restore: when standard input is in key mode (ICANON off), put back the
+; usual line settings (ICANON, ECHO, VMIN = 1, VTIME = 0). Otherwise it does
+; nothing. It keeps rdi, rsi and rdx, so it can run just before exit.
+rt_key_restore:
+    push rdi
+    push rsi
+    push rdx
+    sub rsp, 64
+    mov eax, 16                     ; ioctl(0, TCGETS, &t)
+    xor edi, edi
+    mov esi, 0x5401
+    mov rdx, rsp
+    syscall
+    test rax, rax
+    js .done
+    test dword [rsp+12], 2          ; ICANON still on: not in key mode
+    jnz .done
+    or dword [rsp+12], 10           ; set ICANON (2) and ECHO (8)
+    mov byte [rsp+17+6], 1          ; VMIN = 1
+    mov byte [rsp+17+5], 0          ; VTIME = 0
+    mov eax, 16                     ; ioctl(0, TCSETS, &t)
+    xor edi, edi
+    mov esi, 0x5402
+    mov rdx, rsp
+    syscall
+.done:
+    add rsp, 64
+    pop rdx
+    pop rsi
+    pop rdi
+    ret
+
+; rt_key_read: the next byte of standard input if one is waiting right now, else -1.
+; A byte pushed back by the runtime comes first.
+rt_key_read:
+    cmp qword [rdi], -1
+    je .poll
+    mov rax, [rdi]
+    mov qword [rdi], -1
+    ret
+.poll:
+    sub rsp, 16
+    mov dword [rsp], 0              ; struct pollfd { fd = 0, events = POLLIN, revents }
+    mov word [rsp+4], 1
+    mov word [rsp+6], 0
+    mov eax, 7                      ; poll(&pfd, 1, 0)
+    mov rdi, rsp
+    mov esi, 1
+    xor edx, edx
+    syscall
+    test rax, rax
+    jle .none
+    mov byte [rsp+8], 0
+    xor eax, eax                    ; read(0, &byte, 1)
+    xor edi, edi
+    lea rsi, [rsp+8]
+    mov edx, 1
+    syscall
+    cmp rax, 1
+    jne .none
+    movzx eax, byte [rsp+8]
+    add rsp, 16
+    ret
+.none:
+    mov rax, -1
+    add rsp, 16
+    ret

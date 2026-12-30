@@ -78,6 +78,7 @@ CHECKS = [
     ("big decimal math (sin cos tan atan ln exp)", ["tests/test_bdmath.py"], ZERO, {}, None),
     ("vector", ["tests/test_vector.py"], r"ok", {}, SAME),
     ("sys", ["tests/test_sys.py"], r"ALL OK", {}, SAME),
+    ("keys and waiting", ["tests/test_keys.py"], r"ALL OK", {}, SAME),
     ("optimizer", ["tests/test_opt.py"], r" 0 differences", {}, SAME),
     ("optimizer regs", ["tests/test_ints.py", "60"], ZERO, {"ZOOMY_REGS": "1"}, None),
 ]

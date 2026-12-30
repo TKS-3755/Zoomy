@@ -1,0 +1,7 @@
+(unreleased: a runtime error while in key mode must still give the terminal back.)
+from now on, use integers instead of floats
+Let a number be called zero
+turn on key mode
+wait 1 second
+set zero to 0
+print 1 / zero

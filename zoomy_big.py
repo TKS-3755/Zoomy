@@ -35,7 +35,7 @@ BIG_MESSAGES = {"count": "a count cannot be negative", "step": "a 'for' loop nee
 BD_NO_FN = {"rounded", "format"}
 UNSUPPORTED = {"workers": "workers", "waitw": "workers", "syscall": "syscall", "extern": "extern", "runwith": "runwith",
                "openf": "files", "openarr": "files", "closef": "files", "seekf": "files", "fsize": "files",
-               "clock": "'read the clock'"}
+               "clock": "'read the clock'", "keyread": "key input", "keymode": "key input"}
 
 
 def _rn(name):

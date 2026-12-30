@@ -1,0 +1,11 @@
+(unreleased: key mode on a real terminal. Each key is shown the moment it is typed, with no Enter. The letter q ends the game.)
+Let a number be called key_code
+set key_code to -1
+turn on key mode
+while key_code is not 113:
+    read a key into key_code without waiting
+    if key_code is at least 0:
+        print "got {key_code}"
+    wait 0.02 seconds
+turn off key mode
+print "done"

@@ -4,6 +4,17 @@ The Zoomy version is `VERSION` in `zoomy.py` (`python3 zoomy.py --version`) and 
 
 The chess engine APEX-Z has its own repository and version since 7.2 ([github.com/TKS-3755/Apex-Z](https://github.com/TKS-3755/Apex-Z)); its history up to 7.2 stays below.
 
+## Unreleased (next: 9.1)
+
+Real-time terminal games: a program can wait for a time and read keys without stopping to wait for them. Native and Python backends; WebAssembly refuses these statements with a clear message.
+
+* `wait N seconds` (Python backend: `wait` of a negative time waits for nothing, as the native build always did; it used to be a crash). Native: `nanosleep` in the runtime (entry +130).
+* `turn on key mode` / `turn off key mode`: no line buffering and no echo, so a key is read the moment it is pressed. Native: `termios` ioctls in the runtime (entries +135, +140); the terminal is given back on every exit, including runtime errors. A standard input that is not a terminal is left alone.
+* `read a key into k without waiting`: the next byte if one is waiting, else -1. Never waits. Native: `poll` plus a one-byte read (entry +145).
+* New example `examples/games/lap_chase.zmy`: a real-time three-lap terminal racer with rivals, bends, hills and a km/h readout. Built on these statements.
+* `tests/test_keys.py` covers piped input on both backends, that `wait` really waits, key mode on a real pseudo-terminal (a key arrives with no Enter, and the terminal is restored after a normal exit and after a runtime error), Big Numbers with `wait` on the Python backend (native refuses it clearly), and the WebAssembly refusal.
+* Not yet: WebAssembly key mode and waiting (WASI has no way to change terminal mode), and `wait` in Big Numbers natively.
+
 ## Zoomy 9.0 (2026-12-29)
 
 * New logo: a sliced Z bridges pseudocode (grey lines, orange) and compiled code (`>_`, pink). The lettering is drawn as shapes, so it looks the same on every computer.

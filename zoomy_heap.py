@@ -466,6 +466,10 @@ class Lower:
             self.ty(s[2])
         elif k == "clock":
             self.assign_place(s[2], N)
+        elif k == "keyread":
+            self.assign_place(s[2], N)
+        elif k == "keymode":
+            pass
         elif k == "readfile":
             self.ty(s[2])
             self.assign_place(s[3], T)

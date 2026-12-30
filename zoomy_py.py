@@ -2314,6 +2314,15 @@ class Front:
             return ["wbyte", line, val]
         if w == "read":
             p.i += 1
+            if p.is_word("a") and p.is_word("key", 1):
+                # unreleased: the next key (byte) if one is waiting right now, else -1; never waits
+                p.i += 2
+                p.expect_word("into")
+                target = self.place(p, line)
+                p.expect_word("without")
+                p.expect_word("waiting")
+                p.expect_end()
+                return ["keyread", line, target]
             if p.is_word("file") and p.peek(1)[0] != "eof":
                 p.i += 1
                 path = p.parse_or()
@@ -2482,6 +2491,11 @@ class Front:
             return [w, line, target]
         if w == "start" and (nxt[0] == "num" or (nxt[0] == "word" and p.peek(2)[1] in ("workers", "worker"))):
             return self.workers_stmt(p, line)
+        if w == "turn" and nw in ("on", "off") and p.is_word("key", 2) and p.is_word("mode", 3):
+            # unreleased: turn on key mode (no line buffering or echo) / turn off key mode
+            p.i += 4
+            p.expect_end()
+            return ["keymode", line, nw == "on"]
         if w == "wait" and nw == "for" and p.peek(2)[0] == "word" and p.peek(2)[1] in ("the", "workers"):
             p.i += 2
             p.accept_words("the")
@@ -3436,7 +3450,7 @@ class Program:
         flags, other = set(), set()                             # yes/no names; names given anything else by a non-`set` statement
         sets = [s for s in allst if s[0] == "set" and s[2][0] == "var"]
         for s in allst:
-            if s[0] in ("aug", "calc", "load", "read", "convert", "callstore", "foreach", "for", "readfile", "openf", "openarr", "clock", "fsize", "syscall", "envarr", "termsize"):
+            if s[0] in ("aug", "calc", "load", "read", "convert", "callstore", "foreach", "for", "readfile", "openf", "openarr", "clock", "keyread", "fsize", "syscall", "envarr", "termsize"):
                 other.update(assigned_names(s))
             elif s[0] == "define":
                 other.update(s[3])
@@ -3616,8 +3630,12 @@ class Program:
                 ok = s[2] is None or self._nx(s[2])
             elif k == "workers":
                 ok = self._nx(s[2]) and s[3][0] == "var"
-            elif k == "clock" or k == "fsize":
+            elif k == "clock" or k == "fsize" or k == "keyread":
                 ok = s[2][0] == "var"
+            elif k == "wait":
+                ok = self._nx(s[2])
+            elif k == "keymode":
+                ok = True
             elif k == "syscall":
                 ok = self.ints and self._nx(s[2]) and all(self._nx(a) for a in s[3]) and (s[4] is None or s[4][0] == "var")
             elif k == "seekf":
@@ -3815,7 +3833,7 @@ def stmt_exprs(s):
         return [s[2]] if s[2] else []
     if k == "finish":
         return [s[2]] if s[2] else []
-    if k == "clock" or k == "fsize":
+    if k == "clock" or k == "fsize" or k == "keyread":
         return [s[2]]
     if k == "syscall":
         return [s[2]] + list(s[3])
@@ -3911,7 +3929,7 @@ def assigned_names(s):
         out.append(s[2])
     elif k == "workers":
         place(s[3])
-    elif k == "clock" or k == "fsize":
+    elif k == "clock" or k == "fsize" or k == "keyread":
         place(s[2])
     elif k == "syscall":
         if s[4] is not None:
@@ -4257,6 +4275,12 @@ class Gen:
         else:
             self.assign(s[4], call)
 
+    def s_keymode(self, s):
+        self.add(f"_zkeymode({bool(s[2])})")
+
+    def s_keyread(self, s):
+        self.assign(s[2], "_zkeyread()")
+
     def s_clock(self, s):
         self.assign(s[2], ("_zinput()" if s[3] == "input" else "_zcores()") if len(s) > 3 else "_zclock()")
 
@@ -4337,7 +4361,7 @@ class Gen:
         self.add(f"({self.E(s[2])}).clear()")
 
     def s_wait(self, s):
-        self.add(f"_ztime.sleep({self.E(s[2])})")
+        self.add(f"_zwait({self.E(s[2])})")
 
     def s_delete(self, s):
         self.add(f"_zdeletefile({self.E(s[2])})")

@@ -1,0 +1,181 @@
+(LAP CHASE: a real-time terminal racer. You drive a small car around a closed loop of bends and hills, with three rival cars. Original code, written to show Zoomy's real-time input: the game keeps moving whether or not you press a key.)
+(Controls, live, no Enter needed:   a = steer left   d = steer right   w = accelerate   s = brake   q = quit)
+(The screen is drawn about twenty times a second. Every key waiting at that moment is read at once; nothing ever waits for a key.)
+(You finish after three laps. Your position, P1 to P4, is shown in the top corner.)
+
+make the_track_length a global number
+make frame_time_seconds a global number
+make player_total_distance a global number
+make player_side a global number
+make player_speed a global number
+make steer_direction a global number
+make the_game_is_over a global flag
+make the_race_is_won a global flag
+make frame_count a global number
+Create an array named rival_total_distance with 3 slots
+Create an array named rival_speed with 3 slots
+Create an array named rival_side with 3 slots
+Create an array named picture_row with 60 slots
+
+define bend_at with distance:
+    (Positive bends to the right, negative to the left. The loop repeats every lap, so the bends repeat too.)
+    give back (sine of (distance / the_track_length * 6.2831853 * 3)) * 0.7
+
+define hill_height_at with distance:
+    give back (sine of (distance / the_track_length * 6.2831853 * 2)) * 4
+
+define road_ahead_distance with row_number:
+    (Rows near the bottom of the screen look a short way ahead, rows near the top look far ahead.)
+    give back 2 + ((17 - row_number) * (17 - row_number) * 0.6)
+
+define half_road_columns_at with ahead_distance:
+    give back floor of (900 / (ahead_distance + 40))
+
+define player_position:
+    Let a number be called ahead_of_player
+    Let a number be called position_number
+    set position_number to 1
+    for ahead_of_player from 0 to 2:
+        if rival_total_distance[ahead_of_player] is above player_total_distance:
+            add 1 to position_number
+    give back position_number
+
+define stamp with column_number and character_code:
+    if column_number is at least 0 and column_number is below 60:
+        set item column_number of picture_row to character_code
+    give back 0
+
+routine draw_the_screen:
+    Let numbers be called row_number, column_number, ahead_distance and centre_column
+    Let numbers be called half_width and shift_amount and laps_done
+    Let a number be called rival_number
+    Let a number be called rival_gap
+    Let a number be called rival_row
+    Let a number be called position_now
+    set position_now to player_position()
+    set laps_done to floor of (player_total_distance / the_track_length)
+    write char 27
+    write char 91
+    write char 72
+    print "LAP CHASE   P{position_now}   {floor of (player_speed * 3.6)} km/h   lap {laps_done + 1} of 3"
+    for row_number from 0 to 17:
+        set ahead_distance to road_ahead_distance(row_number)
+        set half_width to half_road_columns_at(ahead_distance)
+        set shift_amount to floor of (bend_at(player_total_distance + ahead_distance) * ahead_distance * 0.35)
+        if shift_amount is above 20:
+            set shift_amount to 20
+        if shift_amount is below -20:
+            set shift_amount to -20
+        set centre_column to 30 + shift_amount
+        for column_number from 0 to 59:
+            set item column_number of picture_row to 32
+        for column_number from centre_column - half_width - 1 to centre_column + half_width + 1:
+            call stamp with column_number and 58
+        for column_number from centre_column - half_width to centre_column + half_width:
+            call stamp with column_number and 46
+        call stamp with centre_column - half_width and 124
+        call stamp with centre_column + half_width and 124
+        if floor of (ahead_distance / 3 + player_total_distance / 3) mod 2 is 0:
+            call stamp with centre_column and 61
+        for rival_number from 0 to 2:
+            set rival_gap to rival_total_distance[rival_number] - player_total_distance
+            set rival_row to 0
+            if rival_gap is at least ahead_distance - 1 and rival_gap is below ahead_distance + 1:
+                call stamp with centre_column + floor of (rival_side[rival_number] * half_width) and 50 + rival_number + 1
+        if row_number is 17:
+            call stamp with 30 + floor of (player_side * 2) and 65
+        for column_number from 0 to 59:
+            write char (item column_number of picture_row)
+        print ""
+
+routine move_the_cars:
+    Let a number be called rival_number
+    Let a number be called bend_now
+    set bend_now to bend_at(player_total_distance)
+    if player_speed is above 0:
+        set player_side to player_side - (bend_now * player_speed * player_speed * 0.0006 * frame_time_seconds)
+    set player_side to player_side + (steer_direction * 6 * frame_time_seconds * (player_speed / 30))
+    set steer_direction to steer_direction * 0.85
+    if player_side is above 9 or player_side is below -9:
+        set player_speed to player_speed - (12 * frame_time_seconds)
+        if player_side is above 9:
+            set player_side to 9
+        if player_side is below -9:
+            set player_side to -9
+    set player_total_distance to player_total_distance + (player_speed * frame_time_seconds)
+    for rival_number from 0 to 2:
+        add rival_speed[rival_number] * frame_time_seconds to item rival_number of rival_total_distance
+    if player_total_distance is at least 3 * the_track_length:
+        set the_race_is_won to yes
+        set the_game_is_over to yes
+
+define change_speed_from_key with key_code:
+    if key_code is 119:
+        set player_speed to player_speed + (14 * frame_time_seconds)
+    if key_code is 115:
+        set player_speed to player_speed - (30 * frame_time_seconds)
+    if key_code is 97:
+        set steer_direction to -1
+    if key_code is 100:
+        set steer_direction to 1
+    if player_speed is below 0:
+        set player_speed to 0
+    if player_speed is above 70:
+        set player_speed to 70
+    give back 0
+
+(main program)
+set the_track_length to 754
+set frame_time_seconds to 0.05
+set player_total_distance to 0
+set player_side to 0
+set player_speed to 0
+set steer_direction to 0
+set frame_count to 0
+set item 0 of rival_total_distance to -12
+set item 1 of rival_total_distance to -30
+set item 2 of rival_total_distance to -48
+set item 0 of rival_speed to 46
+set item 1 of rival_speed to 44
+set item 2 of rival_speed to 42
+set item 0 of rival_side to -0.5
+set item 1 of rival_side to 0.3
+set item 2 of rival_side to 0.7
+
+Let a number be called key_code
+Let a number be called ready_now
+Let a number be called keys_read_this_frame
+Let a number be called end_of_input_frames
+set end_of_input_frames to 0
+turn on key mode
+while not the_game_is_over:
+    set keys_read_this_frame to 0
+    set key_code to 0
+    while key_code is not -1:
+        read a key into key_code without waiting
+        if key_code is at least 0:
+            if key_code is 113:
+                set the_game_is_over to yes
+            call change_speed_from_key with key_code
+            add 1 to keys_read_this_frame
+    read the waiting input into ready_now
+    (Ready but no key, two frames in a row, means the input has ended. A key that just arrives is read on the next frame.)
+    if key_code is -1 and ready_now is 1:
+        add 1 to end_of_input_frames
+    else:
+        set end_of_input_frames to 0
+    if end_of_input_frames is at least 2:
+        set the_game_is_over to yes
+    if not the_game_is_over:
+        run move_the_cars
+        run draw_the_screen
+        add 1 to frame_count
+        wait 0.05 seconds
+turn off key mode
+Let a number be called final_position
+set final_position to player_position()
+if the_race_is_won:
+    print "FINISHED in P{final_position}!"
+else:
+    print "Race stopped after {frame_count} frames."
+finish with 0

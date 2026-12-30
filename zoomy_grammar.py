@@ -927,6 +927,13 @@ class Resolver:
     def r_clear(self, s, sc):
         return [["clear", s[1], self.list_target(s[2], sc, "clear")[0]]]
 
+    def r_keymode(self, s, sc):
+        return [["keymode", s[1], s[2]]]
+
+    def r_keyread(self, s, sc):
+        tgt, _ = self.assign(s[2], ["num", 0.0], "number", sc)
+        return [["keyread", s[1], tgt]]
+
     def r_wait(self, s, sc):
         return [["wait", s[1], self.expr(s[2], sc)[0]]]
 

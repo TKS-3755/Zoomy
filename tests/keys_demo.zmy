@@ -1,0 +1,14 @@
+(unreleased demo: a non-blocking key read, and waiting for a time. Piped input: the program must see the bytes at once and never wait.)
+Let a number be called key_code
+Let a number be called count
+Let a number be called started
+Let a number be called finished
+read the clock into started
+wait 0.2 seconds
+read the clock into finished
+print "waited long enough: {finished - started is at least 190}"
+set count to 0
+while count is below 4:
+    read a key into key_code without waiting
+    print "key {key_code}"
+    add 1 to count

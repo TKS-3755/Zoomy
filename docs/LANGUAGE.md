@@ -239,6 +239,9 @@ because only the names written in the sentence are tracked. `swap` and the cycli
     try:  ...  if it fails [as e]:  ... always:  ...    (the message is in `problem` (or `e`))
     fail with "message"             check that x is at least 0
     wait 2 seconds                  finish [with code]
+    wait 0.05 seconds               (fractions in float mode; whole seconds in integer and Big Numbers modes)
+    turn on key mode                turn off key mode        (keys arrive without Enter; turn it off before the program ends or it is restored automatically)
+    read a key into k without waiting    (the next byte, or -1 when none is waiting; never waits)
     include nocalc's math    (Zoomy library files (case-insensitive, .zmy or .zmy.txt))
 ```
 ### Two ways of writing arithmetic

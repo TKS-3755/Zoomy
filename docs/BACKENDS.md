@@ -58,6 +58,9 @@ A worker ends with `finish`; the original calls `wait for the workers`. Native o
 ```
 read the core count into n                      (CPUs this process may use; both backends)
 read the waiting input into n                   (1 when standard input can be read without waiting; WebAssembly: the same under Node.js; a web page's input box is always ready)
+wait 0.05 seconds                               (native and Python; WebAssembly refuses it for now)
+turn on key mode / turn off key mode            (native and Python; no line buffering or echo on a terminal; restored on every exit)
+read a key into k without waiting               (native and Python; the next byte or -1, never waits)
 open the file named by NAME for reading         (NAME is an array of character codes, 0 at the end)
 call the system with the phone number 39 and store the answer in pid
 call the system with the phone number 1 using 1 and buf and 5     (up to 6 arguments)

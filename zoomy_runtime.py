@@ -1176,6 +1176,12 @@ def _zgetc():
     return b[0] if b else -1
 
 
+def _zwait(seconds):
+    """wait N seconds: a negative time waits for nothing (the native backend does the same)."""
+    if seconds > 0:
+        _ztime.sleep(seconds)
+
+
 def _zcores():
     import os
     try:
@@ -1215,6 +1221,60 @@ def _zclock():
     import time
     ms = time.monotonic_ns() // 1000000
     return ms if _ZINTS else float(ms)
+
+
+_zkey_saved = None           # the normal terminal settings, kept while key mode is on
+_zkey_registered = False
+
+
+def _zkeymode(on):
+    """unreleased: turn key mode on (no line buffering, no echo, reads return at once) or off (back to normal)."""
+    global _zkey_saved, _zkey_registered
+    try:
+        import termios
+        fd = _zsys.stdin.fileno()
+        if on:
+            attrs = termios.tcgetattr(fd)
+            if _zkey_saved is None:
+                _zkey_saved = [list(x) if isinstance(x, list) else x for x in attrs]
+            attrs = [list(x) if isinstance(x, list) else x for x in attrs]
+            attrs[3] &= ~(termios.ICANON | termios.ECHO)
+            attrs[6][termios.VMIN] = 0
+            attrs[6][termios.VTIME] = 0
+            termios.tcsetattr(fd, termios.TCSANOW, attrs)
+            if not _zkey_registered:
+                import atexit
+                atexit.register(_zkeymode, False)
+                _zkey_registered = True
+        elif _zkey_saved is not None:
+            termios.tcsetattr(fd, termios.TCSANOW, _zkey_saved)
+            _zkey_saved = None
+    except Exception:
+        pass            # not a terminal: nothing to change
+
+
+def _zkeyread():
+    """unreleased: the next byte if one is waiting right now, else -1. Never waits."""
+    import select
+    if _zin.pb != -1:
+        c, _zin.pb = _zin.pb, -1
+    elif _zin.f is not None:
+        b = _zin.f.read(1)
+        c = b[0] if b else -1
+    elif _zbuffered():
+        b = _zsys.stdin.buffer.read(1)            # already read ahead by Python: no waiting
+        c = b[0] if b else -1
+    else:
+        try:
+            ready = select.select([0], [], [], 0)[0]
+        except Exception:
+            ready = []
+        if ready:
+            b = _zos.read(0, 1)
+            c = b[0] if b else -1
+        else:
+            c = -1
+    return c if _ZINTS else float(c)
 
 
 def _zopen(path):

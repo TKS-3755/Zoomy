@@ -1,6 +1,6 @@
 # How the games were made
 
-Nine games, all written in Zoomy, all playable in a terminal. This guide explains how they are built, so you can read one, learn the pattern, and write your own. If you have never seen Zoomy, do the lessons in [`../learn/`](../learn/README.md) first (lessons 1 to 6 are enough).
+Ten games, all written in Zoomy, all playable in a terminal. This guide explains how they are built, so you can read one, learn the pattern, and write your own. If you have never seen Zoomy, do the lessons in [`../learn/`](../learn/README.md) first (lessons 1 to 6 are enough).
 
 Run any game with:
 
@@ -21,6 +21,7 @@ python3 zoomy.py examples/games/snake_garden.zmy --run
 | `maze_muncher` | mazes from text, chasing, a timed power-up |
 | `hillside_hopper` | a scrolling level, jumping and gravity, stomping |
 | `shadow_courier` | stealth: vision lines, patrols, distraction |
+| `lap_chase` | real-time input: `turn on key mode`, `read a key ... without waiting`, `wait` for frames, a racing track with bends and hills |
 
 ## The house rules
 
@@ -31,6 +32,10 @@ python3 zoomy.py examples/games/snake_garden.zmy --run
 ## Why the games are turn-driven
 
 A Zoomy program in a terminal reads whole characters from standard input. It cannot read a key press while a clock ticks. So every game is **one key per turn**: the program draws the screen, reads one key, updates the world one step, and draws again. Pressing any unlisted key means "wait", so the world moves on. Real-time games become "tick" games, and that is fine: it is how the first computer games worked too, and it makes the code easy to test with a script.
+
+## Real-time games (unreleased)
+
+`lap_chase` keeps moving whether or not a key is pressed. It turns on key mode, so each key arrives the moment it is typed, and in every frame it reads whatever keys are waiting without stopping for one (`read a key into k without waiting`), then moves the world and waits a fraction of a second (`wait 0.05 seconds`). When the input has ended, it sees "ready but no key" for two frames in a row and stops. Key mode is restored on every exit, including after a runtime error. Piped input works the same way, so the tests can script it.
 
 ## The skeleton every game shares
 
