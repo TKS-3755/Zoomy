@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Small native-speed benchmarks (integer mode): python3 tools/bench.py
-Zoomy 8 looked for easy wins here (constant folding, inlining small functions) and found the native compiler already
+Earlier work looked for easy wins here (constant folding, inlining small functions) and found the native compiler already
 folds constant sub-expressions and makes calls cheap, so no extra pass was added; these numbers are the baseline to beat."""
 import os, subprocess, sys, tempfile, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

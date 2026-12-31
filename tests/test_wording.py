@@ -1,4 +1,4 @@
-"""Zoomy 6.2 wording: the older phrasings are errors, and the migrator turns them into the new ones."""
+"""Wording: the older phrasings are errors, and the migrator turns them into the new ones."""
 import os, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools")); sys.path.insert(0, ROOT)

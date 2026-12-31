@@ -1,4 +1,4 @@
-"""Real-time input (Zoomy 9.1): `wait N seconds`, `read a key ... without waiting`, `turn on/off key mode`.
+"""Real-time input: `wait N seconds`, `read a key ... without waiting`, `turn on/off key mode`.
 
 Native, Python and WebAssembly must agree on piped input. Key mode is checked on a real pseudo-terminal:
 a key arrives with no Enter, and the terminal is given back after a normal exit and after a runtime error.

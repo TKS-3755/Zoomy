@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zoomy 7 Big Numbers (`from now on, use Big Numbers instead of floats`): 1024-bit whole numbers that wrap like the other
+"""Big Numbers (`from now on, use Big Numbers instead of floats`): 1024-bit whole numbers that wrap like the other
 integer modes.  Random programs are checked against Python's own integers.  (test_big_backends.py runs them on every backend.)"""
 import os, random, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

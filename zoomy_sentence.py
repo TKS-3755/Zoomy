@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-Zoomy 5 sentence layer.
+Sentence layer.
 
-Zoomy 5 lets you write instructions the way a manual does. Every feature in this file is an extra way to SAY something
-that Zoomy 4 could already do, so this layer rewrites one source statement into one or more plain Zoomy 4 statements
+This layer lets you write instructions the way a manual does. Every feature in this file is an extra way to SAY something
+that the plain statements could already do, so this layer rewrites one source statement into one or more plain statements
 before the old front end sees it.  `normalize(text)` returns [(depth, text), ...]: `depth` 0 is the statement's own level,
 depth 1 is a block under the line before it (for example the action under a trailing `if`).
 
-Features handled here (numbers match the Zoomy 5 grammar map):
+Features handled here (numbers match the grammar map):
    1  trailing conditions         print "Fizz" if n mod 3 is 0          (also unless / while / until, either order)
    2  one-line if/then/otherwise  if x is 5 then print "five" otherwise print "other"
    3  more if-words               when, whenever, provided that, only if = if ;  as long as = while

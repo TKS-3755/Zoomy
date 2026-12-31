@@ -1,4 +1,4 @@
-"""Zoomy 7: the WebAssembly backend.
+"""the WebAssembly backend.
 
 Compiles the statement tree of the native subset (numbers, flags, arrays, functions, routines, loops, printing, reading) to a
 WebAssembly module that follows WASI (snapshot_preview1), so one .wasm file runs on Linux, macOS, Windows, in a browser, in
@@ -366,10 +366,21 @@ class Runtime:
         self.fd_close = m.import_func(WASI, "fd_close", [I32], [I32])
         if "unlinkarr" in self.uses:                                # only the WASI calls a program needs are imported
             self.path_unlink_file = m.import_func(WASI, "path_unlink_file", [I32, I32, I32], [I32])
-        if self.uses & {"inputready", "sleep"}:                     # Zoomy 9.1: waiting for input or for a time is one poll_oneoff call
+        if self.uses & {"inputready", "sleep"}:                     # waiting for input or for a time is one poll_oneoff call
             self.poll_oneoff = m.import_func(WASI, "poll_oneoff", [I32, I32, I32, I32], [I32])
-        if "keymode" in self.uses:                                  # Zoomy 9.1: key mode is the host's business (the zoomy module, not WASI)
+        if "keymode" in self.uses:                                  # key mode is the host's business (the zoomy module, not WASI)
             self.key_mode = m.import_func("zoomy", "key_mode", [I32], [])
+        if "gpu" in self.uses:                                      # graphics; the web page draws (see html_page)
+            self.gpu = {
+                "start": m.import_func("gpu", "start", [F64, F64], []),
+                "mesh": m.import_func("gpu", "mesh", [F64, F64, F64, F64], []),
+                "texture": m.import_func("gpu", "texture", [F64, F64, F64, F64, F64], []),
+                "view": m.import_func("gpu", "view", [F64, F64], []),
+                "light": m.import_func("gpu", "light", [F64, F64, F64], []),
+                "draw": m.import_func("gpu", "draw", [F64, F64, F64, F64], []),
+                "clear": m.import_func("gpu", "clear", [F64, F64, F64], []),
+                "present": m.import_func("gpu", "present", [], []),
+            }
         if self.uses & {"envarr", "termsize"}:
             self.environ_sizes_get = m.import_func(WASI, "environ_sizes_get", [I32, I32], [I32])
             self.environ_get = m.import_func(WASI, "environ_get", [I32, I32], [I32])
@@ -431,9 +442,9 @@ class Runtime:
         self.read_b = self.fn("read_b", [], [I32])
         if "inputready" in self.uses:
             self.inready = self.fn("inready", [], [I32])
-        if "sleep" in self.uses:                                    # Zoomy 9.1: wait N seconds (nanoseconds in)
+        if "sleep" in self.uses:                                    # wait N seconds (nanoseconds in)
             self.sleep = self.fn("sleep", [I64])
-        if "keyread" in self.uses:                                  # Zoomy 9.1: read a key without waiting (a byte, or -1)
+        if "keyread" in self.uses:                                  # read a key without waiting (a byte, or -1)
             self.keyread = self.fn("keyread", [], [I32])
         self.clock_ms = self.fn("clock_ms", [], [I64])
         self.fopen = self.fn("fopen", [I32, I32], [I32])
@@ -1448,13 +1459,15 @@ class WasmCompiler:
         uses = {st[0] for st in self.zall(prog.stmts)} & {"openwarr", "wbyte", "closew", "unlinkarr", "envarr", "termsize"}
         if any(st[0] == "clock" and len(st) > 3 and st[3] == "input" for st in self.zall(prog.stmts)):
             uses.add("inputready")
-        kinds = {st[0] for st in self.zall(prog.stmts)}              # Zoomy 9.1: real-time statements
+        kinds = {st[0] for st in self.zall(prog.stmts)}              # real-time statements
         if "wait" in kinds:
             uses.add("sleep")
         if "keyread" in kinds:
             uses |= {"keyread", "inputready"}
         if "keymode" in kinds:
             uses.add("keymode")
+        if any(k.startswith("gpu") for k in kinds):                  # graphics, drawn by the web page
+            uses.add("gpu")
         self.rt = Runtime(self.mod, self.string, uses, not self.ints)
         self.gvars = {}
         self.arrays, self.arr_end = {}, ARR_START
@@ -1603,6 +1616,39 @@ class WasmCompiler:
         return "i64.store" if self.ints else "f64.store"
 
     # ------------------------------------------------------------------ expressions
+    def gpu_stmt(self, st):
+        f, g, k = self.f, self.rt.gpu, st[0]
+
+        def arr(name):                                       # the array's address and its number of slots
+            base, size = self.array(name)
+            f.f64(float(base))
+            f.f64(float(size))
+
+        def base_slots(name):                                # the address now, the slots count later (set by slots_last)
+            base, size = self.array(name)
+            f.f64(float(base))
+            return size
+
+        def slots_last(size):
+            f.f64(float(size))
+
+        if k == "gpustart":
+            self.ex(st[2]); self.ex(st[3]); f.call(g["start"])
+        elif k == "gpumesh":
+            self.ex(st[3]); size = base_slots(st[2]); self.ex(st[4]); slots_last(size); f.call(g["mesh"])   # mesh(id, address, count, slots)
+        elif k == "gputex":
+            self.ex(st[3]); size = base_slots(st[2]); self.ex(st[4]); self.ex(st[5]); slots_last(size); f.call(g["texture"])   # texture(id, address, w, h, slots)
+        elif k == "gpuview":
+            arr(st[2]); f.call(g["view"])
+        elif k == "gpulight":
+            self.ex(st[2]); self.ex(st[3]); self.ex(st[4]); f.call(g["light"])
+        elif k == "gpudraw":
+            self.ex(st[2]); self.ex(st[3]); arr(st[4]); f.call(g["draw"])
+        elif k == "gpuclear":
+            self.ex(st[2]); self.ex(st[3]); self.ex(st[4]); f.call(g["clear"])
+        elif k == "gpupresent":
+            f.call(g["present"])
+
     def ex(self, e):
         f, k, T = self.f, e[0], self.T
         if k == "num":
@@ -2093,7 +2139,7 @@ class WasmCompiler:
             f.call(self.rt.fsize)
             self.from_i64()
             self.vset(st[2][1])
-        elif k == "wait":                                   # Zoomy 9.1: wait N seconds -> nanoseconds for the host's poll
+        elif k == "wait":                                   # wait N seconds -> nanoseconds for the host's poll
             self.ex(st[2])
             if self.ints:
                 f.s("i64:1000000000 i64.mul")
@@ -2102,10 +2148,12 @@ class WasmCompiler:
                 f.op("f64.mul")
             self.to_i64()
             f.call(self.rt.sleep)
-        elif k == "keymode":                                # Zoomy 9.1: turn key mode on or off (the host does it)
+        elif k.startswith("gpu"):                           # graphics; numbers go as f64, an array as (address, slots)
+            self.gpu_stmt(st)
+        elif k == "keymode":                                # turn key mode on or off (the host does it)
             f.i32(1 if st[2] else 0)
             f.call(self.rt.key_mode)
-        elif k == "keyread":                                # Zoomy 9.1: the next key without waiting, into a variable
+        elif k == "keyread":                                # the next key without waiting, into a variable
             if st[2][0] != "var":
                 raise self.fail("'read a key into' needs a variable in WebAssembly (not an array item yet)")
             f.call(self.rt.keyread)
@@ -2134,7 +2182,7 @@ class WasmCompiler:
         elif k == "read":
             self.read(st)
         elif k == "rterror":                                # (Big Numbers rewrite) print a runtime error and stop
-            failing = len(st) > 3 and st[3] == 1            # Zoomy 8: `fail with` - "zoomy: error:", exit code 1
+            failing = len(st) > 3 and st[3] == 1            # `fail with` - "zoomy: error:", exit code 1
             msg = (("zoomy: error: " if failing else "zoomy: runtime error: ") + st[2] + "\n").encode()
             f.i32(self.string(msg))
             f.i32(len(msg))
@@ -2722,18 +2770,140 @@ function add(text, cls) {
   if (cls) { const s = document.createElement("span"); s.className = cls; s.textContent = text; out.appendChild(s); }
   else out.appendChild(document.createTextNode(text));
 }
+// ---- graphics: the worker posts messages; the page queues them and draws the whole frame at 'show the graphics frame'
+const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+let gpu = null, gpuQueue = [];
+const GPU_VS = `#version 300 es
+layout(location = 0) in vec3 a_pos;
+layout(location = 1) in vec3 a_nrm;
+layout(location = 2) in vec2 a_uv;
+uniform mat4 u_vp;
+uniform mat4 u_model;
+out vec3 v_nrm;
+out vec2 v_uv;
+void main() {
+  v_nrm = mat3(u_model) * a_nrm;
+  v_uv = a_uv;
+  gl_Position = u_vp * u_model * vec4(a_pos, 1.0);
+}`;
+const GPU_FS = `#version 300 es
+precision highp float;
+in vec3 v_nrm;
+in vec2 v_uv;
+uniform sampler2D u_tex;
+uniform vec3 u_light;
+out vec4 color;
+void main() {
+  vec4 t = texture(u_tex, v_uv);
+  float lit = max(dot(normalize(v_nrm), -normalize(u_light)), 0.0);
+  color = vec4(t.rgb * (0.3 + 0.7 * lit), t.a);
+}`;
+function gpuReset() {
+  gpu = null; gpuQueue = [];
+  document.querySelectorAll("canvas.view").forEach(c => c.remove());
+}
+function gpuShader(gl, type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error("shader: " + gl.getShaderInfoLog(s));
+  return s;
+}
+function gpuStart(m) {
+  if (gpu) return;
+  const c = document.createElement("canvas");
+  c.className = "view"; c.width = m.w; c.height = m.h;
+  c.style.cssText = "display:block;max-width:100%;height:auto;margin-top:16px;border-radius:8px;background:#000";
+  document.querySelector("label[for=out]").before(c);
+  const gl = c.getContext("webgl2", { antialias: true, preserveDrawingBuffer: true });
+  if (!gl) throw new Error("this browser has no WebGL2, so the graphics cannot be shown");
+  const prog = gl.createProgram();
+  gl.attachShader(prog, gpuShader(gl, gl.VERTEX_SHADER, GPU_VS));
+  gl.attachShader(prog, gpuShader(gl, gl.FRAGMENT_SHADER, GPU_FS));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error("shader link: " + gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);
+  gl.enable(gl.DEPTH_TEST);
+  gl.viewport(0, 0, c.width, c.height);
+  gl.clearColor(0, 0, 0, 1);
+  gpu = {
+    gl: gl, meshes: {}, textures: {}, vp: IDENTITY, light: [0, 0, -1],
+    locs: {
+      vp: gl.getUniformLocation(prog, "u_vp"), model: gl.getUniformLocation(prog, "u_model"),
+      light: gl.getUniformLocation(prog, "u_light"), tex: gl.getUniformLocation(prog, "u_tex")
+    }
+  };
+  gl.uniform1i(gpu.locs.tex, 0);
+}
+function gpuRun(m) {
+  const g = gpu;
+  if (!g) throw new Error("graphics: the program drew before it started the graphics");
+  const gl = g.gl;
+  if (m.g === "mesh") {                                  // 8 numbers a vertex: position, normal, texture coordinates
+    const vao = gl.createVertexArray(), vbo = gl.createBuffer();
+    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(m.data), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
+    g.meshes[m.id] = { vao: vao, n: m.data.length / 8 };
+  } else if (m.g === "texture") {                        // RGBA bytes, repeating, smooth
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, m.w, m.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, m.data);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    g.textures[m.id] = t;
+  } else if (m.g === "view") {
+    g.vp = Float32Array.from(m.data);
+  } else if (m.g === "light") {
+    g.light = m.v;
+  } else if (m.g === "clear") {
+    gl.clearColor(m.rgb[0] / 255, m.rgb[1] / 255, m.rgb[2] / 255, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  } else if (m.g === "draw") {
+    const mesh = g.meshes[m.mesh], tex = g.textures[m.tex];
+    if (!mesh) throw new Error("graphics: there is no mesh " + m.mesh + " yet (send it first)");
+    if (!tex) throw new Error("graphics: there is no texture " + m.tex + " yet (send it first)");
+    gl.uniformMatrix4fv(g.locs.vp, false, g.vp);
+    gl.uniformMatrix4fv(g.locs.model, false, Float32Array.from(m.model));
+    gl.uniform3f(g.locs.light, g.light[0], g.light[1], g.light[2]);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.bindVertexArray(mesh.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, mesh.n);
+  }
+}
+function gpuFlush() {
+  const q = gpuQueue; gpuQueue = [];
+  for (const m of q) gpuRun(m);
+}
+function gpuMessage(m) {
+  if (m.g === "start") { gpuStart(m); return; }
+  gpuQueue.push(m);
+  if (m.g === "present") gpuFlush();                     // a frame is drawn in one go, so the page never shows half of one
+}
 btn.onclick = () => {
-  out.textContent = ""; btn.disabled = true; status.textContent = "running...";
+  out.textContent = ""; gpuReset(); btn.disabled = true; status.textContent = "running...";
   const bytes = Uint8Array.from(atob(WASM_B64), c => c.charCodeAt(0));
   const w = new Worker(URL.createObjectURL(new Blob([WORKER], { type: "text/javascript" })));
   const dec = [null, new TextDecoder(), new TextDecoder()];
   w.onmessage = (e) => {
     const m = e.data;
-    if (m.fd) add(dec[m.fd].decode(m.data, { stream: true }), m.fd === 2 ? "err" : "");
-    else if (m.done) {
-      status.textContent = m.error ? "stopped" : "finished, exit code " + m.code;
-      if (m.error) add("\n" + m.error + "\n", "err");
-      btn.disabled = false; w.terminate();
+    try {
+      if (m.fd) add(dec[m.fd].decode(m.data, { stream: true }), m.fd === 2 ? "err" : "");
+      else if (m.g) gpuMessage(m);
+      else if (m.done) {
+        gpuFlush();
+        status.textContent = m.error ? "stopped" : "finished, exit code " + m.code;
+        if (m.error) add("\n" + m.error + "\n", "err");
+        btn.disabled = false; w.terminate();
+      }
+    } catch (err) {
+      add("\n" + err.message + "\n", "err");
+      status.textContent = "stopped"; btn.disabled = false; w.terminate();
     }
   };
   w.postMessage({ wasm: bytes, input: document.getElementById("inp").value }, [bytes.buffer]);
@@ -2789,8 +2959,34 @@ self.onmessage = async (ev) => {
     fd_seek() { return 70; },
     fd_close() { return 0; },
   };
+  const cells = (p, n) => {                             // n numbers at address p, copied (the page keeps its own)
+    const at = Math.round(p), count = Math.round(n);
+    if (!(count >= 0) || at < 0 || at + 8 * count > mem.buffer.byteLength) throw new Error("graphics: an array is outside the program's memory");
+    return new Float64Array(mem.buffer.slice(at, at + 8 * count));
+  };
+  const fits = (need, slots, what) => {
+    if (need > slots) throw new Error("graphics: " + what + " needs " + need + " numbers, but its array has " + slots + " slots");
+  };
+  const gpu = {
+    start(w, h) { self.postMessage({ g: "start", w: w, h: h }); },
+    mesh(id, p, n, slots) {
+      fits(8 * n, slots, "a mesh of " + n + " vertices (8 numbers each)");
+      self.postMessage({ g: "mesh", id: id, data: cells(p, 8 * n) });
+    },
+    texture(id, p, w, h, slots) {
+      fits(4 * w * h, slots, "a " + w + " by " + h + " texture (4 numbers a pixel)");
+      const v = cells(p, 4 * w * h), bytes = new Uint8Array(v.length);
+      for (let i = 0; i < v.length; i++) bytes[i] = Math.max(0, Math.min(255, Math.round(v[i])));
+      self.postMessage({ g: "texture", id: id, w: w, h: h, data: bytes });
+    },
+    view(p, slots) { fits(16, slots, "the view and projection matrix"); self.postMessage({ g: "view", data: cells(p, 16) }); },
+    light(x, y, z) { self.postMessage({ g: "light", v: [x, y, z] }); },
+    draw(mesh, tex, p, slots) { fits(16, slots, "a model matrix"); self.postMessage({ g: "draw", mesh: mesh, tex: tex, model: cells(p, 16) }); },
+    clear(r, g, b) { self.postMessage({ g: "clear", rgb: [r, g, b] }); },
+    present() { self.postMessage({ g: "present" }); },
+  };
   try {
-    const { instance } = await WebAssembly.instantiate(ev.data.wasm, { wasi_snapshot_preview1: wasi, zoomy: { key_mode() {} } });
+    const { instance } = await WebAssembly.instantiate(ev.data.wasm, { wasi_snapshot_preview1: wasi, zoomy: { key_mode() {} }, gpu: gpu });
     mem = instance.exports.memory;
     instance.exports._start();
     self.postMessage({ done: true, code: 0 });

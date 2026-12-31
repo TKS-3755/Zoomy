@@ -1,4 +1,4 @@
-(Primes and perfect squares, all numbers: this whole program compiles to a native ELF (Zoomy 5.1).)
+(Primes and perfect squares, all numbers: this whole program compiles to a native ELF.)
 make checked a global number
 Create an array named primes with 30 slots
 Let a number be called found

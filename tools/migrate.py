@@ -16,7 +16,7 @@ What it does
     (the old language shared them implicitly);  `global` lines are dropped (not needed any more);
   * names that are articles (a, an, the) get a trailing underscore;
   * `allocate array a with 5 slots` becomes `Create an array named a with 5 slots`.
-  * the wording of Zoomy 6.2 (the old phrasing keeps compiling; this makes a program read the way the manual does):
+  * the wording of (the old phrasing keeps compiling; this makes a program read the way the manual does):
       calculate absolute value of x store in y      ->  calculate the absolute value of x and store the result in y
       count set bits of x / trailing zeros of x     ->  count the set bits of x / count the trailing zeros of x
       isolate lowest bit of x, reverse bytes of x   ->  isolate the lowest bit of x, reverse the bytes of x
@@ -686,7 +686,7 @@ class Migrator:
         return text
 
 
-# ---- the wording of Zoomy 6.2 ------------------------------------------------------------------------------------------
+# ---- the wording of  ------------------------------------------------------------------------------------------
 _STR = re.compile(r"(\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*')")
 _OFWORDS = sorted({" ".join(k) if isinstance(k, tuple) else k for k in list(zp.OF_OPS) + list(zp.OF2_OPS)}, key=lambda w: -len(w))
 _OFALT = "|".join(re.escape(w) for w in _OFWORDS)

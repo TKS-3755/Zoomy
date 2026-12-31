@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zoomy 8: sine, cosine, tangent, arctangent, natural log and exp for Big Decimals (zoomy_bdmath.zmy, written in Zoomy).
+"""sine, cosine, tangent, arctangent, natural log and exp for Big Decimals (zoomy_bdmath.zmy, written in Zoomy).
   1. accuracy: every result against a 420-digit reference computed here with `decimal` (relative error below 1e-270);
   2. the Python, native and WebAssembly backends give identical output;
   3. errors: ln of 0 / a negative number, exp too large."""

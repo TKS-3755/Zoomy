@@ -23,7 +23,7 @@ import subprocess
 import sys
 import tempfile
 
-VERSION = "9.1"
+VERSION = "9.2"
 
 # =============================================================================
 # Errors
@@ -315,9 +315,9 @@ RT_PRINT, RT_READ, RT_READCHAR, RT_INDEX_ERR, RT_POW = 0, 5, 10, 15, 20      # r
 RT_ERR_STEP, RT_ERR_LONG, RT_ERR_COUNT, RT_ERR_DEEP = 25, 30, 35, 40
 RT_PRINT_I, RT_READ_I, RT_ERR_DIV0, RT_POW_I, RT_ISQRT, RT_ERR_BIT, RT_READ_BYTE, RT_CLOCK, RT_PRINT_U, RT_ISQRT_U, RT_CORES = 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95      # integer mode (5.5)
 RT_OPENARR = 100
-RT_FOPEN2, RT_UNLINK2, RT_GETENV, RT_TERMSIZE = 105, 110, 115, 120          # Zoomy 8.6
-RT_INPUT = 125                                                              # Zoomy 8.9
-RT_SLEEP, RT_KEY_ON, RT_KEY_RESTORE, RT_KEY_READ = 130, 135, 140, 145          # Zoomy 9.1: wait N seconds, key mode
+RT_FOPEN2, RT_UNLINK2, RT_GETENV, RT_TERMSIZE = 105, 110, 115, 120
+RT_INPUT = 125
+RT_SLEEP, RT_KEY_ON, RT_KEY_RESTORE, RT_KEY_READ = 130, 135, 140, 145          # wait N seconds, key mode
 
 
 class SharedOff(int):
@@ -624,7 +624,7 @@ class Asm:
         self._emit(b'\x48\x3d' + _d32(n), f"cmp rax, {n}")
 
 
-    # -- general 64-bit integer instructions (Zoomy 6.3): registers are numbers (REG_NAMES), a memory operand is a variable
+    # -- general 64-bit integer instructions: registers are numbers (REG_NAMES), a memory operand is a variable
     #    slot d (rbp-relative) or a SharedOff (r15-relative), a source is ('imm', v) | ('reg', r) | ('mem', d)
     @staticmethod
     def _ms(d):
@@ -840,7 +840,7 @@ class Asm:
     def test_rr(self, r):
         self._emit(bytes([_rex(r, r), 0x85, 0xc0 | (r & 7) << 3 | (r & 7)]), f"test {REG_NAMES[r]}, {REG_NAMES[r]}")
 
-    # -- workers (Zoomy 5.5): shared memory and processes ----------------------------------
+    # -- workers: shared memory and processes ----------------------------------
     W_OPS = {
         "xor edi, edi": b'\x31\xff', "mov edx, 3": b'\xba\x03\x00\x00\x00', "mov r10d, 33": b'\x41\xba\x21\x00\x00\x00', "mov r10d, 16417": b'\x41\xba\x21\x40\x00\x00',
         "mov r8, -1": b'\x49\xc7\xc0\xff\xff\xff\xff', "xor r9d, r9d": b'\x45\x31\xc9', "mov r15, rax": b'\x49\x89\xc7',
@@ -874,7 +874,7 @@ class Asm:
     def mov_esi(self, v):
         self._emit(b'\xbe' + struct.pack('<I', v), f"mov esi, {v}")
 
-    # -- integer mode (Zoomy 6.1): values travel as raw 64-bit patterns in xmm0/xmm1 and are worked out in rax/rcx --------
+    # -- integer mode: values travel as raw 64-bit patterns in xmm0/xmm1 and are worked out in rax/rcx --------
     I_OPS = {
         "movq rcx, xmm1": b'\x66\x48\x0f\x7e\xc9', "movq rdi, xmm0": b'\x66\x48\x0f\x7e\xc7',
         "add rax, rcx": b'\x48\x01\xc8', "sub rax, rcx": b'\x48\x29\xc8', "imul rax, rcx": b'\x48\x0f\xaf\xc1',
@@ -1354,7 +1354,7 @@ class Compiler:
             else:
                 self.load_operand(0, g[0], node)
                 a.cvttsd2si_rdi_x0()
-            a.call_rt(RT_KEY_RESTORE)                 # Zoomy 9.1: leave key mode before exiting
+            a.call_rt(RT_KEY_RESTORE)                 # leave key mode before exiting
             a.mov_eax(60)
             a.syscall()
         elif name == "run":
@@ -1513,7 +1513,7 @@ class Compiler:
         a.store_imm_qword(self.hidden(PB_SLOT), -1)
         self.block(self.actions[0].children)
         a.xor_edi()                                   # falling off the end exits with code 0
-        a.call_rt(RT_KEY_RESTORE)                 # Zoomy 9.1: leave key mode before exiting
+        a.call_rt(RT_KEY_RESTORE)                 # leave key mode before exiting
         a.mov_eax(60)
         a.syscall()
         while self.pending:
@@ -1621,7 +1621,7 @@ class AstCompiler(Compiler):
         return (names - glob) - {"input_ok"}
 
     def needs_saving(self, f, names, record=None):
-        """Zoomy 8.2: the local variables of a recursive function that must survive a recursive call: those that are still live
+        """the local variables of a recursive function that must survive a recursive call: those that are still live
         (read later before being set again) when the call is made.  The rest need no push/pop around the call.
         A backward liveness pass over the structured body; every approximation errs towards saving."""
         if os.environ.get("ZOOMY_NO_LIVESAVE") and record is None:
@@ -1709,7 +1709,7 @@ class AstCompiler(Compiler):
         return need
 
     def dead_stores(self, f):
-        """Zoomy 8.3: the 'set x to ...' statements of a function whose value is never read: x is not live afterwards and the
+        """the 'set x to ...' statements of a function whose value is never read: x is not live afterwards and the
         right-hand side can neither fail nor print.  Every 'Let a number be called x' is such a statement (set x to 0) whenever
         the program sets x before it reads it, which is nearly always.  The same backward liveness pass as needs_saving."""
         if os.environ.get("ZOOMY_NO_DSE"):
@@ -1820,7 +1820,7 @@ class AstCompiler(Compiler):
         else:
             raise ZoomyError(f"internal error: cannot compile {k} natively", self.node.file, self.node.line)
 
-    # -- integer mode (Zoomy 6.1) ---------------------------------------------------------------
+    # -- integer mode ---------------------------------------------------------------
     def x0_to_rax(self):
         if self.ints:
             self.asm.movq_rax_x0()
@@ -2023,7 +2023,7 @@ class AstCompiler(Compiler):
         else:
             raise ZoomyError(f"internal error: cannot compile {k} natively", self.node.file, self.node.line)
 
-    # -- integer mode, register code generator (Zoomy 6.3): values are worked out in rax, constants and variables are used
+    # -- integer mode, register code generator: values are worked out in rax, constants and variables are used
     #    as instruction operands, and nothing goes through xmm0 any more ---------------------------------------------------
     M64 = (1 << 64) - 1
 
@@ -2940,7 +2940,7 @@ class AstCompiler(Compiler):
             self.array_to(st[2][1], n, "rsi")
             if self.ints:
                 a.call_rt(RT_OPENARR)
-            else:                                           # Zoomy 8.6: the slots are doubles
+            else:                                           # the slots are doubles
                 a._emit(b'\xb9' + struct.pack('<I', 1), "mov ecx, 1")
                 a.mov_edx(0)
                 a.call_rt(RT_FOPEN2)
@@ -3013,14 +3013,14 @@ class AstCompiler(Compiler):
             self.store_result_rax(st[3][1], n)
             a._emit(b'\x58', "pop rax")
             self.store_result_rax(st[2][1], n)
-        elif k == "wait":                                   # Zoomy 9.1: wait N seconds (rt_sleep: rdi = the value's bits, rcx = 1 for doubles)
+        elif k == "wait":                                   # wait N seconds (rt_sleep: rdi = the value's bits, rcx = 1 for doubles)
             self.ex(st[2])
             a._emit(b'\x66\x48\x0f\x7e\xc7', "movq rdi, xmm0")
             a._emit(b'\xb9' + struct.pack('<I', 0 if self.ints else 1), "mov ecx, floats")
             a.call_rt(RT_SLEEP)
-        elif k == "keymode":                                # Zoomy 9.1: turn on key mode / turn off key mode
+        elif k == "keymode":                                # turn on key mode / turn off key mode
             a.call_rt(RT_KEY_ON if st[2] else RT_KEY_RESTORE)
-        elif k == "keyread":                                # Zoomy 9.1: read a key into x without waiting (a byte, or -1)
+        elif k == "keyread":                                # read a key into x without waiting (a byte, or -1)
             a.lea_rdi_var(self.hidden(PB_SLOT))
             a.call_rt(RT_KEY_READ)
             if self.ints:
@@ -3145,7 +3145,7 @@ class AstCompiler(Compiler):
             a.cvtsi2sd_x0_rax()
             a.store_x(self.var("input_ok", n, write=True), 0)
         elif k == "rterror":                                # (Big Numbers rewrite) print a runtime error and stop
-            failing = len(st) > 3 and st[3] == 1            # Zoomy 8: `fail with` / `check that` - "zoomy: error:", exit code 1
+            failing = len(st) > 3 and st[3] == 1            # `fail with` / `check that` - "zoomy: error:", exit code 1
             msg = (("zoomy: error: " if failing else "zoomy: runtime error: ") + st[2] + "\n").encode()
             a.lea_rsi_label(a.string(msg))
             a.mov_edx(len(msg))
@@ -3153,10 +3153,10 @@ class AstCompiler(Compiler):
             a.mov_eax(1)
             a.syscall()
             a.mov_edi(1 if failing else 255)
-            a.call_rt(RT_KEY_RESTORE)                 # Zoomy 9.1: leave key mode before exiting
+            a.call_rt(RT_KEY_RESTORE)                 # leave key mode before exiting
             a.mov_eax(60)
             a.syscall()
-        elif k == "warnmsg":                                # Zoomy 8: `warn with` - one line on standard error, then carry on
+        elif k == "warnmsg":                                # `warn with` - one line on standard error, then carry on
             msg = ("zoomy: warning: " + st[2] + "\n").encode()
             a.lea_rsi_label(a.string(msg))
             a.mov_edx(len(msg))
@@ -3235,7 +3235,7 @@ class AstCompiler(Compiler):
             else:
                 self.ex(st[2])
                 self.x0_to_rdi()
-            a.call_rt(RT_KEY_RESTORE)                 # Zoomy 9.1: leave key mode before exiting
+            a.call_rt(RT_KEY_RESTORE)                 # leave key mode before exiting
             a.mov_eax(60)
             a.syscall()
         elif k == "run":
@@ -3826,7 +3826,7 @@ class AstCompiler(Compiler):
             a.shared_prologue()
         self.blk(main)
         a.xor_edi()
-        a.call_rt(RT_KEY_RESTORE)                 # Zoomy 9.1: leave key mode before exiting
+        a.call_rt(RT_KEY_RESTORE)                 # leave key mode before exiting
         a.mov_eax(60)
         a.syscall()
         self.in_routine = True
@@ -3904,7 +3904,7 @@ def build_asm_text(asm):
 # =============================================================================
 # Command line
 # =============================================================================
-USAGE = """Usage: python3 zoomy.py <program.zmy> [options]      (Zoomy 8)
+USAGE = """Usage: python3 zoomy.py <program.zmy> [options]     
 
   -o <name>    output file (default: the program name without .zmy; a .py name forces the Python backend)
   fmt FILE     (a command of its own) put a program in one consistent style: python3 zoomy.py fmt --help
@@ -3962,7 +3962,7 @@ def allocate_registers(comp):
 
 
 def allocate_leaf_registers(comp):
-    """Zoomy 6.3: a function that calls nothing keeps its busiest private variables in the scratch registers rsi, rdi and r8-r11.
+    """a function that calls nothing keeps its busiest private variables in the scratch registers rsi, rdi and r8-r11.
     Compile once to find the leaf functions and count how often each variable is used, then compile again with the mapping."""
     prog = comp.prog
     comp.asm.counts = {}
@@ -4015,12 +4015,15 @@ def run_python_backend(src, backend, out_name, run, show_py, prog_args, ints=Non
     except zoomy_py.ZoomyError as e:
         _show_error(e, src)
         return 1
+    if "graphics" in prog.features:
+        print("[Error] this program draws graphics, which need a web page: build it with --wasm-html (it makes one .html file)")
+        return 1
     if backend in ("auto", "native") and prog.native_ok:
         return AstCompiler(prog)
     if backend in ("auto", "native") and not (getattr(prog, "big", False) or getattr(prog, "bd", False)) and not os.environ.get("ZOOMY_NO_HEAP"):
         import zoomy_heap
         try:
-            return AstCompiler(zoomy_heap.lower(prog))              # Zoomy 8: text, lists and tables natively
+            return AstCompiler(zoomy_heap.lower(prog))              # text, lists and tables natively
         except zoomy_heap.Unsupported as why:
             prog.heap_why = str(why)
     if backend == "native" and (getattr(prog, "big", False) or getattr(prog, "bd", False)):
@@ -4089,6 +4092,13 @@ def build_wasm(src, out_name, run, ints, mode, depth):
     import zoomy_wasm
     try:
         prog = zoomy_py.load_program(src, ints)
+        graphics = "graphics" in prog.features
+        if graphics and mode != "--wasm-html":
+            print("[Error] graphics need a web page: build with --wasm-html (plain --wasm has no screen)")
+            return 1
+        if graphics and (prog.ints or prog.uns or getattr(prog, "big", False) or getattr(prog, "bd", False)):
+            print("[Error] graphics use ordinary floating-point numbers: remove the 'use integers' / Big Numbers line")
+            return 1
         if getattr(prog, "big", False) or getattr(prog, "bd", False):
             import zoomy_big
             if not prog.big_native_ok:
@@ -4097,7 +4107,7 @@ def build_wasm(src, out_name, run, ints, mode, depth):
                 return 1
             prog = zoomy_big.lower(prog, zoomy_big.WASM_SLOTS)
         shared = False
-        if not prog.native_ok and not (getattr(prog, "big", False) or getattr(prog, "bd", False)) and not os.environ.get("ZOOMY_NO_HEAP"):
+        if not prog.native_ok and not graphics and not (getattr(prog, "big", False) or getattr(prog, "bd", False)) and not os.environ.get("ZOOMY_NO_HEAP"):
             import zoomy_heap
             # text, lists and tables: the same rewrite the native compiler uses (one big array as the heap). WebAssembly memory is
             # declared up front, so the default heap is 4,000,000 slots (32 MB per array); --heap-slots N / ZOOMY_HEAP_SLOTS=N changes it

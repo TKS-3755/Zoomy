@@ -1,4 +1,4 @@
-"""Zoomy 8: `zoomy.py fmt` - one consistent style for Zoomy source.
+"""`zoomy.py fmt` - one consistent style for Zoomy source.
 
 What it does (and only this):
   * a line that is already plain is kept word for word; it is only re-indented to 4 spaces per level;

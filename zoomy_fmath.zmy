@@ -1,4 +1,4 @@
-(Zoomy 8.1 - float functions for the native and WebAssembly compilers: sine, cosine, tangent, arctangent, natural log and exp, written in Zoomy.)
+( - float functions for the native and WebAssembly compilers: sine, cosine, tangent, arctangent, natural log and exp, written in Zoomy.)
 (This file is added automatically to a float program that uses one of them and can run natively; the Python backend keeps using Python's math module.)
 (Accuracy: about 1e-16 relative for sine/cosine/tangent (|x| below about 1e6; larger arguments lose digits), arctangent, ln and exp. Special values follow the Python backend:)
 (ln(0) = -infinity, ln(negative) = NaN, exp(x above 709.78) = infinity, exp(x below -745.2) = 0.)

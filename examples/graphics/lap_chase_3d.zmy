@@ -1,0 +1,325 @@
+(LAP CHASE in 3D: the lap_chase track as a road you can see, with a car on it and a camera that follows the car. It is drawn by a web page with WebGL2. Build it with:   zoomy --wasm-html lap_chase_3d.zmy   and open the .html file in a browser. It draws 240 frames by itself.)
+(The camera and the matrices are made here, in Zoomy: a look-at view and a perspective projection, multiplied together.)
+
+define track_x with angle:
+    give back (60 * (cosine of angle)) + (15 * (cosine of (3 * angle)))
+
+define track_z with angle:
+    give back 40 * (sine of angle)
+
+define track_height with angle:
+    give back 4 * (sine of (2 * angle))
+
+(Plain number variables, shared by the routines and the frame loop.)
+make ahead_angle a global number
+make angle_a a global number
+make angle_b a global number
+make ax a global number
+make ay a global number
+make az a global number
+make bx a global number
+make by a global number
+make bz a global number
+make car_angle a global number
+make car_at a global number
+make cx a global number
+make cy a global number
+make cz a global number
+make dir_length a global number
+make dirx a global number
+make diry a global number
+make dirz a global number
+make dx a global number
+make dz a global number
+make eye_x a global number
+make eye_y a global number
+make eye_z a global number
+make f_x a global number
+make f_y a global number
+make f_z a global number
+make forward_length a global number
+make fx a global number
+make fy a global number
+make fz a global number
+make look_x a global number
+make look_y a global number
+make look_z a global number
+make nx a global number
+make ny a global number
+make nz a global number
+make piece_length a global number
+make right_length a global number
+make road_at a global number
+make s_x a global number
+make s_y a global number
+make s_z a global number
+make side_x a global number
+make side_z a global number
+make sign_u a global number
+make sign_v a global number
+make ta a global number
+make tb a global number
+make dot_total a global number
+make u_x a global number
+make u_y a global number
+make u_z a global number
+make ux a global number
+make uy a global number
+make uz a global number
+make vu a global number
+make vv a global number
+make vx a global number
+make vy a global number
+make vz a global number
+
+start the graphics with width 640 and height 400
+
+(The road: 200 pieces of ribbon, each made of two triangles, 6 vertices of 8 numbers: position, normal, texture coordinates.)
+Create an array named road with 9600 slots
+Create an array named car with 288 slots
+Create an array named road_picture with 256 slots
+Create an array named car_picture with 256 slots
+Create an array named view_matrix with 16 slots
+Create an array named proj_matrix with 16 slots
+Create an array named vp_matrix with 16 slots
+Create an array named car_model with 16 slots
+Create an array named road_model with 16 slots
+
+(Textures: the road is grey, the car is red. 8 by 8 pixels, 4 numbers each.)
+for pixel from 0 to 63:
+    set item (pixel * 4) of road_picture to 110
+    set item (pixel * 4 + 1) of road_picture to 110
+    set item (pixel * 4 + 2) of road_picture to 120
+    set item (pixel * 4 + 3) of road_picture to 255
+    set item (pixel * 4) of car_picture to 220
+    set item (pixel * 4 + 1) of car_picture to 40
+    set item (pixel * 4 + 2) of car_picture to 40
+    set item (pixel * 4 + 3) of car_picture to 255
+
+(Build the road. The road is 4 wide: the normal of each piece, scaled to half the width.)
+set road_at to 0
+for piece from 0 to 199:
+    set angle_a to piece / 200 * 6.2831853
+    set angle_b to (piece + 1) / 200 * 6.2831853
+    set ax to track_x(angle_a)
+    set az to track_z(angle_a)
+    set ay to track_height(angle_a)
+    set bx to track_x(angle_b)
+    set bz to track_z(angle_b)
+    set by to track_height(angle_b)
+    set dx to bx - ax
+    set dz to bz - az
+    calculate the square root of ((dx * dx) + (dz * dz)) and store the result in piece_length
+    set side_x to (0 - dz) / piece_length * 2
+    set side_z to dx / piece_length * 2
+    set ta to piece * 0.5
+    set tb to (piece + 1) * 0.5
+    (each vertex: position x y z, normal 0 1 0, texture u v)
+    for corner from 0 to 5:
+        (two triangles: left a, right a, left b  and  right a, right b, left b)
+        if corner is 0:
+            set vx to ax + side_x
+            set vz to az + side_z
+            set vu to 0
+            set vv to ta
+        if corner is 1 or corner is 3:
+            set vx to ax - side_x
+            set vz to az - side_z
+            set vu to 1
+            set vv to ta
+        if corner is 2 or corner is 5:
+            set vx to bx + side_x
+            set vz to bz + side_z
+            set vu to 0
+            set vv to tb
+        if corner is 4:
+            set vx to bx - side_x
+            set vz to bz - side_z
+            set vu to 1
+            set vv to tb
+        if corner is 2 or corner is 4 or corner is 5:
+            set vy to by
+        otherwise:
+            set vy to ay
+        set item road_at of road to vx
+        set item (road_at + 1) of road to vy
+        set item (road_at + 2) of road to vz
+        set item (road_at + 3) of road to 0
+        set item (road_at + 4) of road to 1
+        set item (road_at + 5) of road to 0
+        set item (road_at + 6) of road to vu
+        set item (road_at + 7) of road to vv
+        add 8 to road_at
+
+(The car: a box 2.4 wide, 1.2 high and 4 long, made of 12 triangles. Each face is 6 vertices.)
+set car_at to 0
+for face from 0 to 5:
+    if face is 0:
+        set cx to 0
+        set cy to 0.6
+        set cz to 2
+        set nx to 0
+        set ny to 0
+        set nz to 1
+    if face is 1:
+        set cx to 0
+        set cy to 0.6
+        set cz to -2
+        set nx to 0
+        set ny to 0
+        set nz to -1
+    if face is 2:
+        set cx to 1.2
+        set cy to 0.6
+        set cz to 0
+        set nx to 1
+        set ny to 0
+        set nz to 0
+    if face is 3:
+        set cx to -1.2
+        set cy to 0.6
+        set cz to 0
+        set nx to -1
+        set ny to 0
+        set nz to 0
+    if face is 4:
+        set cx to 0
+        set cy to 1.2
+        set cz to 0
+        set nx to 0
+        set ny to 1
+        set nz to 0
+    if face is 5:
+        set cx to 0
+        set cy to 0
+        set cz to 0
+        set nx to 0
+        set ny to -1
+        set nz to 0
+    (the two directions across the face, each one half the size of the box)
+    if nx is not 0:
+        set ux to 0
+        set uy to 0.6
+        set uz to 0
+        set vx to 0
+        set vy to 0
+        set vz to 2
+    if ny is not 0:
+        set ux to 1.2
+        set uy to 0
+        set uz to 0
+        set vx to 0
+        set vy to 0
+        set vz to 2
+    if nz is not 0:
+        set ux to 1.2
+        set uy to 0
+        set uz to 0
+        set vx to 0
+        set vy to 0.6
+        set vz to 0
+    for corner from 0 to 5:
+        (two triangles per face: corners 0, 1, 2 and 3, 4, 5 of the quad +u +v, -u +v, -u -v, +u -v)
+        if corner is 0 or corner is 3 or corner is 5:
+            set sign_u to 1
+        otherwise:
+            set sign_u to -1
+        if corner is 0 or corner is 1 or corner is 3:
+            set sign_v to 1
+        otherwise:
+            set sign_v to -1
+        set item car_at of car to cx + (sign_u * ux) + (sign_v * vx)
+        set item (car_at + 1) of car to cy + (sign_u * uy) + (sign_v * vy)
+        set item (car_at + 2) of car to cz + (sign_u * uz) + (sign_v * vz)
+        set item (car_at + 3) of car to nx
+        set item (car_at + 4) of car to ny
+        set item (car_at + 5) of car to nz
+        set item (car_at + 6) of car to 0.5
+        set item (car_at + 7) of car to 0.5
+        add 8 to car_at
+
+send the array road_picture to the graphics as texture 1 with width 8 and height 8
+send the array car_picture to the graphics as texture 2 with width 8 and height 8
+send the array road to the graphics as mesh 1 with 1200 vertices
+send the array car to the graphics as mesh 2 with 36 vertices
+
+(The projection: 60 degrees, square, from 0.5 to 400 away.)
+set item 0 of proj_matrix to 1.732
+set item 5 of proj_matrix to 1.732
+set item 10 of proj_matrix to -1.0025
+set item 11 of proj_matrix to -1
+set item 14 of proj_matrix to -1.001
+set item 15 of proj_matrix to 0
+
+for frame from 0 to 239:
+    (the car drives round the track; the camera sits behind it and looks ahead)
+    set car_angle to frame / 200 * 6.2831853
+    set cx to track_x(car_angle)
+    set cy to track_height(car_angle)
+    set cz to track_z(car_angle)
+    set ahead_angle to car_angle + 0.05
+    set fx to track_x(ahead_angle) - cx
+    set fy to track_height(ahead_angle) - cy
+    set fz to track_z(ahead_angle) - cz
+    calculate the square root of ((fx * fx) + (fy * fy) + (fz * fz)) and store the result in forward_length
+    set fx to fx / forward_length
+    set fy to fy / forward_length
+    set fz to fz / forward_length
+    set eye_x to cx - (fx * 14)
+    set eye_y to (cy - (fy * 14)) + 6
+    set eye_z to cz - (fz * 14)
+    set look_x to cx + (fx * 10)
+    set look_y to cy + 1
+    set look_z to cz + (fz * 10)
+    (f is the direction the camera looks, s is to its right, u is up for the camera)
+    set dirx to look_x - eye_x
+    set diry to look_y - eye_y
+    set dirz to look_z - eye_z
+    calculate the square root of ((dirx * dirx) + (diry * diry) + (dirz * dirz)) and store the result in dir_length
+    set f_x to dirx / dir_length
+    set f_y to diry / dir_length
+    set f_z to dirz / dir_length
+    calculate the square root of ((f_z * f_z) + (f_x * f_x)) and store the result in right_length
+    set s_x to (0 - f_z) / right_length
+    set s_y to 0
+    set s_z to f_x / right_length
+    set u_x to (s_y * f_z) - (s_z * f_y)
+    set u_y to (s_z * f_x) - (s_x * f_z)
+    set u_z to (s_x * f_y) - (s_y * f_x)
+    set item 0 of view_matrix to s_x
+    set item 1 of view_matrix to u_x
+    set item 2 of view_matrix to 0 - f_x
+    set item 3 of view_matrix to 0
+    set item 4 of view_matrix to s_y
+    set item 5 of view_matrix to u_y
+    set item 6 of view_matrix to 0 - f_y
+    set item 7 of view_matrix to 0
+    set item 8 of view_matrix to s_z
+    set item 9 of view_matrix to u_z
+    set item 10 of view_matrix to 0 - f_z
+    set item 11 of view_matrix to 0
+    set item 12 of view_matrix to 0 - ((s_x * eye_x) + (s_y * eye_y) + (s_z * eye_z))
+    set item 13 of view_matrix to 0 - ((u_x * eye_x) + (u_y * eye_y) + (u_z * eye_z))
+    set item 14 of view_matrix to (f_x * eye_x) + (f_y * eye_y) + (f_z * eye_z)
+    set item 15 of view_matrix to 1
+    (view and projection together: vp = proj * view)
+    for column from 0 to 3:
+        for row from 0 to 3:
+            set dot_total to 0
+            for inner from 0 to 3:
+                add (item (inner * 4 + row) of proj_matrix) * (item (column * 4 + inner) of view_matrix) to dot_total
+            set item (column * 4 + row) of vp_matrix to dot_total
+    (the car's model matrix: move it to the car's place on the track)
+    for diagonal from 0 to 3:
+        set item (diagonal * 5) of car_model to 1
+        set item (diagonal * 5) of road_model to 1
+    set item 12 of car_model to cx
+    set item 13 of car_model to cy
+    set item 14 of car_model to cz
+    set the light direction to 0.4 and -1 and 0.3
+    set the view and projection to the array vp_matrix
+    clear the graphics to 150 and 200 and 255
+    draw mesh 1 with texture 1 and model matrix array road_model
+    draw mesh 2 with texture 2 and model matrix array car_model
+    update the graphics frame
+    wait 0.03 seconds

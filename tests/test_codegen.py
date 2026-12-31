@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zoomy 6.3 code generator: random integer programs (constant divisors, shifts, loops of every shape, arrays, functions with
+"""Code generator: random integer programs (constant divisors, shifts, loops of every shape, arrays, functions with
 many local variables) must print the same from the native ELF and the Python backend, signed and unsigned, and the native
 build must not change when the optimizations are switched off."""
 import os, random, subprocess, sys, tempfile

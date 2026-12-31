@@ -1,4 +1,4 @@
-(Zoomy 9.1: a runtime error while in key mode must still give the terminal back.)
+(a runtime error while in key mode must still give the terminal back.)
 from now on, use integers instead of floats
 Let a number be called zero
 turn on key mode

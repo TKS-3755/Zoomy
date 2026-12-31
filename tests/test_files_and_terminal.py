@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zoomy 8.6: text files, environment variables and the terminal size on the Python, native and WebAssembly backends."""
+"""text files, environment variables and the terminal size on the Python, native and WebAssembly backends."""
 import os, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); ZOOMY = os.path.join(os.path.dirname(HERE), "zoomy.py")
 fails = 0
@@ -9,7 +9,7 @@ def check(label, ok, why=""):
     if not ok: fails += 1; print("   ", why[-400:])
 SOURCE = '''Let a text be called saved_text
 Let a text be called path_text
-set path_text to "zoomy86_test.txt"
+set path_text to "text_file_test.txt"
 write "alpha,{1 + 2},ünï\\nsecond line" to file path_text
 if file path_text exists:
     read file path_text into saved_text

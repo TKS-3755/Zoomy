@@ -187,9 +187,9 @@ def lex(s, err, pos=None):
             i = m.end()
             continue
         mh = HEXBIN_RE.match(s, i)
-        if mh:                                         # 0xFF  0b1010  (whole numbers; Zoomy 5.5)
+        if mh:                                         # 0xFF  0b1010  (whole numbers)
             v = int(mh.group(0).replace("_", ""), 0)
-            width = 1024 if BIG_MODE else 64                 # Big Numbers (Zoomy 7) are 1024 bits wide
+            width = 1024 if BIG_MODE else 64                 # Big Numbers are 1024 bits wide
             if v >= 1 << width:
                 raise err(f"{mh.group(0)} does not fit in {width} bits")
             toks.append(("num", v - (1 << width) if v >= 1 << (width - 1) else v, sp))
@@ -334,7 +334,7 @@ class Parser:
         return True
 
     def accept_store_in(self):
-        """and store the result in   /   and store the answer in   (the bare 'store in' of Zoomy 6.1 and earlier is an error)"""
+        """and store the result in   /   and store the answer in   (the bare 'store in' of  and earlier is an error)"""
         save = self.i
         had_and = self.accept_words("and")
         if self.accept_words("store"):
@@ -446,7 +446,7 @@ class Parser:
                 return t
         return self.parse_cmp()
 
-    # -- Zoomy 5: all of / any of / none of / every X in / no X in ...  and  there is / there are ...
+    # -- all of / any of / none of / every X in / no X in ...  and  there is / there are ...
     def _word_at(self, k):
         t = self.peek(k)
         return t[1] if t[0] == "word" else None
@@ -570,6 +570,15 @@ class Parser:
         if self.accept_op("+"):
             return self.parse_step()
         return self.parse_postfix()
+
+    def parse_textbook(self):
+        """An arithmetic expression with the usual precedence (brackets, powers, x / mod, + -), wherever the program is
+        read left to right. Used for array indices and sizes, so 'item (i * 12 + j * 4 + k) of a' means what it says."""
+        saved, self.structural = self.structural, True
+        try:
+            return self.parse_add()
+        finally:
+            self.structural = saved
 
     def parse_add(self):
         if not self.structural:
@@ -1021,7 +1030,7 @@ class Parser:
 
     def _item(self):
         self.expect_word("item")
-        idx = self.parse_add()
+        idx = self.parse_textbook()
         self.expect_word("of")
         lst = self.operand()
         self.features.add("index")
@@ -1171,7 +1180,7 @@ def parse_blocks(text, filename, trace=None):
         idx_line += 1
         stmt = strip_comment(raw).strip()
         raw = raw.expandtabs(4)
-        # Zoomy 5: a line that ends in a comma, 'and', 'or' or 'then' goes on with the next line
+        # a line that ends in a comma, 'and', 'or' or 'then' goes on with the next line
         while stmt and zs.needs_continuation(stmt) and idx_line < len(lines):
             more = strip_comment(lines[idx_line]).strip()
             idx_line += 1
@@ -1343,6 +1352,7 @@ class Front:
         self.structural = False
         self.simply = False
         self.last_var = None       # what 'it' means: the variable the previous statement used
+        self.array_dims = {}       # name -> (dimension, size tokens) for arrays made with 'of dimension 2 or 3'
 
     def err(self, line, msg):
         return ZoomyError(msg, self.file, line)
@@ -1350,11 +1360,122 @@ class Front:
     def parser(self, text, line):
         def mk(msg):
             return ZoomyError(msg, self.file, line)
-        p = Parser(lex(text, mk), self.file, line, self.features, self.structural, self.simply)
+        p = Parser(self._dimensions(lex(text, mk), mk), self.file, line, self.features, self.structural, self.simply)
         p.it_name = self.last_var
         return p
 
-    # -- Zoomy 5: what does 'it' point at?
+    def _dimensions(self, toks, mk):
+        """Arrays of 1, 2 or 3 dimensions, rewritten to the flat arrays the backends already have.
+        'Create an array of dimension 2 named M with N slots' makes N x N slots; 'item (i, j) of M' is slot i * N + j
+        (rows first); 'item (i, j, k) of M' is (i * N + j) * N + k. One dimension is an ordinary array.
+        The size N is any expression; it is written out again at each index, so it must not change afterwards."""
+        def word(t, *names):
+            return t[0] == "word" and t[1].lower() in names
+        def op(text):
+            return ("op", text, True)
+        def paren(ts):
+            return [op("(")] + ts + [op(")")]
+        out, i = [], 0
+        while i < len(toks):
+            t = toks[i]
+            # 'of dimension D named X with N slots' (the words before 'of' are already in out)
+            if word(t, "of") and i >= 1 and word(toks[i - 1], "array") and i + 2 < len(toks) \
+                    and word(toks[i + 1], "dimension") and toks[i + 2][0] == "num":
+                dim = int(toks[i + 2][1])
+                if dim not in (1, 2, 3):
+                    raise mk("an array can have 1, 2 or 3 dimensions (not %d)" % dim)
+                j = i + 3
+                if j + 1 >= len(toks) or not word(toks[j], "named") or toks[j + 1][0] != "word":
+                    raise mk("expected 'named' and a name after 'of dimension %d' (like: Create an array of dimension 2 named M with 4 slots)" % dim)
+                name = toks[j + 1][1]
+                k = j + 2
+                if k >= len(toks) or not word(toks[k], "with"):
+                    raise mk("expected 'with N slots' after the name of the array")
+                m, size = k + 1, []
+                while m < len(toks) and not word(toks[m], "slots", "slot"):
+                    size.append(toks[m]); m += 1
+                if not size or m >= len(toks):
+                    raise mk("expected the size of each dimension and 'slots' (like: with 4 slots)")
+                # the size of each dimension: 'with 2 by 3 by 4 slots', or one size for every dimension ('with 4 slots')
+                sizes, cur = [], []
+                for u in size:
+                    if word(u, "by"):
+                        sizes.append(cur); cur = []
+                    else:
+                        cur.append(u)
+                sizes.append(cur)
+                if any(not part for part in sizes):
+                    raise mk("a size is missing around 'by' (like: with 2 by 3 by 4 slots)")
+                if len(sizes) == 1:
+                    sizes = sizes * dim
+                elif len(sizes) != dim:
+                    raise mk("an array of dimension %d needs %d sizes separated by 'by' (like: with %s slots), not %d"
+                             % (dim, dim, " by ".join(["2"] * dim), len(sizes)))
+                if all(len(part) == 1 and part[0][0] == "num" for part in sizes):
+                    product = 1
+                    for part in sizes:
+                        product *= int(part[0][1])
+                    total = [("num", float(product), True)]              # a literal shape: one number, as the native compiler wants
+                else:
+                    total = []
+                    for n, part in enumerate(sizes):
+                        if n:
+                            total.append(op("*"))
+                        total += paren(part)
+                if dim == 1:
+                    self.array_dims.pop(name, None)
+                    total = sizes[0]
+                else:
+                    self.array_dims[name] = (dim, sizes)
+                out += [("word", "named", True), ("word", name, True), ("word", "with", True)] + total
+                out.append(("word", "slots", True))
+                i = m + 1
+                continue
+            # 'item (i, j) of M' for an array with dimensions
+            if word(t, "item") and i + 1 < len(toks) and toks[i + 1][0] == "op" and toks[i + 1][1] == "(":
+                depth, j, parts, cur = 0, i + 1, [], []
+                while j < len(toks):
+                    u = toks[j]
+                    if u[0] == "op" and u[1] in ("(", "[", "{"):
+                        depth += 1
+                        if depth > 1:
+                            cur.append(u)
+                    elif u[0] == "op" and u[1] in (")", "]", "}"):
+                        depth -= 1
+                        if depth == 0:
+                            parts.append(cur)
+                            break
+                        cur.append(u)
+                    elif u[0] == "op" and u[1] == "," and depth == 1:
+                        parts.append(cur); cur = []
+                    else:
+                        cur.append(u)
+                    j += 1
+                if j + 2 < len(toks) and word(toks[j + 1], "of") and toks[j + 2][0] == "word" \
+                        and toks[j + 2][1] in self.array_dims:
+                    name = toks[j + 2][1]
+                    dim, sizes = self.array_dims[name]
+                    if len(parts) != dim:
+                        raise mk("%s is an array of %d dimensions, so give %d indices (like: item (%s) of %s)"
+                                 % (name, dim, dim, ", ".join(["1"] * dim), name))
+                    acc = paren(parts[0])                       # row-major: ((i * size_of_2nd + j) * size_of_3rd + k)
+                    for n in range(1, dim):
+                        acc = paren(acc + [op("*")] + paren(sizes[n]) + [op("+")] + paren(parts[n]))
+                    out.append(t)
+                    out += paren(acc)
+                    i = j + 1
+                    continue
+            if word(t, "item") and not (i + 1 < len(toks) and toks[i + 1][0] == "op" and toks[i + 1][1] == "("):
+                for j in range(i + 1, min(len(toks) - 2, i + 8)):      # 'item 1 of M' for an array with dimensions
+                    if word(toks[j], "of") and toks[j + 1][0] == "word" and toks[j + 1][1] in self.array_dims:
+                        name, dim = toks[j + 1][1], self.array_dims[toks[j + 1][1]][0]
+                        raise mk("%s is an array of %d dimensions, so give %d indices (like: item (%s) of %s)"
+                                 % (name, dim, dim, ", ".join(["1"] * dim), name))
+            out.append(t)
+            i += 1
+        return out
+
+    # -- what does 'it' point at?
     def _target_name(self, s):
         k = s[0]
         place = None
@@ -1435,7 +1556,7 @@ class Front:
         except ZoomyError as e:
             raise self.friendlier(e, text, line)
 
-    # -- Zoomy 5: friendlier mistakes (Zoomy speaks in the present tense, one action per sentence)
+    # -- friendlier mistakes (Zoomy speaks in the present tense, one action per sentence)
     PAST = {"added": "add", "subtracted": "subtract", "multiplied": "multiply", "divided": "divide", "printed": "print",
             "appended": "append", "inserted": "insert", "removed": "remove", "sorted": "sort", "reversed": "reverse",
             "cleared": "clear", "stored": "store", "loaded": "load", "finished": "finish", "failed": "fail",
@@ -1606,6 +1727,65 @@ class Front:
             return ["action", line, self.body(b)]
         raise self.err(line, f"I don't understand the block '{b.text}:'")
 
+    def graphics_stmt(self, p, line, w, nw):
+        """(graphics, WebAssembly pages only): the statements that draw with the GPU (WebGL2 in a web page).
+        Returns the statement, or None when this line is not a graphics statement."""
+        def nums(count):
+            out = [p.parse_add()]
+            for _ in range(count - 1):
+                p.expect_word("and")
+                out.append(p.parse_add())
+            return out
+        if w == "start" and nw == "the" and p.is_word("graphics", 2):
+            p.i += 3
+            p.expect_word("with"); p.expect_word("width")
+            width = p.parse_add(); p.expect_word("and"); p.expect_word("height")
+            height = p.parse_add(); p.expect_end()
+            return ["gpustart", line, width, height]
+        if w == "send" and nw == "the" and p.is_word("array", 2):
+            p.i += 3
+            arr = self.name(p, line)
+            p.expect_word("to"); p.expect_word("the"); p.expect_word("graphics"); p.expect_word("as")
+            if p.accept_words("mesh"):
+                ident = p.parse_add(); p.expect_word("with")
+                count = p.parse_add()
+                if not (p.accept_words("vertices") or p.accept_words("vertex")):
+                    raise self.err(line, "expected 'vertices' (like: ... with 300 vertices)")
+                p.expect_end()
+                return ["gpumesh", line, arr, ident, count]
+            p.expect_word("texture")
+            ident = p.parse_add(); p.expect_word("with"); p.expect_word("width")
+            tw = p.parse_add(); p.expect_word("and"); p.expect_word("height")
+            th = p.parse_add(); p.expect_end()
+            return ["gputex", line, arr, ident, tw, th]
+        if w == "set" and nw == "the" and p.is_word("view", 2) and p.is_word("and", 3) and p.is_word("projection", 4):
+            p.i += 5
+            p.expect_word("to"); p.expect_word("the"); p.expect_word("array")
+            arr = self.name(p, line); p.expect_end()
+            return ["gpuview", line, arr]
+        if w == "set" and nw == "the" and p.is_word("light", 2) and p.is_word("direction", 3):
+            p.i += 4
+            p.expect_word("to")
+            x, y, z = nums(3); p.expect_end()
+            return ["gpulight", line, x, y, z]
+        if w == "draw" and nw == "mesh":
+            p.i += 2
+            mesh = p.parse_add(); p.expect_word("with"); p.expect_word("texture")
+            tex = p.parse_add(); p.expect_word("and"); p.expect_word("model"); p.expect_word("matrix")
+            p.expect_word("array")
+            arr = self.name(p, line); p.expect_end()
+            return ["gpudraw", line, mesh, tex, arr]
+        if w == "clear" and nw == "the" and p.is_word("graphics", 2):
+            p.i += 3
+            p.expect_word("to")
+            r, g, b = nums(3); p.expect_end()
+            return ["gpuclear", line, r, g, b]
+        if w == "update" and nw == "the" and p.is_word("graphics", 2) and p.is_word("frame", 3):
+            p.i += 4
+            p.expect_end()
+            return ["gpupresent", line]
+        return None
+
     def name(self, p, line):
         t = p.peek()
         if t[0] != "word":
@@ -1662,7 +1842,7 @@ class Front:
         if art[0] != "word" or art[1] not in ("a", "an"):
             raise self.err(line, f"say what you are making: '{verb.capitalize()} a number {' '.join(words)} total'")
         p.i += 1
-        shared = p.accept_words("shared")             # Zoomy 5.5: Create a shared array named x with 100 slots
+        shared = p.accept_words("shared")             # Create a shared array named x with 100 slots
         t = p.peek()
         if shared and not (t[0] == "word" and t[1] == "array"):
             raise self.err(line, "only an array can be shared between workers (like: Create a shared array named board with 64 slots)")
@@ -1721,7 +1901,7 @@ class Front:
         if p.accept_words("with"):
             if ty != ("list", None) and not (isinstance(ty, tuple) and ty[0] == "list"):
                 raise self.err(line, "only an array can have slots (like: Create an array named weights with 10 slots)")
-            slots = p.parse_add()
+            slots = p.parse_textbook()
             if not (p.accept_words("slots") or p.accept_words("slot")):
                 raise self.err(line, "expected 'slots' (like: Create an array named weights with 10 slots)")
         if p.is_word("to"):
@@ -1738,7 +1918,7 @@ class Front:
         return lets[0] if len(lets) == 1 else lets
 
     def workers_stmt(self, p, line):
-        """start 8 workers and store my worker number in id   (Zoomy 5.5)
+        """start 8 workers and store my worker number in id  
         Every worker runs the lines after this one; worker 0 is the original program."""
         p.i += 1
         n = p.parse_add()
@@ -1755,7 +1935,7 @@ class Front:
         self.features.add("workers")
         return ["workers", line, n, target]
 
-    # -- Zoomy 5.5: integer mode and the bitwise statements
+    # -- integer mode and the bitwise statements
     def numtype_stmt(self, p, line):
         """from now on, use integers instead of floats   /   from now on, use floats instead of integers"""
         p.i += 2
@@ -2002,7 +2182,7 @@ class Front:
         if p.accept_words("with"):
             if not (isinstance(ty, tuple) and ty[0] == "list"):
                 raise self.err(line, f"only an array can have slots (like: make {name} a global array with 10 slots)")
-            slots = p.parse_add()
+            slots = p.parse_textbook()
             if not (p.accept_words("slots") or p.accept_words("slot")):
                 raise self.err(line, "expected 'slots' (like: make grid a global array with 10 slots)")
         if p.is_word("to"):
@@ -2052,7 +2232,7 @@ class Front:
                 return k
         return None
 
-    # -- Zoomy 5: a question line prints its answer ---------------------------------------
+    # -- a question line prints its answer ---------------------------------------
     def question(self, p, line):
         """Is x above 3?   Are scores empty?   Does text contain "a"?   What is the largest of scores?
         How many scores are above 80?   How many items are in scores?   How long is name?   Where is 5 in scores?"""
@@ -2131,6 +2311,10 @@ class Front:
             return ["exprstmt", line, e]
         nxt = p.peek(1)
         nw = nxt[1] if nxt[0] == "word" else None
+        r = self.graphics_stmt(p, line, w, nw)              # graphics statements (only when the words fit exactly)
+        if r is not None:
+            self.features.add("graphics")
+            return r
         if w == "__question":
             return self.question(p, line)
         if w == "warn" and nw == "with":
@@ -2223,7 +2407,7 @@ class Front:
             p.i += 2
             name = self.decl(p, line)
             p.expect_word("with")
-            n = p.parse_add()
+            n = p.parse_textbook()
             if not (p.accept_words("slots") or p.accept_words("slot")):
                 raise self.err(line, "expected 'slots' (like: allocate array a with 10 slots)")
             p.expect_end()
@@ -2315,7 +2499,7 @@ class Front:
         if w == "read":
             p.i += 1
             if p.is_word("a") and p.is_word("key", 1):
-                # Zoomy 9.1: the next key (byte) if one is waiting right now, else -1; never waits
+                # the next key (byte) if one is waiting right now, else -1; never waits
                 p.i += 2
                 p.expect_word("into")
                 target = self.place(p, line)
@@ -2492,7 +2676,7 @@ class Front:
         if w == "start" and (nxt[0] == "num" or (nxt[0] == "word" and p.peek(2)[1] in ("workers", "worker"))):
             return self.workers_stmt(p, line)
         if w == "turn" and nw in ("on", "off") and p.is_word("key", 2) and p.is_word("mode", 3):
-            # Zoomy 9.1: turn on key mode (no line buffering or echo) / turn off key mode
+            # turn on key mode (no line buffering or echo) / turn off key mode
             p.i += 4
             p.expect_end()
             return ["keymode", line, nw == "on"]
@@ -3046,11 +3230,11 @@ class Program:
         self.def_origin = {}
         self.why_not = None                  # (line, kind) of the first statement the native compiler could not take
         self.native_ok = True
-        self.ints = False            # Zoomy 5.5: 64-bit integers instead of floats
-        self.uns = False             # Zoomy 5.6: unsigned 64-bit integers
-        self.big = False             # Zoomy 7: Big Numbers, 1024-bit integers
+        self.ints = False            # 64-bit integers instead of floats
+        self.uns = False             # unsigned 64-bit integers
+        self.big = False             # Big Numbers, 1024-bit integers
         self.big_native_ok = False
-        self.bd = False              # Zoomy 7: Big Decimals
+        self.bd = False              # Big Decimals
         self.ints_cli = None         # "int" / "float" / "uint" when --ints / --floats / --unsigned was given
         self.numtype_seen = None     # what the file itself says: "int" / "float" / "uint" (None: nothing)
 
@@ -3140,7 +3324,7 @@ class Program:
                 rel = rel[:-4]
             rel = rel if '"' in spec else rel.replace('.', '/')
         dirs = [file_dir, self.main_dir, os.path.join(self.main_dir, "zoomy_modules")]
-        dirs += [d for d in os.environ.get("ZOOMY_PATH", "").split(os.pathsep) if d]    # Zoomy 8: your own library folders
+        dirs += [d for d in os.environ.get("ZOOMY_PATH", "").split(os.pathsep) if d]    # your own library folders
         dirs.append(HERE)
         dirs = list(dict.fromkeys(dirs))
         found = resolve_lib(dirs, rel)
@@ -3154,7 +3338,7 @@ class Program:
         self.included.add(key)
         with open(found, encoding="utf-8") as f:
             text = f.read()
-        if alias:                                    # Zoomy 8: `include X as m` - the file's own names become m_name, used as `m's name`
+        if alias:                                    # `include X as m` - the file's own names become m_name, used as `m's name`
             names = top_level_names(text, found)
             clash = sorted(n for n in names if n.lower() in _SYNTAX_WORDS)
             if clash:
@@ -3185,7 +3369,7 @@ class Program:
                 walk(e, fold)
 
     def _add_bd_math(self):
-        """Zoomy 8: sine, cosine, tangent, arctangent, natural log and exp of a Big Decimal are calls of zoomy_bdmath.zmy
+        """sine, cosine, tangent, arctangent, natural log and exp of a Big Decimal are calls of zoomy_bdmath.zmy
         (written in Zoomy, added to the program), so every backend runs the same steps and agrees bit for bit"""
         found = []
         for s in all_stmts(self.stmts):
@@ -3201,7 +3385,7 @@ class Program:
         self.stmts = self.stmts + self._load_text(text, path, HERE)
 
     def _add_float_math(self):
-        """Zoomy 8.1: sine, cosine, tangent, arctangent, natural log and exp of a float become calls of zoomy_fmath.zmy so that the
+        """sine, cosine, tangent, arctangent, natural log and exp of a float become calls of zoomy_fmath.zmy so that the
         program can compile natively / to WebAssembly.  Returns an undo function (used when the program turns out not to be native anyway:
         the Python backend keeps using Python's math module)."""
         found = []
@@ -3230,7 +3414,7 @@ class Program:
         self.ints = mode not in ("float", "bigdec")
         self.uns = mode == "uint"
         self.big = mode == "big"
-        self.bd = mode == "bigdec"                  # Zoomy 7: Big Decimals, 1024-bit binary floating point
+        self.bd = mode == "bigdec"                  # Big Decimals, 1024-bit binary floating point
         self.fm_undo = None
         if self.bd:
             self._add_bd_math()
@@ -3279,7 +3463,7 @@ class Program:
     INLINE_FNS = {"floor", "ceiling", "ceil", "abs", "sqrt"}
 
     def _inline_small(self):
-        """Zoomy 8.2: a tiny `define` (only `set` statements on its own variables, then `give back VALUE`) is expanded where it is
+        """a tiny `define` (only `set` statements on its own variables, then `give back VALUE`) is expanded where it is
         called with plain variables or numbers, so `feature(2097152)` becomes a shift and a mask instead of a call.
         ZOOMY_NO_INLINE=1 turns it off."""
         if os.environ.get("ZOOMY_NO_INLINE"):
@@ -3616,7 +3800,7 @@ class Program:
                 ok = s[3][0] == "var" and s[2][0] == "call" and self._nx(s[2])
             elif k == "global" or k == "rterror" or k == "warnmsg":
                 ok = True
-            elif k == "fail":                         # Zoomy 8: a fixed message is a runtime error in the Big modes' lowering
+            elif k == "fail":                         # a fixed message is a runtime error in the Big modes' lowering
                 ok = (self.big or self.bd) and s[2][0] == "str" and len(s[2][1]) == 1 and isinstance(s[2][1][0], str)
             elif k == "unread":
                 ok = self._nx(s[2])
@@ -3635,6 +3819,8 @@ class Program:
             elif k == "wait":
                 ok = self._nx(s[2])
             elif k == "keymode":
+                ok = True
+            elif k.startswith("gpu"):                     # graphics (a web page only; the builder checks the rest)
                 ok = True
             elif k == "syscall":
                 ok = self.ints and self._nx(s[2]) and all(self._nx(a) for a in s[3]) and (s[4] is None or s[4][0] == "var")
@@ -3957,7 +4143,7 @@ class Gen:
         self.prog, self.warn = prog, warn
         self.ints = getattr(prog, "ints", False)
         self.uns = self.ints and getattr(prog, "uns", False)
-        self.bd = getattr(prog, "bd", False)             # Zoomy 7: Big Decimals
+        self.bd = getattr(prog, "bd", False)             # Big Decimals
         self.lines = []                  # (python text, zoomy line)
         self.ind = 0
         self.funcs = prog.funcs

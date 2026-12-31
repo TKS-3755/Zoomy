@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zoomy 5 tests: every feature of the grammar map, each case is (name, program, stdin, expected stdout or E, code-or-error-text)."""
+"""Grammar tests: every feature of the grammar map, each case is (name, program, stdin, expected stdout or E, code-or-error-text)."""
 import os, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 
@@ -112,7 +112,7 @@ CASES = [
 ("strict: a / an", 'Let an number be called q', "--strict", E, "not 'an number'"),
 ("strict: is / are", PRE + 'if scores is empty:\n    print "e"', "--strict", E, "say 'are'"),
 ("strict: ordinal noun", PRE + 'print the first mark of the scores', "--strict", E, "does not fit"),
-# ---- Zoomy 4 programs still work
+# ---- older programs still work
 ("old: fizzbuzz", 'for number from 1 to 5:\n    if number mod 3 is 0:\n        print "Fizz"\n    else:\n        print number', "", "1\n2\nFizz\n4\n5\n", 0),
 ("old: Structurally and Simply", 'Let a number be called y\nStructurally,\n    set y to 10 + 5 * 2\nprint y\nSimply,\n    set z to 3\n    print z', "", "20\n3\n", 0),
 ("old: comments", 'Let a number be called x\nset x to 5    (a note)\nprint x', "", "5\n", 0),

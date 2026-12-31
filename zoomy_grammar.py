@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Zoomy 5 grammar layer (introduced in Zoomy 4): English grammar rules with a job to do.
+Grammar layer: English grammar rules with a job to do.
 
   a / an   Let / Create / Define introduce a NEW name (scope) and its type:  Let a number be called total
   the      refers to something that already exists:                  add 1 to the total
@@ -790,7 +790,7 @@ class Resolver:
     def r_closef(self, s, sc):
         return [["closef", s[1]]]
 
-    def r_openwarr(self, s, sc):                            # Zoomy 8.6: open the file named by ARR for writing / appending
+    def r_openwarr(self, s, sc):                            # open the file named by ARR for writing / appending
         arr, _ = self.expr(s[2], sc)
         return [["openwarr", s[1], arr, s[3]]]
 
@@ -936,6 +936,35 @@ class Resolver:
 
     def r_wait(self, s, sc):
         return [["wait", s[1], self.expr(s[2], sc)[0]]]
+
+    def gpu_array(self, name, sc):
+        self.read(name, sc)                                   # the array must exist (its name is kept for the code generator)
+        return name
+
+    def r_gpustart(self, s, sc):
+        return [["gpustart", s[1], self.expr(s[2], sc)[0], self.expr(s[3], sc)[0]]]
+
+    def r_gpumesh(self, s, sc):
+        return [["gpumesh", s[1], self.gpu_array(s[2], sc), self.expr(s[3], sc)[0], self.expr(s[4], sc)[0]]]
+
+    def r_gputex(self, s, sc):
+        return [["gputex", s[1], self.gpu_array(s[2], sc), self.expr(s[3], sc)[0],
+                 self.expr(s[4], sc)[0], self.expr(s[5], sc)[0]]]
+
+    def r_gpuview(self, s, sc):
+        return [["gpuview", s[1], self.gpu_array(s[2], sc)]]
+
+    def r_gpulight(self, s, sc):
+        return [["gpulight", s[1]] + [self.expr(x, sc)[0] for x in s[2:5]]]
+
+    def r_gpudraw(self, s, sc):
+        return [["gpudraw", s[1], self.expr(s[2], sc)[0], self.expr(s[3], sc)[0], self.gpu_array(s[4], sc)]]
+
+    def r_gpuclear(self, s, sc):
+        return [["gpuclear", s[1]] + [self.expr(x, sc)[0] for x in s[2:5]]]
+
+    def r_gpupresent(self, s, sc):
+        return [["gpupresent", s[1]]]
 
     def r_delete(self, s, sc):
         return [["delete", s[1], self.expr(s[2], sc)[0]]]

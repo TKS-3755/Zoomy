@@ -8,7 +8,7 @@ _Pseudocode that compiles._
 
 
 ```
-(  Zoomy 8 : Pseudocode that compiles to ELF  )
+(  Zoomy : Pseudocode that compiles to ELF  )
 Now from now on, use floats instead of integers
 Okay, go ahead and Let a number be called z and
                                set z to 69 and
@@ -131,6 +131,17 @@ Grammar words do real work. Everything here is checked when you compile, so a mi
     (add `of numbers`: an array of numbers)
     (add `with N slots`: a fixed-size array with N slots)
 ```
+**Arrays of one, two or three dimensions.** `Create an array named X with N slots` is an array of one dimension (a vector). For a matrix or a cube, add `of dimension`:
+```
+    Create an array of dimension 2 named matrix with 2 by 3 slots     (2 rows, 3 columns: 6 slots)
+    Create an array of dimension 3 named cube with 2 by 3 by 4 slots  (2 x 3 x 4 = 24 slots, exactly that shape)
+    Create an array of dimension 3 named dice with 2 slots            (one size for every dimension: 2 x 2 x 2)
+    Create an array of dimension 1 named vector with 4 slots          (the same as `Create an array named vector with 4 slots`)
+    set item (1, 2) of matrix to 7        (row 1, column 2, counting from 0)
+    print item (1, 2, 0) of cube
+```
+The indices are counted from 0 and laid out row by row, so `item (i, j, k) of C` with sizes `2 by 3 by 4` is the same slot as `item (i * 12 + j * 4 + k)` of a flat array of 24. Indices and sizes use the usual precedence (`*` before `+`), even in the default left-to-right mode. Each index is checked against its own size only where the array has one dimension; a two-dimensional index is checked as a whole, so an index past its row's end lands in the next row. Each dimension's size is a number or a variable (a variable must not change after the array is made). Giving the wrong number of indices, or the wrong number of sizes, is an error.
+
 The article agrees with the next word (`a number`, `an array`, never `a array`), and it names ONE thing, so `a numbers` is an error.
 Types: `number` (`index` is the same), `string`/`text`, `flag`, `array`/`list`, `table`, `value` (anything), and the fixed-size
 groups `pair`, `triple`, `quad`. Each starts with a default (0, "", no, empty, zeros). A declaration sentence never carries a value
@@ -279,7 +290,7 @@ These names can be used anywhere a number can, with no `Let`: `pi`, `e`, `tau`, 
 
 ### Looser, more human phrasings
 
-Besides the plain statements, Zoomy accepts looser phrasings that read like a manual. It stays in the present tense. See `examples/zoomy5_manual.zmy`.
+Besides the plain statements, Zoomy accepts looser phrasings that read like a manual. It stays in the present tense. See `examples/manual.zmy`.
 
 | You can write | It means |
 |---|---|

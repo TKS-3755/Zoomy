@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zoomy 7 Big Numbers on every backend: the machine-code (native) and WebAssembly compilers rewrite a Big Numbers program onto
+"""Big Numbers on every backend: the machine-code (native) and WebAssembly compilers rewrite a Big Numbers program onto
 their 64-bit numbers plus the arithmetic library `zoomy_bignum.zmy` (written in Zoomy).  Each program here must give the same
 output, exit code and error message on the Python backend (real integers: the reference), native, and WebAssembly (needs node).
 Also: random programs, the library's unit test against Python integers, and the refusals."""

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zoomy 5.5: shared arrays + workers (native), compared with the single-worker Python backend."""
+"""shared arrays + workers (native), compared with the single-worker Python backend."""
 import os, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 Z = os.path.join(ROOT, "zoomy.py")

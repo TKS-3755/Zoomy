@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zoomy 7: the WebAssembly backend must behave exactly like the native one (output, exit code, error text) on the I/O
+"""the WebAssembly backend must behave exactly like the native one (output, exit code, error text) on the I/O
 programs, random integer programs (signed and unsigned), bit operations and hand-written edge cases.  Needs Node.js."""
 import importlib.util, os, random, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -136,7 +136,7 @@ def main():
         print("Node.js is not installed: skipping the WebAssembly tests")
         print("0 failures")
         return 0
-    io = load("test_io55")
+    io = load("test_byte_and_clock")
     cases = []
     for name, text, inp, want in [("bytes_f", io.BYTES, io.DATA, None), ("bytes_i", io.INT + io.BYTES, io.DATA, None),
                                   ("seek_f", io.SEEK, b"", None), ("seek_i", io.INT + io.SEEK, b"", None),

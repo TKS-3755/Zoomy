@@ -156,7 +156,7 @@ def all_cases():
         yield case[0], case[1], case[2], case[3], case[4]
 
 for name, prog, stdin, want, code in all_cases():
-    out, rc, err = run(prog, stdin, strict=(want == E))      # Zoomy 5: grammar slips warn, --strict makes them errors
+    out, rc, err = run(prog, stdin, strict=(want == E))      # grammar slips warn, --strict makes them errors
     if want == E:
         ok = "[Error]" in out and code in out and "Traceback" not in err
     elif want is None:                       # these must be rejected cleanly, or simply must not crash with a traceback

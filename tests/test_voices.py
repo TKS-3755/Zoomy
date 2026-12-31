@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zoomy 8: the same action in many voices - chatty / slang, official / formal, old-fashioned.
+"""the same action in many voices - chatty / slang, official / formal, old-fashioned.
 Each phrase must read as the plain sentence; words that are also good variable names must still work as variable names;
 and a whole program written in three voices must print the same thing."""
 import os, subprocess, sys, tempfile

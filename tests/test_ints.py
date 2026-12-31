@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zoomy 5.5 integer mode: random programs must print the same from the native ELF and the Python backend."""
+"""Integer mode: random programs must print the same from the native ELF and the Python backend."""
 import os, random, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 Z = os.path.join(ROOT, "zoomy.py")

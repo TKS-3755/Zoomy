@@ -1,4 +1,4 @@
-(Zoomy 7 - the Big Numbers library, written in Zoomy.)
+( - the Big Numbers library, written in Zoomy.)
 (A Big Number is 1024 bits of two's complement, kept as 32 limbs of 32 bits, lowest limb first, one limb per slot of the array bn.)
 (Every function takes the slot number where a value starts, so values never need to be copied around.)
 (The compiler lowers Big Numbers programs onto these functions for the machine-code and WebAssembly backends. It runs in unsigned 64-bit mode.)

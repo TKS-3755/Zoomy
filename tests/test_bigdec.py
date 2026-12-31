@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zoomy 7 Big Decimals: binary floating point with a 1024-bit mantissa, whole and fractional.
+"""Big Decimals: binary floating point with a 1024-bit mantissa, whole and fractional.
   1. the Python reference (`_bd_*` in zoomy_runtime.py) against exact Fractions (every result within 2^-1020);
   2. the Python, native and WebAssembly backends must agree (output, exit code, error message) on hand-written and random programs;
   3. the Big Decimals library `zoomy_bigdec.zmy` (written in Zoomy) against the reference, bit for bit;

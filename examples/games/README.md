@@ -33,7 +33,7 @@ python3 zoomy.py examples/games/snake_garden.zmy --run
 
 A Zoomy program in a terminal reads whole characters from standard input. It cannot read a key press while a clock ticks. So every game is **one key per turn**: the program draws the screen, reads one key, updates the world one step, and draws again. Pressing any unlisted key means "wait", so the world moves on. Real-time games become "tick" games, and that is fine: it is how the first computer games worked too, and it makes the code easy to test with a script.
 
-## Real-time games (Zoomy 9.1)
+## Real-time games
 
 `lap_chase` keeps moving whether or not a key is pressed, and its hills slow the car going uphill. It turns on key mode, so each key arrives the moment it is typed, and in every frame it reads whatever keys are waiting without stopping for one (`read a key into k without waiting`), then moves the world and waits a fraction of a second (`wait 0.05 seconds`). When the input has ended, it sees "ready but no key" for two frames in a row and stops. Key mode is restored on every exit, including after a runtime error. Piped input works the same way, so the tests can script it.
 

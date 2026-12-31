@@ -1,4 +1,4 @@
-"""Zoomy 8: text, lists and tables for the machine-code compiler.
+"""text, lists and tables for the machine-code compiler.
 
 The program is rewritten into one that only uses numbers and arrays, which the native compiler already takes:
 a text, a list or a table becomes a number (a "handle": where it starts in one big shared array, `mem`), and the

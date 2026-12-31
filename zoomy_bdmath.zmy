@@ -1,4 +1,4 @@
-(Zoomy 8 - Big Decimal functions: exp, natural log, sine, cosine, tangent and arctangent, written in Zoomy.)
+( - Big Decimal functions: exp, natural log, sine, cosine, tangent and arctangent, written in Zoomy.)
 (This file is added to a Big Decimals program that uses one of them, so every backend runs exactly these steps and the answers agree bit for bit.)
 (Each result is good to about 290 significant digits. The constants have 340 digits.)
 

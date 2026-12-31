@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_group.py: grouped commands (Zoomy 8.7) give the same answer on the Python, native and WebAssembly backends:
+"""test_group.py: grouped commands give the same answer on the Python, native and WebAssembly backends:
   set a, b and c to 0          one value for every name (evaluated once)
   set a, b to 1, 2             one value for each name, all read before any is changed (set a, b to b, a swaps)
   swap a and b                 swap items 1 and 3 of scores

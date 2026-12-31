@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zoomy 7: built-in constants (pi, e, tau, sqrt2, c, G, h, g ...), your own variables of the same names, and `a` / `an` as names."""
+"""built-in constants (pi, e, tau, sqrt2, c, G, h, g ...), your own variables of the same names, and `a` / `an` as names."""
 import os, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 Z = os.path.join(ROOT, "zoomy.py")

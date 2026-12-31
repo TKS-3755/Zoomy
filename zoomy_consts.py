@@ -1,4 +1,4 @@
-"""Zoomy 7: built-in constants.  A name here is read like a variable that nobody can change; a program that makes a variable of the
+"""built-in constants.  A name here is read like a variable that nobody can change; a program that makes a variable of the
 same name (Let a number be called c) simply uses its own.  The mathematical constants are kept to 100 decimals (cut, not rounded);
 a Zoomy number is a 64-bit float, so a program sees the nearest float.  In integer mode a constant is cut to a whole number
 (pi is 3, the speed of light is 299792458) and one that does not fit in 64 bits is an error.  The physical constants are the SI / CODATA values."""

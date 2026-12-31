@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zoomy 7: Big Numbers (1024-bit integers) for the machine-code and WebAssembly backends.
+"""Big Numbers (1024-bit integers) for the machine-code and WebAssembly backends.
 
 Those two compilers only know 64-bit numbers.  Instead of teaching either of them 1024-bit arithmetic, this module rewrites a
 Big Numbers program into an ordinary unsigned-64-bit program that they already compile:
@@ -463,7 +463,7 @@ class Lowerer:
     def s_pass(self, s):
         pass
 
-    def s_fail(self, s):                            # Zoomy 8: `fail with "text"` - "zoomy: error:" and exit code 1
+    def s_fail(self, s):                            # `fail with "text"` - "zoomy: error:" and exit code 1
         if s[2][0] != "str" or len(s[2][1]) != 1 or not isinstance(s[2][1][0], str):
             raise self.err("'fail with' needs a fixed text with Big Numbers on the native and WebAssembly backends")
         self.emit(["rterror", s[1], s[2][1][0], 1])
@@ -537,13 +537,13 @@ class Lowerer:
         self.emit(["convert", self.line, "character", ["var", src], ["var", out]])
         self.do("bn_small", self.place(s[4]), ["var", out])
 
-    def s_wait(self, s):                            # Zoomy 9.1: wait N seconds - the low 64 bits of N are the seconds
+    def s_wait(self, s):                            # wait N seconds - the low 64 bits of N are the seconds
         self.emit(["wait", self.line, self.call("bn_low", self.X(s[2]))])
 
-    def s_keymode(self, s):                         # Zoomy 9.1: turn on / off key mode (no value to convert)
+    def s_keymode(self, s):                         # turn on / off key mode (no value to convert)
         self.emit(["keymode", self.line, s[2]])
 
-    def s_keyread(self, s):                         # Zoomy 9.1: read a key without waiting into a Big Number
+    def s_keyread(self, s):                         # read a key without waiting into a Big Number
         v = self.fresh("v")
         self.emit(["keyread", self.line, ["var", v]])
         self.do("bn_small", self.place(s[2]), ["var", v])

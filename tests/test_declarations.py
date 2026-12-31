@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zoomy 8.5: chained 'and' in declarations, native array-literal assignment, the plural-name hint and brace-safe suggestions."""
+"""chained 'and' in declarations, native array-literal assignment, the plural-name hint and brace-safe suggestions."""
 import os, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); ZOOMY = os.path.join(os.path.dirname(HERE), "zoomy.py")
 def run(source, *flags):

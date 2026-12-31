@@ -1,0 +1,43 @@
+(Graphics test: a red triangle, and a blue one behind it, on a black screen. A web page draws them with WebGL2; tests/test_graphics.py builds this with --wasm-html and checks the pixels.)
+start the graphics with width 64 and height 64
+Create an array named red_picture with 16 slots
+Create an array named blue_picture with 16 slots
+Create an array named corners with 24 slots
+Create an array named far_corners with 24 slots
+Create an array named view_matrix with 16 slots
+Create an array named model_matrix with 16 slots
+for pixel from 0 to 3:
+    set item (pixel * 4) of red_picture to 255
+    set item (pixel * 4 + 3) of red_picture to 255
+    set item (pixel * 4 + 2) of blue_picture to 255
+    set item (pixel * 4 + 3) of blue_picture to 255
+set item 0 of corners to -1
+set item 1 of corners to -1
+set item 2 of corners to 0
+set item 5 of corners to 1
+set item 8 of corners to 1
+set item 9 of corners to -1
+set item 10 of corners to 0
+set item 13 of corners to 1
+set item 16 of corners to 0
+set item 17 of corners to 1
+set item 18 of corners to 0
+set item 21 of corners to 1
+for number from 0 to 23:
+    set item number of far_corners to item number of corners
+set item 2 of far_corners to 0.5
+set item 10 of far_corners to 0.5
+set item 18 of far_corners to 0.5
+for diagonal from 0 to 3:
+    set item (diagonal * 5) of view_matrix to 1
+    set item (diagonal * 5) of model_matrix to 1
+send the array red_picture to the graphics as texture 1 with width 2 and height 2
+send the array blue_picture to the graphics as texture 2 with width 2 and height 2
+send the array corners to the graphics as mesh 1 with 3 vertices
+send the array far_corners to the graphics as mesh 2 with 3 vertices
+set the view and projection to the array view_matrix
+set the light direction to 0 and 0 and -1
+clear the graphics to 0 and 0 and 0
+draw mesh 1 with texture 1 and model matrix array model_matrix
+draw mesh 2 with texture 2 and model matrix array model_matrix
+update the graphics frame

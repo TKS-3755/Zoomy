@@ -1,4 +1,4 @@
-"""Zoomy 8.2 and 8.3 compiler speedups must not change results: recursive functions (variables saved only while live), tiny-function
+""" and 8.3 compiler speedups must not change results: recursive functions (variables saved only while live), tiny-function
 inlining, leaf-function registers and removed bounds checks, dropped dead stores and a reordered function layout give the same answer as the Python backend and as ZOOMY_NO_* builds."""
 import os, subprocess, sys, tempfile
 here = os.path.dirname(os.path.abspath(__file__))
@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as d:
         ok = got == want and want != ""
         print(("PASS " if ok else "FAIL ") + label + ("" if ok else f": {got!r} != {want!r}"))
         fails += not ok
-    sizes = {}                                    # Zoomy 8.3: dropping dead stores must make the program smaller, never larger
+    sizes = {}                                    # dropping dead stores must make the program smaller, never larger
     for label, env in (("dse", {}), ("nodse", {"ZOOMY_NO_DSE": "1"})):
         exe = os.path.join(d, "s")
         run([sys.executable, os.path.join(root, "zoomy.py"), src, "--native", "-o", exe], env)

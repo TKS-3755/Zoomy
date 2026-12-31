@@ -218,11 +218,11 @@ def _zfrange(a, b, s):
         i += 1
 
 
-# ---------------------------------------------------------------------------- integer mode (Zoomy 5.5)
+# ---------------------------------------------------------------------------- integer mode
 _ZINTS = False
 _ZUNS = False
 _M64 = 0xFFFFFFFFFFFFFFFF
-_ZW = 64                                                   # bits in a whole number: 64, or 1024 for Big Numbers (Zoomy 7)
+_ZW = 64                                                   # bits in a whole number: 64, or 1024 for Big Numbers
 
 
 def _zset_ints(unsigned=False, big=False):
@@ -396,7 +396,7 @@ def _zbit(op, a, b=None):
     raise ZoomyRuntimeError("unknown bit operation " + op)
 
 
-# ---------------------------------------------------------------------------- Big Decimals (Zoomy 7)
+# ---------------------------------------------------------------------------- Big Decimals
 # A Big Decimal is  (-1)^sign * m * 2^e  with m a whole number of exactly 1024 bits (or 0 for zero): binary floating point with a
 # 1024-bit mantissa, about 308 decimal digits, and a binary exponent. Every operation is computed exactly and then cut (not
 # rounded) to 1024 bits. Adding two numbers whose exponents differ by more than 1100 gives the bigger one. A value must stay below
@@ -1228,7 +1228,7 @@ _zkey_registered = False
 
 
 def _zkeymode(on):
-    """Zoomy 9.1: turn key mode on (no line buffering, no echo, reads return at once) or off (back to normal)."""
+    """turn key mode on (no line buffering, no echo, reads return at once) or off (back to normal)."""
     global _zkey_saved, _zkey_registered
     try:
         import termios
@@ -1254,7 +1254,7 @@ def _zkeymode(on):
 
 
 def _zkeyread():
-    """Zoomy 9.1: the next byte if one is waiting right now, else -1. Never waits."""
+    """the next byte if one is waiting right now, else -1. Never waits."""
     import select
     if _zin.pb != -1:
         c, _zin.pb = _zin.pb, -1
@@ -1520,7 +1520,7 @@ def _zdie(e, g, zlines, name):
     raise SystemExit(255)
 
 
-# ---- low-level file output, environment and terminal size (Zoomy 8.6): the same statements the native and WebAssembly backends run
+# ---- low-level file output, environment and terminal size: the same statements the native and WebAssembly backends run
 _zwout = [None]
 
 

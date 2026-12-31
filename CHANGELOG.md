@@ -1,8 +1,16 @@
 # Changelog
 
-The Zoomy version is `VERSION` in `zoomy.py` (`python3 zoomy.py --version`) and the title of `README.md`. `tests/test_versions.py` fails when they disagree, so a release means: change the number, add an entry here, run the suite.
+The Zoomy version is `VERSION` in `zoomy.py` (`python3 zoomy.py --version`); the newest entry here must match it. `tests/test_version.py` fails when they disagree, so a release means: change the number, add an entry here, run the suite.
 
 The chess engine APEX-Z has its own repository and version since 7.2 ([github.com/TKS-3755/Apex-Z](https://github.com/TKS-3755/Apex-Z)); its history up to 7.2 stays below.
+
+## Zoomy 9.2 (2026-12-31)
+
+Arrays of one, two or three dimensions, and graphics for web pages.
+
+* `Create an array of dimension 2 named M with 2 by 3 slots` (a matrix of exactly 2 x 3), `of dimension 3 ... with 2 by 3 by 4 slots` (a cube of exactly 2 x 3 x 4); one size, as in `with 4 slots`, makes every dimension that size; `of dimension 1` is a vector, the same as `Create an array named ...`. Index with `item (i, j) of M`, `item (i, j, k) of C` (row-major within the shape), and `set item (i, j) of M to v`; the indices count from 0, rows first. The parser rewrites them to the flat arrays the backends already have, so every backend gets them without change. Wrong index counts are errors. Known limit: only the total is checked for two- and three-dimensional indices, so an index past its row's end lands in the next row.
+* Graphics for web pages (`--wasm-html`): `start the graphics with width W and height H`, `send the array A to the graphics as texture T with width W and height H`, `send the array A to the graphics as mesh M with C vertices` (8 numbers a vertex: position, normal, texture coordinates), `set the view and projection to the array M`, `set the light direction to X and Y and Z`, `draw mesh M with texture T and model matrix array A`, `clear the graphics to R and G and B`, `update the graphics frame`. WebGL2 in the browser, depth testing, one directional light. Native and Python builds refuse graphics with a message; plain `--wasm` does too. Example: `examples/graphics/lap_chase_3d.zmy`.
+* Version numbers are gone from the code, docs and file names; `VERSION` in `zoomy.py` is the only place a version is written (plus this file's entries). `--help` no longer names a version.
 
 ## Zoomy 9.1 (2026-12-30)
 

@@ -1,4 +1,4 @@
-(Zoomy 7 - the Big Decimals library, written in Zoomy.)
+( - the Big Decimals library, written in Zoomy.)
 (A Big Decimal is  sign * m * 2^e  with m a whole number of exactly 1024 bits (or 0): binary floating point. It takes 34 slots of the array bn:)
 (slots 0..31 = the 32 limbs of m, 32 bits each, lowest first;  slot 32 = the exponent e plus 4294967296;  slot 33 = the sign, 1 for minus.)
 (Every operation is computed exactly and then cut to 1024 bits. This is the same arithmetic as _bd_* in zoomy_runtime.py, step by step.)

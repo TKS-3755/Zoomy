@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zoomy 5.5: `read byte` (raw bytes, whitespace kept, 0..255) and `read the clock into x` (milliseconds)."""
+"""`read byte` (raw bytes, whitespace kept, 0..255) and `read the clock into x` (milliseconds)."""
 import os, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 Z = os.path.join(ROOT, "zoomy.py")

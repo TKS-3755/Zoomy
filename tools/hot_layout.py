@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zoomy 8.3: make a --layout file from a profile.
+"""make a --layout file from a profile.
 
     python3 tools/hot_layout.py program.zmy input.txt hot.txt [--limit 60]
     python3 zoomy.py program.zmy --layout hot.txt -o program

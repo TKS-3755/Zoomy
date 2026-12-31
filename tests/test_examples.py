@@ -8,7 +8,7 @@ ZOOMY = os.path.join(ROOT, "zoomy.py")
 RUNS = {
     "hangman.zmy": ("a\ne\ni\no\nu\nr\ns\nt\nn\nl\nm\nq\nq\nq\nq\n", "Games played:"),
     "Explaining_Batch_Gradient_Descent_for_Simple_Linear_Regression_in_Zoomy.zmy": ("", "the computer predicts you will score: 7.82"),
-    "zoomy5_manual.zmy": ("", "all clear"),
+    "manual.zmy": ("", "all clear"),
     "primes.zmy": ("", "gcd(84, 36) = 12"),
     "hello.zmy": ("", ""),
     "factorial.zmy": ("", "10! (function) = 3628800"),

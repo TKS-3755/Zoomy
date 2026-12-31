@@ -1,6 +1,6 @@
 (A hangman game with categories, hints, scoring, and a save file.)
 (The computer picks a category and a word; you guess one letter at a time.)
-(This program showcases nearly every Zoomy 5 feature.)
+(This program showcases nearly every feature.)
 
 use python's math as pymath
 

@@ -1,4 +1,4 @@
-(Zoomy 8 - the text, list and table library, written in Zoomy, for the machine-code compiler.)
+( - the text, list and table library, written in Zoomy, for the machine-code compiler.)
 (Everything lives in one big shared array, mem. Slot 0 is never used (0 = no value), slot 1 = the next free slot, slot 2 = input_ok of read_line, slots 8.. = the handles of the library's own texts.)
 (A text is its length followed by one slot per character (code points).)
 (A list is 3 slots: length, capacity, where its items start. A table is 6 slots: count, capacity, where its keys start, where its values start, its hash index and the size of that index.)
@@ -887,7 +887,7 @@ define wfile_char with c:
                     write the byte 128 + (c - wide * 64) to the written file
 
 
-(---- files, the environment and the terminal (Zoomy 8.6) ----)
+(---- files, the environment and the terminal ----)
 (copy a text into pathbuf as bytes, 0 at the end; anything above ASCII becomes a question mark)
 define path_fill with a:
     Structurally:
