@@ -470,6 +470,8 @@ class Lower:
             self.assign_place(s[2], N)
         elif k == "keymode":
             pass
+        elif k == "wait":
+            self.ty(s[2])
         elif k == "readfile":
             self.ty(s[2])
             self.assign_place(s[3], T)
@@ -1072,6 +1074,17 @@ class Lower:
         if s[2][0] != "var":
             raise Unsupported("the clock stored into a list slot")
         self.emit(list(s))
+
+    def st_keyread(self, s):                                    # read a key into N without waiting
+        if s[2][0] != "var":
+            raise Unsupported("a key stored into a list slot")
+        self.emit(list(s))
+
+    def st_keymode(self, s):                                    # turn on / off key mode
+        self.emit(list(s))
+
+    def st_wait(self, s):                                       # wait N seconds
+        self.emit(self.S("wait", self.lx(s[2])))
 
     def st_run(self, s):
         self.emit(list(s))

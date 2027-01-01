@@ -42,4 +42,21 @@ with tempfile.TemporaryDirectory() as t:
             check(flag + ": terminal size from COLUMNS and LINES", tail.strip() == "91 x 37", tail)
         else:
             check(flag + ": terminal size is 0 x 0 when output is piped", tail.strip() == "0 x 0", tail)
+
+# text programs can also wait, switch key mode and read keys (the heap lowering knows those statements)
+KEYS = """Let a text be called greeting
+Let numbers be called key_code and waiting_flag
+set greeting to "keys"
+turn on key mode
+wait 0.01 seconds
+read the waiting input into waiting_flag
+read a key into key_code without waiting
+turn off key mode
+print "{greeting} {waiting_flag} {key_code}"
+"""
+with tempfile.TemporaryDirectory() as t:
+    p = os.path.join(t, "k.zmy"); open(p, "w").write(KEYS)
+    for flag in ("--python", "--native", "--wasm"):
+        b = subprocess.run([sys.executable, ZOOMY, p, flag, "--run"], capture_output=True, text=True, input="x", cwd=t)
+        check(flag + ": key mode, waiting and reading a key in a text program", "keys 1 120" in b.stdout, b.stdout + b.stderr)
 print(f"\n{fails} failure(s)"); sys.exit(1 if fails else 0)
