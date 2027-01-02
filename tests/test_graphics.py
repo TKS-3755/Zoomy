@@ -115,15 +115,29 @@ if sync_playwright and os.path.isfile(html):
     except Exception as e:           # a browser that cannot start here: say so, do not fail the suite for it
         print("note: headless Chromium not usable here (%s); page drawing skipped" % str(e).splitlines()[0])
 
+# the importer counts texture rows from the top, OBJ from the bottom
+sys.path.insert(0, root)
+import struct, zoomy_mesh
+flip = os.path.join(d, "flip.obj")
+with open(flip, "w") as f:
+    f.write("v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0.25 0.125\nf 1/1 2/1 3/1\n")
+got = struct.unpack("<24f", zoomy_mesh.read_obj(flip)[1])[6:8]
+if got != (0.25, 0.875):
+    fail("an OBJ texture coordinate (0.25, 0.125) should be read as (0.25, 0.875), got %s" % (got,))
+
 # 4. the four-car race builds, runs to the end, and the keys drive the red car
 race_html = os.path.join(d, "lap_race_3d.html")
 race_dir = os.path.join(d, "race")                 # a copy: the road pack may not be redistributed, so it can be absent
 shutil.copytree(os.path.join(root, "examples", "graphics"), race_dir)
-for name in ("road_barier_2a.obj", "lamp_1.obj", "Tree3.obj", "bush_1.obj"):
+pack = ["Road1", "Road1_Curve3", "Road1_Curve4", "road_barier_2a", "road_barier_2b", "lamp_1", "Tree3", "Tree4",
+        "bush_1", "hazzard_cone_1", "traffic_barell_1", "traffic_light_1"]
+for name in [n + ".obj" for n in pack] + ["Road1_B.png", "roads_UV.png"]:
     if not os.path.isfile(os.path.join(race_dir, name)):
-        shutil.copy(os.path.join(root, "tests", "mesh_box.obj"), os.path.join(race_dir, name))
-if not os.path.isfile(os.path.join(race_dir, "roads_UV.png")):
-    shutil.copy(os.path.join(race_dir, "car_palette.png"), os.path.join(race_dir, "roads_UV.png"))
+        shutil.copy(os.path.join(root, "tests", "mesh_box.obj") if name.endswith(".obj") else os.path.join(race_dir, "car_palette.png"),
+                    os.path.join(race_dir, name))
+made = subprocess.run([sys.executable, os.path.join(race_dir, "make_lap_race.py")], capture_output=True, text=True, timeout=300)
+if made.returncode != 0:
+    fail("the race generator failed: " + made.stdout + made.stderr)
 r = run(["--wasm-html", os.path.join(race_dir, "lap_race_3d.zmy"), "-o", race_html])
 if r.returncode != 0 or not os.path.isfile(race_html):
     fail("race demo build failed: " + r.stdout + r.stderr)

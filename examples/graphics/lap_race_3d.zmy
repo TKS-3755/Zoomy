@@ -2,18 +2,31 @@
 (Build it with:   zoomy --wasm-html lap_race_3d.zmy   and open the .html file. Play it: click Run, then W or up arrow faster, S or down arrow slower, A or left arrow steers left, D or right arrow steers right.)
 (You drive the red car. The other three are driven by the program.)
 
+make path_part a global number
+make path_whole a global number
+make path_spot a global number
+Create an array named path_x with 721 slots
+Create an array named path_z with 721 slots
+
 define track_x with angle:
-    give back (60 * (cosine of angle)) + (15 * (cosine of (3 * angle)))
+    set path_spot to angle / 6.28318531 * 720
+    set path_whole to floor of path_spot
+    set path_part to path_spot - path_whole
+    set path_whole to path_whole mod 720
+    give back (item path_whole of path_x) + (((item (path_whole + 1) of path_x) - (item path_whole of path_x)) * path_part)
 
 define track_z with angle:
-    give back 40 * (sine of angle)
+    set path_spot to angle / 6.28318531 * 720
+    set path_whole to floor of path_spot
+    set path_part to path_spot - path_whole
+    set path_whole to path_whole mod 720
+    give back (item path_whole of path_z) + (((item (path_whole + 1) of path_z) - (item path_whole of path_z)) * path_part)
 
 define track_height with angle:
     give back 0
 
 start the graphics with width 640 and height 400
 
-make road_at a global number
 make car_at a global number
 make angle_a a global number
 make angle_b a global number
@@ -128,10 +141,23 @@ make player_top a global number
 make rival_1 a global number
 make rival_2 a global number
 make rival_3 a global number
+make gas_hold a global number
+make brake_hold a global number
+make steer_hold a global number
+make steer_way a global number
+make bend_now a global number
+make push a global number
+make limit a global number
+make sharp a global number
+make along a global number
+make side a global number
+make gap a global number
+make lane_1 a global number
+make lane_2 a global number
+make lane_3 a global number
+make finish_place a global number
 
-Create an array named road with 9600 slots
 Create an array named car_model with 16 slots
-Create an array named road_picture with 256 slots
 Create an array named ground with 48 slots
 Create an array named grass_picture with 256 slots
 Create an array named road_model with 16 slots
@@ -142,26 +168,15 @@ Create an array named car_advance with 4 slots
 Create an array named top_speed with 5 slots
 Create an array named car_accel with 5 slots
 Create an array named car_torque with 5 slots
+Create an array named car_grip with 5 slots
+Create an array named car_weight with 5 slots
+Create an array named car_grass with 5 slots
+Create an array named path_bend with 720 slots
 Create an array named car_speed with 5 slots
 Create an array named paint_0 with 256 slots
 Create an array named paint_1 with 256 slots
 Create an array named paint_2 with 256 slots
 Create an array named paint_3 with 256 slots
-
-(Road texture: grey.)
-(Road texture: grey tarmac with a white line at each edge.)
-for row from 0 to 7:
-    for column from 0 to 7:
-        set pixel_at to row * 8 + column
-        if column is 0 or column is 7:
-            set item (pixel_at * 4) of road_picture to 245
-            set item (pixel_at * 4 + 1) of road_picture to 245
-            set item (pixel_at * 4 + 2) of road_picture to 240
-        otherwise:
-            set item (pixel_at * 4) of road_picture to 110
-            set item (pixel_at * 4 + 1) of road_picture to 110
-            set item (pixel_at * 4 + 2) of road_picture to 120
-        set item (pixel_at * 4 + 3) of road_picture to 255
 
 (Grass texture: green, for the ground.)
 for pixel from 0 to 63:
@@ -220,118 +235,2214 @@ for row from 0 to 7:
             set item (pixel_at * 4 + 2) of paint_3 to 20
         set item (pixel_at * 4 + 3) of paint_3 to 255
 
-(The road: 200 pieces of ribbon, two triangles each, 6 vertices of 8 numbers.)
-set road_at to 0
-for piece from 0 to 199:
-    set angle_a to piece / 200 * 6.2831853
-    set angle_b to (piece + 1) / 200 * 6.2831853
-    set ax to track_x(angle_a)
-    set az to track_z(angle_a)
-    set ay to track_height(angle_a)
-    set bx to track_x(angle_b)
-    set bz to track_z(angle_b)
-    set by to track_height(angle_b)
-    set dx to bx - ax
-    set dz to bz - az
-    calculate the square root of ((dx * dx) + (dz * dz)) and store the result in piece_length
-    (the road is as wide at each end of a piece as the track is there: the side is worked out from the track's slope at each end, so neighbouring pieces meet with no gap)
-    set tx_a to (0 - (60 * (sine of angle_a))) - (45 * (sine of (3 * angle_a)))
-    set tz_a to 40 * (cosine of angle_a)
-    calculate the square root of ((tx_a * tx_a) + (tz_a * tz_a)) and store the result in len_a
-    set side_xa to ((0 - tz_a) / len_a) * 2
-    set side_za to (tx_a / len_a) * 2
-    set tx_b to (0 - (60 * (sine of angle_b))) - (45 * (sine of (3 * angle_b)))
-    set tz_b to 40 * (cosine of angle_b)
-    calculate the square root of ((tx_b * tx_b) + (tz_b * tz_b)) and store the result in len_b
-    set side_xb to ((0 - tz_b) / len_b) * 2
-    set side_zb to (tx_b / len_b) * 2
-    set ta to piece * 0.5
-    set tb to (piece + 1) * 0.5
-    for corner from 0 to 5:
-        if corner is 0 or corner is 1 or corner is 3:
-            set side_x to side_xa
-            set side_z to side_za
-        otherwise:
-            set side_x to side_xb
-            set side_z to side_zb
-        if corner is 0:
-            set vx to ax + side_x
-            set vz to az + side_z
-            set vu to 0
-            set vv to ta
-        if corner is 1 or corner is 3:
-            set vx to ax - side_x
-            set vz to az - side_z
-            set vu to 1
-            set vv to ta
-        if corner is 2 or corner is 5:
-            set vx to bx + side_x
-            set vz to bz + side_z
-            set vu to 0
-            set vv to tb
-        if corner is 4:
-            set vx to bx - side_x
-            set vz to bz - side_z
-            set vu to 1
-            set vv to tb
-        if corner is 2 or corner is 4 or corner is 5:
-            set vy to by
-        otherwise:
-            set vy to ay
-        set item road_at of road to vx
-        set item (road_at + 1) of road to vy
-        set item (road_at + 2) of road to vz
-        set item (road_at + 3) of road to 0
-        set item (road_at + 4) of road to 1
-        set item (road_at + 5) of road to 0
-        set item (road_at + 6) of road to vu
-        set item (road_at + 7) of road to vv
-        add 8 to road_at
+(The middle of the road, from the start line round to it again.)
+set item 0 of path_x to 0.0000
+set item 0 of path_z to 0.0000
+set item 1 of path_x to 0.0000
+set item 1 of path_z to 0.5242
+set item 2 of path_x to 0.0000
+set item 2 of path_z to 1.0484
+set item 3 of path_x to 0.0000
+set item 3 of path_z to 1.5726
+set item 4 of path_x to 0.0000
+set item 4 of path_z to 2.0968
+set item 5 of path_x to 0.0000
+set item 5 of path_z to 2.6209
+set item 6 of path_x to 0.0000
+set item 6 of path_z to 3.1451
+set item 7 of path_x to 0.0000
+set item 7 of path_z to 3.6693
+set item 8 of path_x to 0.0000
+set item 8 of path_z to 4.1935
+set item 9 of path_x to 0.0000
+set item 9 of path_z to 4.7177
+set item 10 of path_x to 0.0000
+set item 10 of path_z to 5.2419
+set item 11 of path_x to 0.0000
+set item 11 of path_z to 5.7661
+set item 12 of path_x to 0.0000
+set item 12 of path_z to 6.2903
+set item 13 of path_x to 0.0000
+set item 13 of path_z to 6.8145
+set item 14 of path_x to 0.0000
+set item 14 of path_z to 7.3386
+set item 15 of path_x to 0.0000
+set item 15 of path_z to 7.8628
+set item 16 of path_x to 0.0000
+set item 16 of path_z to 8.3870
+set item 17 of path_x to 0.0000
+set item 17 of path_z to 8.9112
+set item 18 of path_x to 0.0000
+set item 18 of path_z to 9.4354
+set item 19 of path_x to 0.0000
+set item 19 of path_z to 9.9596
+set item 20 of path_x to 0.0000
+set item 20 of path_z to 10.4838
+set item 21 of path_x to 0.0000
+set item 21 of path_z to 11.0080
+set item 22 of path_x to 0.0000
+set item 22 of path_z to 11.5321
+set item 23 of path_x to 0.0000
+set item 23 of path_z to 12.0563
+set item 24 of path_x to 0.0000
+set item 24 of path_z to 12.5805
+set item 25 of path_x to 0.0000
+set item 25 of path_z to 13.1047
+set item 26 of path_x to 0.0000
+set item 26 of path_z to 13.6289
+set item 27 of path_x to 0.0000
+set item 27 of path_z to 14.1531
+set item 28 of path_x to 0.0000
+set item 28 of path_z to 14.6773
+set item 29 of path_x to 0.0000
+set item 29 of path_z to 15.2015
+set item 30 of path_x to 0.0000
+set item 30 of path_z to 15.7257
+set item 31 of path_x to 0.0000
+set item 31 of path_z to 16.2498
+set item 32 of path_x to 0.0000
+set item 32 of path_z to 16.7740
+set item 33 of path_x to 0.0000
+set item 33 of path_z to 17.2982
+set item 34 of path_x to 0.0000
+set item 34 of path_z to 17.8224
+set item 35 of path_x to 0.0000
+set item 35 of path_z to 18.3466
+set item 36 of path_x to 0.0000
+set item 36 of path_z to 18.8708
+set item 37 of path_x to 0.0000
+set item 37 of path_z to 19.3950
+set item 38 of path_x to 0.0000
+set item 38 of path_z to 19.9192
+set item 39 of path_x to 0.0000
+set item 39 of path_z to 20.4434
+set item 40 of path_x to 0.0000
+set item 40 of path_z to 20.9675
+set item 41 of path_x to 0.0000
+set item 41 of path_z to 21.4917
+set item 42 of path_x to 0.0000
+set item 42 of path_z to 22.0159
+set item 43 of path_x to 0.0000
+set item 43 of path_z to 22.5401
+set item 44 of path_x to 0.0000
+set item 44 of path_z to 23.0643
+set item 45 of path_x to 0.0000
+set item 45 of path_z to 23.5885
+set item 46 of path_x to 0.0000
+set item 46 of path_z to 24.1127
+set item 47 of path_x to 0.0000
+set item 47 of path_z to 24.6369
+set item 48 of path_x to 0.0000
+set item 48 of path_z to 25.1610
+set item 49 of path_x to 0.0000
+set item 49 of path_z to 25.6852
+set item 50 of path_x to 0.0000
+set item 50 of path_z to 26.2094
+set item 51 of path_x to 0.0000
+set item 51 of path_z to 26.7336
+set item 52 of path_x to 0.0000
+set item 52 of path_z to 27.2578
+set item 53 of path_x to 0.0000
+set item 53 of path_z to 27.7820
+set item 54 of path_x to 0.0000
+set item 54 of path_z to 28.3062
+set item 55 of path_x to 0.0000
+set item 55 of path_z to 28.8304
+set item 56 of path_x to 0.0000
+set item 56 of path_z to 29.3546
+set item 57 of path_x to 0.0000
+set item 57 of path_z to 29.8787
+set item 58 of path_x to 0.0000
+set item 58 of path_z to 30.4029
+set item 59 of path_x to 0.0000
+set item 59 of path_z to 30.9271
+set item 60 of path_x to 0.0000
+set item 60 of path_z to 31.4513
+set item 61 of path_x to 0.0000
+set item 61 of path_z to 31.9755
+set item 62 of path_x to 0.0000
+set item 62 of path_z to 32.4997
+set item 63 of path_x to 0.0000
+set item 63 of path_z to 33.0239
+set item 64 of path_x to 0.0000
+set item 64 of path_z to 33.5481
+set item 65 of path_x to 0.0000
+set item 65 of path_z to 34.0723
+set item 66 of path_x to 0.0000
+set item 66 of path_z to 34.5964
+set item 67 of path_x to 0.0000
+set item 67 of path_z to 35.1206
+set item 68 of path_x to 0.0000
+set item 68 of path_z to 35.6448
+set item 69 of path_x to 0.0000
+set item 69 of path_z to 36.1690
+set item 70 of path_x to 0.0000
+set item 70 of path_z to 36.6932
+set item 71 of path_x to 0.0000
+set item 71 of path_z to 37.2174
+set item 72 of path_x to 0.0000
+set item 72 of path_z to 37.7416
+set item 73 of path_x to 0.0000
+set item 73 of path_z to 38.2658
+set item 74 of path_x to 0.0000
+set item 74 of path_z to 38.7899
+set item 75 of path_x to 0.0000
+set item 75 of path_z to 39.3141
+set item 76 of path_x to 0.0000
+set item 76 of path_z to 39.8383
+set item 77 of path_x to 0.0000
+set item 77 of path_z to 40.3625
+set item 78 of path_x to 0.0000
+set item 78 of path_z to 40.8867
+set item 79 of path_x to 0.0000
+set item 79 of path_z to 41.4109
+set item 80 of path_x to 0.0000
+set item 80 of path_z to 41.9351
+set item 81 of path_x to 0.0000
+set item 81 of path_z to 42.4593
+set item 82 of path_x to 0.0000
+set item 82 of path_z to 42.9835
+set item 83 of path_x to 0.0000
+set item 83 of path_z to 43.5076
+set item 84 of path_x to 0.0000
+set item 84 of path_z to 44.0318
+set item 85 of path_x to 0.0000
+set item 85 of path_z to 44.5560
+set item 86 of path_x to 0.0000
+set item 86 of path_z to 45.0802
+set item 87 of path_x to 0.0000
+set item 87 of path_z to 45.6044
+set item 88 of path_x to 0.0000
+set item 88 of path_z to 46.1286
+set item 89 of path_x to 0.0000
+set item 89 of path_z to 46.6528
+set item 90 of path_x to 0.0000
+set item 90 of path_z to 47.1770
+set item 91 of path_x to 0.0000
+set item 91 of path_z to 47.7012
+set item 92 of path_x to 0.0000
+set item 92 of path_z to 48.2253
+set item 93 of path_x to 0.0000
+set item 93 of path_z to 48.7495
+set item 94 of path_x to 0.0000
+set item 94 of path_z to 49.2737
+set item 95 of path_x to 0.0000
+set item 95 of path_z to 49.7979
+set item 96 of path_x to 0.0000
+set item 96 of path_z to 50.3221
+set item 97 of path_x to 0.0000
+set item 97 of path_z to 50.8463
+set item 98 of path_x to 0.0000
+set item 98 of path_z to 51.3705
+set item 99 of path_x to 0.0000
+set item 99 of path_z to 51.8947
+set item 100 of path_x to 0.0000
+set item 100 of path_z to 52.4188
+set item 101 of path_x to 0.0000
+set item 101 of path_z to 52.9430
+set item 102 of path_x to 0.0000
+set item 102 of path_z to 53.4672
+set item 103 of path_x to 0.0000
+set item 103 of path_z to 53.9914
+set item 104 of path_x to 0.0000
+set item 104 of path_z to 54.5156
+set item 105 of path_x to 0.0000
+set item 105 of path_z to 55.0398
+set item 106 of path_x to 0.0000
+set item 106 of path_z to 55.5640
+set item 107 of path_x to 0.0000
+set item 107 of path_z to 56.0882
+set item 108 of path_x to 0.0000
+set item 108 of path_z to 56.6124
+set item 109 of path_x to 0.0000
+set item 109 of path_z to 57.1365
+set item 110 of path_x to 0.0000
+set item 110 of path_z to 57.6607
+set item 111 of path_x to 0.0000
+set item 111 of path_z to 58.1849
+set item 112 of path_x to 0.0000
+set item 112 of path_z to 58.7091
+set item 113 of path_x to 0.0000
+set item 113 of path_z to 59.2333
+set item 114 of path_x to 0.0000
+set item 114 of path_z to 59.7575
+set item 115 of path_x to 0.0000
+set item 115 of path_z to 60.2817
+set item 116 of path_x to 0.0000
+set item 116 of path_z to 60.8059
+set item 117 of path_x to 0.0000
+set item 117 of path_z to 61.3301
+set item 118 of path_x to 0.0000
+set item 118 of path_z to 61.8542
+set item 119 of path_x to 0.0000
+set item 119 of path_z to 62.3784
+set item 120 of path_x to 0.0000
+set item 120 of path_z to 62.9026
+set item 121 of path_x to 0.0000
+set item 121 of path_z to 63.4268
+set item 122 of path_x to 0.0000
+set item 122 of path_z to 63.9510
+set item 123 of path_x to 0.0000
+set item 123 of path_z to 64.4752
+set item 124 of path_x to 0.0000
+set item 124 of path_z to 64.9994
+set item 125 of path_x to 0.0000
+set item 125 of path_z to 65.5236
+set item 126 of path_x to 0.0000
+set item 126 of path_z to 66.0477
+set item 127 of path_x to 0.0000
+set item 127 of path_z to 66.5719
+set item 128 of path_x to 0.0000
+set item 128 of path_z to 67.0961
+set item 129 of path_x to 0.0000
+set item 129 of path_z to 67.6203
+set item 130 of path_x to 0.0000
+set item 130 of path_z to 68.1445
+set item 131 of path_x to 0.0000
+set item 131 of path_z to 68.6687
+set item 132 of path_x to 0.0000
+set item 132 of path_z to 69.1929
+set item 133 of path_x to 0.0000
+set item 133 of path_z to 69.7171
+set item 134 of path_x to 0.0000
+set item 134 of path_z to 70.2413
+set item 135 of path_x to 0.0000
+set item 135 of path_z to 70.7654
+set item 136 of path_x to 0.0000
+set item 136 of path_z to 71.2896
+set item 137 of path_x to 0.0000
+set item 137 of path_z to 71.8138
+set item 138 of path_x to 0.0041
+set item 138 of path_z to 72.3380
+set item 139 of path_x to 0.0165
+set item 139 of path_z to 72.8620
+set item 140 of path_x to 0.0396
+set item 140 of path_z to 73.3856
+set item 141 of path_x to 0.0733
+set item 141 of path_z to 73.9087
+set item 142 of path_x to 0.1175
+set item 142 of path_z to 74.4310
+set item 143 of path_x to 0.1744
+set item 143 of path_z to 74.9521
+set item 144 of path_x to 0.2418
+set item 144 of path_z to 75.4719
+set item 145 of path_x to 0.3197
+set item 145 of path_z to 75.9903
+set item 146 of path_x to 0.4081
+set item 146 of path_z to 76.5069
+set item 147 of path_x to 0.5070
+set item 147 of path_z to 77.0217
+set item 148 of path_x to 0.6163
+set item 148 of path_z to 77.5343
+set item 149 of path_x to 0.7359
+set item 149 of path_z to 78.0447
+set item 150 of path_x to 0.8675
+set item 150 of path_z to 78.5521
+set item 151 of path_x to 1.0096
+set item 151 of path_z to 79.0566
+set item 152 of path_x to 1.1620
+set item 152 of path_z to 79.5581
+set item 153 of path_x to 1.3245
+set item 153 of path_z to 80.0565
+set item 154 of path_x to 1.4970
+set item 154 of path_z to 80.5514
+set item 155 of path_x to 1.6795
+set item 155 of path_z to 81.0427
+set item 156 of path_x to 1.8720
+set item 156 of path_z to 81.5303
+set item 157 of path_x to 2.0755
+set item 157 of path_z to 82.0134
+set item 158 of path_x to 2.2894
+set item 158 of path_z to 82.4919
+set item 159 of path_x to 2.5130
+set item 159 of path_z to 82.9660
+set item 160 of path_x to 2.7461
+set item 160 of path_z to 83.4355
+set item 161 of path_x to 2.9887
+set item 161 of path_z to 83.9001
+set item 162 of path_x to 3.2406
+set item 162 of path_z to 84.3598
+set item 163 of path_x to 3.5018
+set item 163 of path_z to 84.8142
+set item 164 of path_x to 3.7730
+set item 164 of path_z to 85.2628
+set item 165 of path_x to 4.0541
+set item 165 of path_z to 85.7052
+set item 166 of path_x to 4.3442
+set item 166 of path_z to 86.1418
+set item 167 of path_x to 4.6430
+set item 167 of path_z to 86.5725
+set item 168 of path_x to 4.9505
+set item 168 of path_z to 86.9970
+set item 169 of path_x to 5.2665
+set item 169 of path_z to 87.4151
+set item 170 of path_x to 5.5909
+set item 170 of path_z to 87.8269
+set item 171 of path_x to 5.9240
+set item 171 of path_z to 88.2316
+set item 172 of path_x to 6.2664
+set item 172 of path_z to 88.6285
+set item 173 of path_x to 6.6168
+set item 173 of path_z to 89.0183
+set item 174 of path_x to 6.9750
+set item 174 of path_z to 89.4010
+set item 175 of path_x to 7.3408
+set item 175 of path_z to 89.7764
+set item 176 of path_x to 7.7142
+set item 176 of path_z to 90.1442
+set item 177 of path_x to 8.0949
+set item 177 of path_z to 90.5045
+set item 178 of path_x to 8.4831
+set item 178 of path_z to 90.8568
+set item 179 of path_x to 8.8795
+set item 179 of path_z to 91.1998
+set item 180 of path_x to 9.2827
+set item 180 of path_z to 91.5347
+set item 181 of path_x to 9.6927
+set item 181 of path_z to 91.8613
+set item 182 of path_x to 10.1091
+set item 182 of path_z to 92.1796
+set item 183 of path_x to 10.5320
+set item 183 of path_z to 92.4893
+set item 184 of path_x to 10.9610
+set item 184 of path_z to 92.7905
+set item 185 of path_x to 11.3960
+set item 185 of path_z to 93.0828
+set item 186 of path_x to 11.8379
+set item 186 of path_z to 93.3648
+set item 187 of path_x to 12.2855
+set item 187 of path_z to 93.6376
+set item 188 of path_x to 12.7386
+set item 188 of path_z to 93.9012
+set item 189 of path_x to 13.1968
+set item 189 of path_z to 94.1556
+set item 190 of path_x to 13.6602
+set item 190 of path_z to 94.4007
+set item 191 of path_x to 14.1284
+set item 191 of path_z to 94.6364
+set item 192 of path_x to 14.6013
+set item 192 of path_z to 94.8625
+set item 193 of path_x to 15.0793
+set item 193 of path_z to 95.0776
+set item 194 of path_x to 15.5617
+set item 194 of path_z to 95.2825
+set item 195 of path_x to 16.0482
+set item 195 of path_z to 95.4776
+set item 196 of path_x to 16.5386
+set item 196 of path_z to 95.6628
+set item 197 of path_x to 17.0326
+set item 197 of path_z to 95.8380
+set item 198 of path_x to 17.5300
+set item 198 of path_z to 96.0032
+set item 199 of path_x to 18.0308
+set item 199 of path_z to 96.1582
+set item 200 of path_x to 18.5348
+set item 200 of path_z to 96.3020
+set item 201 of path_x to 19.0419
+set item 201 of path_z to 96.4347
+set item 202 of path_x to 19.5516
+set item 202 of path_z to 96.5571
+set item 203 of path_x to 20.0637
+set item 203 of path_z to 96.6691
+set item 204 of path_x to 20.5779
+set item 204 of path_z to 96.7707
+set item 205 of path_x to 21.0940
+set item 205 of path_z to 96.8619
+set item 206 of path_x to 21.6120
+set item 206 of path_z to 96.9427
+set item 207 of path_x to 22.1315
+set item 207 of path_z to 97.0121
+set item 208 of path_x to 22.6525
+set item 208 of path_z to 97.0698
+set item 209 of path_x to 23.1746
+set item 209 of path_z to 97.1168
+set item 210 of path_x to 23.6974
+set item 210 of path_z to 97.1533
+set item 211 of path_x to 24.2210
+set item 211 of path_z to 97.1792
+set item 212 of path_x to 24.7449
+set item 212 of path_z to 97.1945
+set item 213 of path_x to 25.2690
+set item 213 of path_z to 97.2000
+set item 214 of path_x to 25.7932
+set item 214 of path_z to 97.2000
+set item 215 of path_x to 26.3174
+set item 215 of path_z to 97.2000
+set item 216 of path_x to 26.8416
+set item 216 of path_z to 97.2000
+set item 217 of path_x to 27.3658
+set item 217 of path_z to 97.2000
+set item 218 of path_x to 27.8900
+set item 218 of path_z to 97.2000
+set item 219 of path_x to 28.4142
+set item 219 of path_z to 97.2000
+set item 220 of path_x to 28.9384
+set item 220 of path_z to 97.2000
+set item 221 of path_x to 29.4626
+set item 221 of path_z to 97.2000
+set item 222 of path_x to 29.9867
+set item 222 of path_z to 97.2000
+set item 223 of path_x to 30.5109
+set item 223 of path_z to 97.2000
+set item 224 of path_x to 31.0351
+set item 224 of path_z to 97.2000
+set item 225 of path_x to 31.5593
+set item 225 of path_z to 97.2000
+set item 226 of path_x to 32.0835
+set item 226 of path_z to 97.2000
+set item 227 of path_x to 32.6077
+set item 227 of path_z to 97.2000
+set item 228 of path_x to 33.1319
+set item 228 of path_z to 97.2000
+set item 229 of path_x to 33.6561
+set item 229 of path_z to 97.2000
+set item 230 of path_x to 34.1802
+set item 230 of path_z to 97.2000
+set item 231 of path_x to 34.7044
+set item 231 of path_z to 97.2000
+set item 232 of path_x to 35.2286
+set item 232 of path_z to 97.2000
+set item 233 of path_x to 35.7528
+set item 233 of path_z to 97.2000
+set item 234 of path_x to 36.2770
+set item 234 of path_z to 97.2000
+set item 235 of path_x to 36.8012
+set item 235 of path_z to 97.2000
+set item 236 of path_x to 37.3254
+set item 236 of path_z to 97.2000
+set item 237 of path_x to 37.8496
+set item 237 of path_z to 97.2000
+set item 238 of path_x to 38.3738
+set item 238 of path_z to 97.2000
+set item 239 of path_x to 38.8979
+set item 239 of path_z to 97.2000
+set item 240 of path_x to 39.4221
+set item 240 of path_z to 97.2000
+set item 241 of path_x to 39.9463
+set item 241 of path_z to 97.2000
+set item 242 of path_x to 40.4705
+set item 242 of path_z to 97.2000
+set item 243 of path_x to 40.9947
+set item 243 of path_z to 97.2000
+set item 244 of path_x to 41.5189
+set item 244 of path_z to 97.2000
+set item 245 of path_x to 42.0431
+set item 245 of path_z to 97.2000
+set item 246 of path_x to 42.5673
+set item 246 of path_z to 97.2000
+set item 247 of path_x to 43.0915
+set item 247 of path_z to 97.2000
+set item 248 of path_x to 43.6156
+set item 248 of path_z to 97.2000
+set item 249 of path_x to 44.1398
+set item 249 of path_z to 97.2000
+set item 250 of path_x to 44.6640
+set item 250 of path_z to 97.2000
+set item 251 of path_x to 45.1882
+set item 251 of path_z to 97.2000
+set item 252 of path_x to 45.7124
+set item 252 of path_z to 97.2000
+set item 253 of path_x to 46.2366
+set item 253 of path_z to 97.2000
+set item 254 of path_x to 46.7608
+set item 254 of path_z to 97.2000
+set item 255 of path_x to 47.2850
+set item 255 of path_z to 97.2000
+set item 256 of path_x to 47.8091
+set item 256 of path_z to 97.2000
+set item 257 of path_x to 48.3333
+set item 257 of path_z to 97.2000
+set item 258 of path_x to 48.8575
+set item 258 of path_z to 97.2000
+set item 259 of path_x to 49.3817
+set item 259 of path_z to 97.2000
+set item 260 of path_x to 49.9059
+set item 260 of path_z to 97.2000
+set item 261 of path_x to 50.4301
+set item 261 of path_z to 97.2000
+set item 262 of path_x to 50.9543
+set item 262 of path_z to 97.2000
+set item 263 of path_x to 51.4785
+set item 263 of path_z to 97.2000
+set item 264 of path_x to 52.0027
+set item 264 of path_z to 97.2000
+set item 265 of path_x to 52.5268
+set item 265 of path_z to 97.2000
+set item 266 of path_x to 53.0510
+set item 266 of path_z to 97.2000
+set item 267 of path_x to 53.5752
+set item 267 of path_z to 97.2000
+set item 268 of path_x to 54.0994
+set item 268 of path_z to 97.2000
+set item 269 of path_x to 54.6236
+set item 269 of path_z to 97.2000
+set item 270 of path_x to 55.1478
+set item 270 of path_z to 97.2000
+set item 271 of path_x to 55.6720
+set item 271 of path_z to 97.2000
+set item 272 of path_x to 56.1962
+set item 272 of path_z to 97.2000
+set item 273 of path_x to 56.7204
+set item 273 of path_z to 97.2000
+set item 274 of path_x to 57.2445
+set item 274 of path_z to 97.2000
+set item 275 of path_x to 57.7687
+set item 275 of path_z to 97.2000
+set item 276 of path_x to 58.2929
+set item 276 of path_z to 97.2000
+set item 277 of path_x to 58.8171
+set item 277 of path_z to 97.2000
+set item 278 of path_x to 59.3413
+set item 278 of path_z to 97.2000
+set item 279 of path_x to 59.8655
+set item 279 of path_z to 97.2000
+set item 280 of path_x to 60.3897
+set item 280 of path_z to 97.2000
+set item 281 of path_x to 60.9139
+set item 281 of path_z to 97.2000
+set item 282 of path_x to 61.4380
+set item 282 of path_z to 97.2000
+set item 283 of path_x to 61.9622
+set item 283 of path_z to 97.2000
+set item 284 of path_x to 62.4864
+set item 284 of path_z to 97.2000
+set item 285 of path_x to 63.0106
+set item 285 of path_z to 97.2000
+set item 286 of path_x to 63.5348
+set item 286 of path_z to 97.2000
+set item 287 of path_x to 64.0590
+set item 287 of path_z to 97.2000
+set item 288 of path_x to 64.5832
+set item 288 of path_z to 97.2000
+set item 289 of path_x to 65.1074
+set item 289 of path_z to 97.2000
+set item 290 of path_x to 65.6316
+set item 290 of path_z to 97.2000
+set item 291 of path_x to 66.1557
+set item 291 of path_z to 97.2000
+set item 292 of path_x to 66.6799
+set item 292 of path_z to 97.2000
+set item 293 of path_x to 67.2041
+set item 293 of path_z to 97.2000
+set item 294 of path_x to 67.7283
+set item 294 of path_z to 97.2000
+set item 295 of path_x to 68.2525
+set item 295 of path_z to 97.2000
+set item 296 of path_x to 68.7765
+set item 296 of path_z to 97.1894
+set item 297 of path_x to 69.2996
+set item 297 of path_z to 97.1582
+set item 298 of path_x to 69.8206
+set item 298 of path_z to 97.1023
+set item 299 of path_x to 70.3384
+set item 299 of path_z to 97.0217
+set item 300 of path_x to 70.8519
+set item 300 of path_z to 96.9167
+set item 301 of path_x to 71.3595
+set item 301 of path_z to 96.7857
+set item 302 of path_x to 71.8594
+set item 302 of path_z to 96.6282
+set item 303 of path_x to 72.3512
+set item 303 of path_z to 96.4473
+set item 304 of path_x to 72.8338
+set item 304 of path_z to 96.2433
+set item 305 of path_x to 73.3063
+set item 305 of path_z to 96.0166
+set item 306 of path_x to 73.7675
+set item 306 of path_z to 95.7679
+set item 307 of path_x to 74.2164
+set item 307 of path_z to 95.4975
+set item 308 of path_x to 74.6522
+set item 308 of path_z to 95.2062
+set item 309 of path_x to 75.0710
+set item 309 of path_z to 94.8910
+set item 310 of path_x to 75.4743
+set item 310 of path_z to 94.5562
+set item 311 of path_x to 75.8611
+set item 311 of path_z to 94.2028
+set item 312 of path_x to 76.2308
+set item 312 of path_z to 93.8315
+set item 313 of path_x to 76.5826
+set item 313 of path_z to 93.4430
+set item 314 of path_x to 76.9155
+set item 314 of path_z to 93.0384
+set item 315 of path_x to 77.2290
+set item 315 of path_z to 92.6183
+set item 316 of path_x to 77.5202
+set item 316 of path_z to 92.1825
+set item 317 of path_x to 77.7886
+set item 317 of path_z to 91.7323
+set item 318 of path_x to 78.0354
+set item 318 of path_z to 91.2700
+set item 319 of path_x to 78.2600
+set item 319 of path_z to 90.7966
+set item 320 of path_x to 78.4619
+set item 320 of path_z to 90.3130
+set item 321 of path_x to 78.6407
+set item 321 of path_z to 89.8205
+set item 322 of path_x to 78.7959
+set item 322 of path_z to 89.3199
+set item 323 of path_x to 78.9269
+set item 323 of path_z to 88.8123
+set item 324 of path_x to 79.0297
+set item 324 of path_z to 88.2983
+set item 325 of path_x to 79.1080
+set item 325 of path_z to 87.7801
+set item 326 of path_x to 79.1616
+set item 326 of path_z to 87.2589
+set item 327 of path_x to 79.1906
+set item 327 of path_z to 86.7357
+set item 328 of path_x to 79.2000
+set item 328 of path_z to 86.2117
+set item 329 of path_x to 79.2000
+set item 329 of path_z to 85.6875
+set item 330 of path_x to 79.2000
+set item 330 of path_z to 85.1633
+set item 331 of path_x to 79.2000
+set item 331 of path_z to 84.6391
+set item 332 of path_x to 79.2000
+set item 332 of path_z to 84.1149
+set item 333 of path_x to 79.2000
+set item 333 of path_z to 83.5907
+set item 334 of path_x to 79.2000
+set item 334 of path_z to 83.0665
+set item 335 of path_x to 79.2000
+set item 335 of path_z to 82.5423
+set item 336 of path_x to 79.2000
+set item 336 of path_z to 82.0181
+set item 337 of path_x to 79.2000
+set item 337 of path_z to 81.4940
+set item 338 of path_x to 79.2000
+set item 338 of path_z to 80.9698
+set item 339 of path_x to 79.2000
+set item 339 of path_z to 80.4456
+set item 340 of path_x to 79.2000
+set item 340 of path_z to 79.9214
+set item 341 of path_x to 79.2000
+set item 341 of path_z to 79.3972
+set item 342 of path_x to 79.2000
+set item 342 of path_z to 78.8730
+set item 343 of path_x to 79.2000
+set item 343 of path_z to 78.3488
+set item 344 of path_x to 79.2000
+set item 344 of path_z to 77.8246
+set item 345 of path_x to 79.2000
+set item 345 of path_z to 77.3005
+set item 346 of path_x to 79.2000
+set item 346 of path_z to 76.7763
+set item 347 of path_x to 79.2000
+set item 347 of path_z to 76.2521
+set item 348 of path_x to 79.2000
+set item 348 of path_z to 75.7279
+set item 349 of path_x to 79.2000
+set item 349 of path_z to 75.2037
+set item 350 of path_x to 79.2000
+set item 350 of path_z to 74.6795
+set item 351 of path_x to 79.2000
+set item 351 of path_z to 74.1553
+set item 352 of path_x to 79.2000
+set item 352 of path_z to 73.6311
+set item 353 of path_x to 79.2000
+set item 353 of path_z to 73.1069
+set item 354 of path_x to 79.2000
+set item 354 of path_z to 72.5828
+set item 355 of path_x to 79.2000
+set item 355 of path_z to 72.0586
+set item 356 of path_x to 79.2131
+set item 356 of path_z to 71.5346
+set item 357 of path_x to 79.2493
+set item 357 of path_z to 71.0118
+set item 358 of path_x to 79.3102
+set item 358 of path_z to 70.4914
+set item 359 of path_x to 79.3957
+set item 359 of path_z to 69.9744
+set item 360 of path_x to 79.5055
+set item 360 of path_z to 69.4620
+set item 361 of path_x to 79.6396
+set item 361 of path_z to 68.9553
+set item 362 of path_x to 79.7988
+set item 362 of path_z to 68.4559
+set item 363 of path_x to 79.9844
+set item 363 of path_z to 67.9657
+set item 364 of path_x to 80.1930
+set item 364 of path_z to 67.4850
+set item 365 of path_x to 80.4242
+set item 365 of path_z to 67.0147
+set item 366 of path_x to 80.6773
+set item 366 of path_z to 66.5559
+set item 367 of path_x to 80.9519
+set item 367 of path_z to 66.1096
+set item 368 of path_x to 81.2473
+set item 368 of path_z to 65.6768
+set item 369 of path_x to 81.5630
+set item 369 of path_z to 65.2583
+set item 370 of path_x to 81.9012
+set item 370 of path_z to 64.8578
+set item 371 of path_x to 82.2583
+set item 371 of path_z to 64.4742
+set item 372 of path_x to 82.6332
+set item 372 of path_z to 64.1081
+set item 373 of path_x to 83.0249
+set item 373 of path_z to 63.7601
+set item 374 of path_x to 83.4327
+set item 374 of path_z to 63.4310
+set item 375 of path_x to 83.8556
+set item 375 of path_z to 63.1216
+set item 376 of path_x to 84.2928
+set item 376 of path_z to 62.8325
+set item 377 of path_x to 84.7443
+set item 377 of path_z to 62.5662
+set item 378 of path_x to 85.2090
+set item 378 of path_z to 62.3238
+set item 379 of path_x to 85.6846
+set item 379 of path_z to 62.1037
+set item 380 of path_x to 86.1701
+set item 380 of path_z to 61.9064
+set item 381 of path_x to 86.6643
+set item 381 of path_z to 61.7323
+set item 382 of path_x to 87.1662
+set item 382 of path_z to 61.5818
+set item 383 of path_x to 87.6748
+set item 383 of path_z to 61.4553
+set item 384 of path_x to 88.1889
+set item 384 of path_z to 61.3530
+set item 385 of path_x to 88.7079
+set item 385 of path_z to 61.2796
+set item 386 of path_x to 89.2297
+set item 386 of path_z to 61.2309
+set item 387 of path_x to 89.7532
+set item 387 of path_z to 61.2069
+set item 388 of path_x to 90.2772
+set item 388 of path_z to 61.1922
+set item 389 of path_x to 90.8005
+set item 389 of path_z to 61.1666
+set item 390 of path_x to 91.3222
+set item 390 of path_z to 61.1161
+set item 391 of path_x to 91.8409
+set item 391 of path_z to 61.0411
+set item 392 of path_x to 92.3550
+set item 392 of path_z to 60.9388
+set item 393 of path_x to 92.8632
+set item 393 of path_z to 60.8106
+set item 394 of path_x to 93.3647
+set item 394 of path_z to 60.6584
+set item 395 of path_x to 93.8583
+set item 395 of path_z to 60.4827
+set item 396 of path_x to 94.3431
+set item 396 of path_z to 60.2839
+set item 397 of path_x to 94.8180
+set item 397 of path_z to 60.0623
+set item 398 of path_x to 95.2818
+set item 398 of path_z to 59.8184
+set item 399 of path_x to 95.7333
+set item 399 of path_z to 59.5521
+set item 400 of path_x to 96.1696
+set item 400 of path_z to 59.2615
+set item 401 of path_x to 96.5916
+set item 401 of path_z to 58.9507
+set item 402 of path_x to 96.9983
+set item 402 of path_z to 58.6203
+set item 403 of path_x to 97.3889
+set item 403 of path_z to 58.2711
+set item 404 of path_x to 97.7625
+set item 404 of path_z to 57.9037
+set item 405 of path_x to 98.1184
+set item 405 of path_z to 57.5190
+set item 406 of path_x to 98.4557
+set item 406 of path_z to 57.1178
+set item 407 of path_x to 98.7709
+set item 407 of path_z to 56.6990
+set item 408 of path_x to 99.0650
+set item 408 of path_z to 56.2651
+set item 409 of path_x to 99.3381
+set item 409 of path_z to 55.8179
+set item 410 of path_x to 99.5898
+set item 410 of path_z to 55.3583
+set item 411 of path_x to 99.8194
+set item 411 of path_z to 54.8873
+set item 412 of path_x to 100.0264
+set item 412 of path_z to 54.4059
+set item 413 of path_x to 100.2105
+set item 413 of path_z to 53.9152
+set item 414 of path_x to 100.3696
+set item 414 of path_z to 53.4157
+set item 415 of path_x to 100.5020
+set item 415 of path_z to 52.9086
+set item 416 of path_x to 100.6103
+set item 416 of path_z to 52.3958
+set item 417 of path_x to 100.6941
+set item 417 of path_z to 51.8786
+set item 418 of path_x to 100.7533
+set item 418 of path_z to 51.3580
+set item 419 of path_x to 100.7878
+set item 419 of path_z to 50.8351
+set item 420 of path_x to 100.8000
+set item 420 of path_z to 50.3111
+set item 421 of path_x to 100.8000
+set item 421 of path_z to 49.7869
+set item 422 of path_x to 100.8000
+set item 422 of path_z to 49.2627
+set item 423 of path_x to 100.8000
+set item 423 of path_z to 48.7385
+set item 424 of path_x to 100.8000
+set item 424 of path_z to 48.2143
+set item 425 of path_x to 100.8000
+set item 425 of path_z to 47.6901
+set item 426 of path_x to 100.8000
+set item 426 of path_z to 47.1659
+set item 427 of path_x to 100.8000
+set item 427 of path_z to 46.6417
+set item 428 of path_x to 100.8000
+set item 428 of path_z to 46.1176
+set item 429 of path_x to 100.8000
+set item 429 of path_z to 45.5934
+set item 430 of path_x to 100.8000
+set item 430 of path_z to 45.0692
+set item 431 of path_x to 100.8000
+set item 431 of path_z to 44.5450
+set item 432 of path_x to 100.8000
+set item 432 of path_z to 44.0208
+set item 433 of path_x to 100.8000
+set item 433 of path_z to 43.4966
+set item 434 of path_x to 100.8000
+set item 434 of path_z to 42.9724
+set item 435 of path_x to 100.8000
+set item 435 of path_z to 42.4482
+set item 436 of path_x to 100.8000
+set item 436 of path_z to 41.9241
+set item 437 of path_x to 100.8000
+set item 437 of path_z to 41.3999
+set item 438 of path_x to 100.8000
+set item 438 of path_z to 40.8757
+set item 439 of path_x to 100.8000
+set item 439 of path_z to 40.3515
+set item 440 of path_x to 100.8000
+set item 440 of path_z to 39.8273
+set item 441 of path_x to 100.8000
+set item 441 of path_z to 39.3031
+set item 442 of path_x to 100.8000
+set item 442 of path_z to 38.7789
+set item 443 of path_x to 100.8000
+set item 443 of path_z to 38.2547
+set item 444 of path_x to 100.8000
+set item 444 of path_z to 37.7305
+set item 445 of path_x to 100.8000
+set item 445 of path_z to 37.2064
+set item 446 of path_x to 100.8000
+set item 446 of path_z to 36.6822
+set item 447 of path_x to 100.8000
+set item 447 of path_z to 36.1580
+set item 448 of path_x to 100.8000
+set item 448 of path_z to 35.6338
+set item 449 of path_x to 100.8000
+set item 449 of path_z to 35.1096
+set item 450 of path_x to 100.8000
+set item 450 of path_z to 34.5854
+set item 451 of path_x to 100.8000
+set item 451 of path_z to 34.0612
+set item 452 of path_x to 100.8000
+set item 452 of path_z to 33.5370
+set item 453 of path_x to 100.8000
+set item 453 of path_z to 33.0128
+set item 454 of path_x to 100.8000
+set item 454 of path_z to 32.4887
+set item 455 of path_x to 100.8000
+set item 455 of path_z to 31.9645
+set item 456 of path_x to 100.8000
+set item 456 of path_z to 31.4403
+set item 457 of path_x to 100.8000
+set item 457 of path_z to 30.9161
+set item 458 of path_x to 100.8000
+set item 458 of path_z to 30.3919
+set item 459 of path_x to 100.8000
+set item 459 of path_z to 29.8677
+set item 460 of path_x to 100.8000
+set item 460 of path_z to 29.3435
+set item 461 of path_x to 100.8000
+set item 461 of path_z to 28.8193
+set item 462 of path_x to 100.8000
+set item 462 of path_z to 28.2951
+set item 463 of path_x to 100.8000
+set item 463 of path_z to 27.7710
+set item 464 of path_x to 100.8000
+set item 464 of path_z to 27.2468
+set item 465 of path_x to 100.8000
+set item 465 of path_z to 26.7226
+set item 466 of path_x to 100.8000
+set item 466 of path_z to 26.1984
+set item 467 of path_x to 100.8000
+set item 467 of path_z to 25.6742
+set item 468 of path_x to 100.8000
+set item 468 of path_z to 25.1500
+set item 469 of path_x to 100.8000
+set item 469 of path_z to 24.6258
+set item 470 of path_x to 100.8000
+set item 470 of path_z to 24.1016
+set item 471 of path_x to 100.8000
+set item 471 of path_z to 23.5775
+set item 472 of path_x to 100.8000
+set item 472 of path_z to 23.0533
+set item 473 of path_x to 100.8000
+set item 473 of path_z to 22.5291
+set item 474 of path_x to 100.8000
+set item 474 of path_z to 22.0049
+set item 475 of path_x to 100.8000
+set item 475 of path_z to 21.4807
+set item 476 of path_x to 100.8000
+set item 476 of path_z to 20.9565
+set item 477 of path_x to 100.8000
+set item 477 of path_z to 20.4323
+set item 478 of path_x to 100.8000
+set item 478 of path_z to 19.9081
+set item 479 of path_x to 100.8000
+set item 479 of path_z to 19.3839
+set item 480 of path_x to 100.8000
+set item 480 of path_z to 18.8598
+set item 481 of path_x to 100.8000
+set item 481 of path_z to 18.3356
+set item 482 of path_x to 100.8000
+set item 482 of path_z to 17.8114
+set item 483 of path_x to 100.8000
+set item 483 of path_z to 17.2872
+set item 484 of path_x to 100.8000
+set item 484 of path_z to 16.7630
+set item 485 of path_x to 100.8000
+set item 485 of path_z to 16.2388
+set item 486 of path_x to 100.8000
+set item 486 of path_z to 15.7146
+set item 487 of path_x to 100.8000
+set item 487 of path_z to 15.1904
+set item 488 of path_x to 100.8000
+set item 488 of path_z to 14.6662
+set item 489 of path_x to 100.7969
+set item 489 of path_z to 14.1421
+set item 490 of path_x to 100.7864
+set item 490 of path_z to 13.6180
+set item 491 of path_x to 100.7652
+set item 491 of path_z to 13.0943
+set item 492 of path_x to 100.7335
+set item 492 of path_z to 12.5711
+set item 493 of path_x to 100.6892
+set item 493 of path_z to 12.0487
+set item 494 of path_x to 100.6343
+set item 494 of path_z to 11.5275
+set item 495 of path_x to 100.5688
+set item 495 of path_z to 11.0074
+set item 496 of path_x to 100.4928
+set item 496 of path_z to 10.4888
+set item 497 of path_x to 100.4063
+set item 497 of path_z to 9.9718
+set item 498 of path_x to 100.3093
+set item 498 of path_z to 9.4567
+set item 499 of path_x to 100.2020
+set item 499 of path_z to 8.9437
+set item 500 of path_x to 100.0827
+set item 500 of path_z to 8.4332
+set item 501 of path_x to 99.9526
+set item 501 of path_z to 7.9254
+set item 502 of path_x to 99.8123
+set item 502 of path_z to 7.4204
+set item 503 of path_x to 99.6618
+set item 503 of path_z to 6.9183
+set item 504 of path_x to 99.5012
+set item 504 of path_z to 6.4194
+set item 505 of path_x to 99.3305
+set item 505 of path_z to 5.9238
+set item 506 of path_x to 99.1498
+set item 506 of path_z to 5.4318
+set item 507 of path_x to 98.9580
+set item 507 of path_z to 4.9439
+set item 508 of path_x to 98.7556
+set item 508 of path_z to 4.4604
+set item 509 of path_x to 98.5434
+set item 509 of path_z to 3.9811
+set item 510 of path_x to 98.3216
+set item 510 of path_z to 3.5062
+set item 511 of path_x to 98.0902
+set item 511 of path_z to 3.0359
+set item 512 of path_x to 97.8494
+set item 512 of path_z to 2.5703
+set item 513 of path_x to 97.5991
+set item 513 of path_z to 2.1098
+set item 514 of path_x to 97.3389
+set item 514 of path_z to 1.6547
+set item 515 of path_x to 97.0684
+set item 515 of path_z to 1.2057
+set item 516 of path_x to 96.7889
+set item 516 of path_z to 0.7623
+set item 517 of path_x to 96.5005
+set item 517 of path_z to 0.3246
+set item 518 of path_x to 96.2033
+set item 518 of path_z to -0.1071
+set item 519 of path_x to 95.8974
+set item 519 of path_z to -0.5327
+set item 520 of path_x to 95.5829
+set item 520 of path_z to -0.9521
+set item 521 of path_x to 95.2596
+set item 521 of path_z to -1.3647
+set item 522 of path_x to 94.9269
+set item 522 of path_z to -1.7697
+set item 523 of path_x to 94.5859
+set item 523 of path_z to -2.1679
+set item 524 of path_x to 94.2370
+set item 524 of path_z to -2.5590
+set item 525 of path_x to 93.8803
+set item 525 of path_z to -2.9431
+set item 526 of path_x to 93.5158
+set item 526 of path_z to -3.3198
+set item 527 of path_x to 93.1438
+set item 527 of path_z to -3.6890
+set item 528 of path_x to 92.7643
+set item 528 of path_z to -4.0506
+set item 529 of path_x to 92.3762
+set item 529 of path_z to -4.4030
+set item 530 of path_x to 91.9811
+set item 530 of path_z to -4.7474
+set item 531 of path_x to 91.5791
+set item 531 of path_z to -5.0838
+set item 532 of path_x to 91.1704
+set item 532 of path_z to -5.4119
+set item 533 of path_x to 90.7551
+set item 533 of path_z to -5.7317
+set item 534 of path_x to 90.3334
+set item 534 of path_z to -6.0430
+set item 535 of path_x to 89.9055
+set item 535 of path_z to -6.3458
+set item 536 of path_x to 89.4705
+set item 536 of path_z to -6.6383
+set item 537 of path_x to 89.0296
+set item 537 of path_z to -6.9217
+set item 538 of path_x to 88.5830
+set item 538 of path_z to -7.1961
+set item 539 of path_x to 88.1309
+set item 539 of path_z to -7.4615
+set item 540 of path_x to 87.6736
+set item 540 of path_z to -7.7176
+set item 541 of path_x to 87.2112
+set item 541 of path_z to -7.9644
+set item 542 of path_x to 86.7438
+set item 542 of path_z to -8.2017
+set item 543 of path_x to 86.2712
+set item 543 of path_z to -8.4284
+set item 544 of path_x to 85.7937
+set item 544 of path_z to -8.6448
+set item 545 of path_x to 85.3121
+set item 545 of path_z to -8.8514
+set item 546 of path_x to 84.8263
+set item 546 of path_z to -9.0483
+set item 547 of path_x to 84.3366
+set item 547 of path_z to -9.2353
+set item 548 of path_x to 83.8433
+set item 548 of path_z to -9.4123
+set item 549 of path_x to 83.3464
+set item 549 of path_z to -9.5793
+set item 550 of path_x to 82.8459
+set item 550 of path_z to -9.7353
+set item 551 of path_x to 82.3422
+set item 551 of path_z to -9.8801
+set item 552 of path_x to 81.8356
+set item 552 of path_z to -10.0146
+set item 553 of path_x to 81.3264
+set item 553 of path_z to -10.1389
+set item 554 of path_x to 80.8147
+set item 554 of path_z to -10.2528
+set item 555 of path_x to 80.3009
+set item 555 of path_z to -10.3563
+set item 556 of path_x to 79.7851
+set item 556 of path_z to -10.4494
+set item 557 of path_x to 79.2673
+set item 557 of path_z to -10.5314
+set item 558 of path_x to 78.7478
+set item 558 of path_z to -10.6015
+set item 559 of path_x to 78.2271
+set item 559 of path_z to -10.6611
+set item 560 of path_x to 77.7052
+set item 560 of path_z to -10.7101
+set item 561 of path_x to 77.1825
+set item 561 of path_z to -10.7485
+set item 562 of path_x to 76.6591
+set item 562 of path_z to -10.7763
+set item 563 of path_x to 76.1352
+set item 563 of path_z to -10.7935
+set item 564 of path_x to 75.6110
+set item 564 of path_z to -10.7999
+set item 565 of path_x to 75.0868
+set item 565 of path_z to -10.8000
+set item 566 of path_x to 74.5627
+set item 566 of path_z to -10.8000
+set item 567 of path_x to 74.0385
+set item 567 of path_z to -10.8000
+set item 568 of path_x to 73.5143
+set item 568 of path_z to -10.8000
+set item 569 of path_x to 72.9901
+set item 569 of path_z to -10.8000
+set item 570 of path_x to 72.4659
+set item 570 of path_z to -10.8000
+set item 571 of path_x to 71.9417
+set item 571 of path_z to -10.8000
+set item 572 of path_x to 71.4175
+set item 572 of path_z to -10.8000
+set item 573 of path_x to 70.8933
+set item 573 of path_z to -10.8000
+set item 574 of path_x to 70.3691
+set item 574 of path_z to -10.8000
+set item 575 of path_x to 69.8450
+set item 575 of path_z to -10.8000
+set item 576 of path_x to 69.3208
+set item 576 of path_z to -10.8000
+set item 577 of path_x to 68.7966
+set item 577 of path_z to -10.8000
+set item 578 of path_x to 68.2724
+set item 578 of path_z to -10.8000
+set item 579 of path_x to 67.7482
+set item 579 of path_z to -10.8000
+set item 580 of path_x to 67.2240
+set item 580 of path_z to -10.8000
+set item 581 of path_x to 66.6998
+set item 581 of path_z to -10.8000
+set item 582 of path_x to 66.1756
+set item 582 of path_z to -10.8000
+set item 583 of path_x to 65.6514
+set item 583 of path_z to -10.8000
+set item 584 of path_x to 65.1273
+set item 584 of path_z to -10.8000
+set item 585 of path_x to 64.6031
+set item 585 of path_z to -10.8000
+set item 586 of path_x to 64.0789
+set item 586 of path_z to -10.8000
+set item 587 of path_x to 63.5547
+set item 587 of path_z to -10.8000
+set item 588 of path_x to 63.0305
+set item 588 of path_z to -10.8000
+set item 589 of path_x to 62.5063
+set item 589 of path_z to -10.8000
+set item 590 of path_x to 61.9821
+set item 590 of path_z to -10.8000
+set item 591 of path_x to 61.4579
+set item 591 of path_z to -10.8000
+set item 592 of path_x to 60.9338
+set item 592 of path_z to -10.8000
+set item 593 of path_x to 60.4096
+set item 593 of path_z to -10.8000
+set item 594 of path_x to 59.8854
+set item 594 of path_z to -10.8000
+set item 595 of path_x to 59.3612
+set item 595 of path_z to -10.8000
+set item 596 of path_x to 58.8370
+set item 596 of path_z to -10.8000
+set item 597 of path_x to 58.3128
+set item 597 of path_z to -10.8000
+set item 598 of path_x to 57.7886
+set item 598 of path_z to -10.8000
+set item 599 of path_x to 57.2644
+set item 599 of path_z to -10.8000
+set item 600 of path_x to 56.7402
+set item 600 of path_z to -10.8000
+set item 601 of path_x to 56.2161
+set item 601 of path_z to -10.8000
+set item 602 of path_x to 55.6919
+set item 602 of path_z to -10.8000
+set item 603 of path_x to 55.1677
+set item 603 of path_z to -10.8000
+set item 604 of path_x to 54.6435
+set item 604 of path_z to -10.8000
+set item 605 of path_x to 54.1193
+set item 605 of path_z to -10.8000
+set item 606 of path_x to 53.5951
+set item 606 of path_z to -10.8000
+set item 607 of path_x to 53.0709
+set item 607 of path_z to -10.8000
+set item 608 of path_x to 52.5467
+set item 608 of path_z to -10.8000
+set item 609 of path_x to 52.0225
+set item 609 of path_z to -10.8000
+set item 610 of path_x to 51.4984
+set item 610 of path_z to -10.8000
+set item 611 of path_x to 50.9742
+set item 611 of path_z to -10.8000
+set item 612 of path_x to 50.4500
+set item 612 of path_z to -10.8000
+set item 613 of path_x to 49.9258
+set item 613 of path_z to -10.8000
+set item 614 of path_x to 49.4016
+set item 614 of path_z to -10.8000
+set item 615 of path_x to 48.8774
+set item 615 of path_z to -10.8000
+set item 616 of path_x to 48.3532
+set item 616 of path_z to -10.8000
+set item 617 of path_x to 47.8290
+set item 617 of path_z to -10.8000
+set item 618 of path_x to 47.3049
+set item 618 of path_z to -10.8000
+set item 619 of path_x to 46.7807
+set item 619 of path_z to -10.8000
+set item 620 of path_x to 46.2565
+set item 620 of path_z to -10.8000
+set item 621 of path_x to 45.7323
+set item 621 of path_z to -10.8000
+set item 622 of path_x to 45.2081
+set item 622 of path_z to -10.8000
+set item 623 of path_x to 44.6839
+set item 623 of path_z to -10.8000
+set item 624 of path_x to 44.1597
+set item 624 of path_z to -10.8000
+set item 625 of path_x to 43.6355
+set item 625 of path_z to -10.8000
+set item 626 of path_x to 43.1113
+set item 626 of path_z to -10.8000
+set item 627 of path_x to 42.5872
+set item 627 of path_z to -10.8000
+set item 628 of path_x to 42.0630
+set item 628 of path_z to -10.8000
+set item 629 of path_x to 41.5388
+set item 629 of path_z to -10.8000
+set item 630 of path_x to 41.0146
+set item 630 of path_z to -10.8000
+set item 631 of path_x to 40.4904
+set item 631 of path_z to -10.8000
+set item 632 of path_x to 39.9662
+set item 632 of path_z to -10.8000
+set item 633 of path_x to 39.4420
+set item 633 of path_z to -10.8000
+set item 634 of path_x to 38.9178
+set item 634 of path_z to -10.8000
+set item 635 of path_x to 38.3936
+set item 635 of path_z to -10.8000
+set item 636 of path_x to 37.8695
+set item 636 of path_z to -10.8000
+set item 637 of path_x to 37.3453
+set item 637 of path_z to -10.8000
+set item 638 of path_x to 36.8211
+set item 638 of path_z to -10.8000
+set item 639 of path_x to 36.2969
+set item 639 of path_z to -10.8000
+set item 640 of path_x to 35.7727
+set item 640 of path_z to -10.8000
+set item 641 of path_x to 35.2485
+set item 641 of path_z to -10.8000
+set item 642 of path_x to 34.7243
+set item 642 of path_z to -10.8000
+set item 643 of path_x to 34.2001
+set item 643 of path_z to -10.8000
+set item 644 of path_x to 33.6759
+set item 644 of path_z to -10.8000
+set item 645 of path_x to 33.1518
+set item 645 of path_z to -10.8000
+set item 646 of path_x to 32.6276
+set item 646 of path_z to -10.8000
+set item 647 of path_x to 32.1034
+set item 647 of path_z to -10.8000
+set item 648 of path_x to 31.5792
+set item 648 of path_z to -10.8000
+set item 649 of path_x to 31.0550
+set item 649 of path_z to -10.8000
+set item 650 of path_x to 30.5308
+set item 650 of path_z to -10.8000
+set item 651 of path_x to 30.0066
+set item 651 of path_z to -10.8000
+set item 652 of path_x to 29.4824
+set item 652 of path_z to -10.8000
+set item 653 of path_x to 28.9583
+set item 653 of path_z to -10.8000
+set item 654 of path_x to 28.4341
+set item 654 of path_z to -10.8000
+set item 655 of path_x to 27.9099
+set item 655 of path_z to -10.8000
+set item 656 of path_x to 27.3857
+set item 656 of path_z to -10.8000
+set item 657 of path_x to 26.8615
+set item 657 of path_z to -10.8000
+set item 658 of path_x to 26.3373
+set item 658 of path_z to -10.8000
+set item 659 of path_x to 25.8131
+set item 659 of path_z to -10.8000
+set item 660 of path_x to 25.2889
+set item 660 of path_z to -10.8000
+set item 661 of path_x to 24.7647
+set item 661 of path_z to -10.8000
+set item 662 of path_x to 24.2406
+set item 662 of path_z to -10.8000
+set item 663 of path_x to 23.7164
+set item 663 of path_z to -10.8000
+set item 664 of path_x to 23.1922
+set item 664 of path_z to -10.8000
+set item 665 of path_x to 22.6680
+set item 665 of path_z to -10.8000
+set item 666 of path_x to 22.1438
+set item 666 of path_z to -10.8000
+set item 667 of path_x to 21.6196
+set item 667 of path_z to -10.8000
+set item 668 of path_x to 21.0954
+set item 668 of path_z to -10.8000
+set item 669 of path_x to 20.5712
+set item 669 of path_z to -10.8000
+set item 670 of path_x to 20.0470
+set item 670 of path_z to -10.8000
+set item 671 of path_x to 19.5229
+set item 671 of path_z to -10.8000
+set item 672 of path_x to 18.9987
+set item 672 of path_z to -10.8000
+set item 673 of path_x to 18.4745
+set item 673 of path_z to -10.8000
+set item 674 of path_x to 17.9503
+set item 674 of path_z to -10.8000
+set item 675 of path_x to 17.4261
+set item 675 of path_z to -10.8000
+set item 676 of path_x to 16.9019
+set item 676 of path_z to -10.8000
+set item 677 of path_x to 16.3777
+set item 677 of path_z to -10.8000
+set item 678 of path_x to 15.8535
+set item 678 of path_z to -10.8000
+set item 679 of path_x to 15.3294
+set item 679 of path_z to -10.8000
+set item 680 of path_x to 14.8052
+set item 680 of path_z to -10.8000
+set item 681 of path_x to 14.2810
+set item 681 of path_z to -10.8000
+set item 682 of path_x to 13.7568
+set item 682 of path_z to -10.8000
+set item 683 of path_x to 13.2326
+set item 683 of path_z to -10.8000
+set item 684 of path_x to 12.7084
+set item 684 of path_z to -10.8000
+set item 685 of path_x to 12.1842
+set item 685 of path_z to -10.8000
+set item 686 of path_x to 11.6600
+set item 686 of path_z to -10.8000
+set item 687 of path_x to 11.1358
+set item 687 of path_z to -10.8000
+set item 688 of path_x to 10.6117
+set item 688 of path_z to -10.7947
+set item 689 of path_x to 10.0881
+set item 689 of path_z to -10.7740
+set item 690 of path_x to 9.5659
+set item 690 of path_z to -10.7286
+set item 691 of path_x to 9.0469
+set item 691 of path_z to -10.6553
+set item 692 of path_x to 8.5322
+set item 692 of path_z to -10.5562
+set item 693 of path_x to 8.0229
+set item 693 of path_z to -10.4328
+set item 694 of path_x to 7.5201
+set item 694 of path_z to -10.2854
+set item 695 of path_x to 7.0248
+set item 695 of path_z to -10.1145
+set item 696 of path_x to 6.5381
+set item 696 of path_z to -9.9202
+set item 697 of path_x to 6.0611
+set item 697 of path_z to -9.7031
+set item 698 of path_x to 5.5953
+set item 698 of path_z to -9.4625
+set item 699 of path_x to 5.1433
+set item 699 of path_z to -9.1972
+set item 700 of path_x to 4.7043
+set item 700 of path_z to -8.9109
+set item 701 of path_x to 4.2795
+set item 701 of path_z to -8.6042
+set item 702 of path_x to 3.8697
+set item 702 of path_z to -8.2777
+set item 703 of path_x to 3.4757
+set item 703 of path_z to -7.9322
+set item 704 of path_x to 3.0986
+set item 704 of path_z to -7.5683
+set item 705 of path_x to 2.7390
+set item 705 of path_z to -7.1869
+set item 706 of path_x to 2.4008
+set item 706 of path_z to -6.7864
+set item 707 of path_x to 2.0825
+set item 707 of path_z to -6.3700
+set item 708 of path_x to 1.7844
+set item 708 of path_z to -5.9391
+set item 709 of path_x to 1.5071
+set item 709 of path_z to -5.4945
+set item 710 of path_x to 1.2511
+set item 710 of path_z to -5.0373
+set item 711 of path_x to 1.0170
+set item 711 of path_z to -4.5685
+set item 712 of path_x to 0.8053
+set item 712 of path_z to -4.0890
+set item 713 of path_x to 0.6184
+set item 713 of path_z to -3.5993
+set item 714 of path_x to 0.4574
+set item 714 of path_z to -3.1005
+set item 715 of path_x to 0.3202
+set item 715 of path_z to -2.5947
+set item 716 of path_x to 0.2071
+set item 716 of path_z to -2.0831
+set item 717 of path_x to 0.1184
+set item 717 of path_z to -1.5666
+set item 718 of path_x to 0.0542
+set item 718 of path_z to -1.0466
+set item 719 of path_x to 0.0147
+set item 719 of path_z to -0.5240
+set item 720 of path_x to 0.0000
+set item 720 of path_z to 0.0000
+set item 0 of path_bend to -0.04602
+set item 1 of path_bend to -0.03698
+set item 2 of path_bend to -0.02794
+set item 3 of path_bend to -0.01891
+set item 4 of path_bend to -0.00987
+set item 5 of path_bend to -0.00268
+set item 6 of path_bend to 0.00000
+set item 7 of path_bend to 0.00000
+set item 8 of path_bend to 0.00000
+set item 9 of path_bend to 0.00000
+set item 10 of path_bend to 0.00000
+set item 11 of path_bend to 0.00000
+set item 12 of path_bend to 0.00000
+set item 13 of path_bend to 0.00000
+set item 14 of path_bend to 0.00000
+set item 15 of path_bend to 0.00000
+set item 16 of path_bend to 0.00000
+set item 17 of path_bend to 0.00000
+set item 18 of path_bend to 0.00000
+set item 19 of path_bend to 0.00000
+set item 20 of path_bend to 0.00000
+set item 21 of path_bend to 0.00000
+set item 22 of path_bend to 0.00000
+set item 23 of path_bend to 0.00000
+set item 24 of path_bend to 0.00000
+set item 25 of path_bend to 0.00000
+set item 26 of path_bend to 0.00000
+set item 27 of path_bend to 0.00000
+set item 28 of path_bend to 0.00000
+set item 29 of path_bend to 0.00000
+set item 30 of path_bend to 0.00000
+set item 31 of path_bend to 0.00000
+set item 32 of path_bend to 0.00000
+set item 33 of path_bend to 0.00000
+set item 34 of path_bend to 0.00000
+set item 35 of path_bend to 0.00000
+set item 36 of path_bend to 0.00000
+set item 37 of path_bend to 0.00000
+set item 38 of path_bend to 0.00000
+set item 39 of path_bend to 0.00000
+set item 40 of path_bend to 0.00000
+set item 41 of path_bend to 0.00000
+set item 42 of path_bend to 0.00000
+set item 43 of path_bend to 0.00000
+set item 44 of path_bend to 0.00000
+set item 45 of path_bend to 0.00000
+set item 46 of path_bend to 0.00000
+set item 47 of path_bend to 0.00000
+set item 48 of path_bend to 0.00000
+set item 49 of path_bend to 0.00000
+set item 50 of path_bend to 0.00000
+set item 51 of path_bend to 0.00000
+set item 52 of path_bend to 0.00000
+set item 53 of path_bend to 0.00000
+set item 54 of path_bend to 0.00000
+set item 55 of path_bend to 0.00000
+set item 56 of path_bend to 0.00000
+set item 57 of path_bend to 0.00000
+set item 58 of path_bend to 0.00000
+set item 59 of path_bend to 0.00000
+set item 60 of path_bend to 0.00000
+set item 61 of path_bend to 0.00000
+set item 62 of path_bend to 0.00000
+set item 63 of path_bend to 0.00000
+set item 64 of path_bend to 0.00000
+set item 65 of path_bend to 0.00000
+set item 66 of path_bend to 0.00000
+set item 67 of path_bend to 0.00000
+set item 68 of path_bend to 0.00000
+set item 69 of path_bend to 0.00000
+set item 70 of path_bend to 0.00000
+set item 71 of path_bend to 0.00000
+set item 72 of path_bend to 0.00000
+set item 73 of path_bend to 0.00000
+set item 74 of path_bend to 0.00000
+set item 75 of path_bend to 0.00000
+set item 76 of path_bend to 0.00000
+set item 77 of path_bend to 0.00000
+set item 78 of path_bend to 0.00000
+set item 79 of path_bend to 0.00000
+set item 80 of path_bend to 0.00000
+set item 81 of path_bend to 0.00000
+set item 82 of path_bend to 0.00000
+set item 83 of path_bend to 0.00000
+set item 84 of path_bend to 0.00000
+set item 85 of path_bend to 0.00000
+set item 86 of path_bend to 0.00000
+set item 87 of path_bend to 0.00000
+set item 88 of path_bend to 0.00000
+set item 89 of path_bend to 0.00000
+set item 90 of path_bend to 0.00000
+set item 91 of path_bend to 0.00000
+set item 92 of path_bend to 0.00000
+set item 93 of path_bend to 0.00000
+set item 94 of path_bend to 0.00000
+set item 95 of path_bend to 0.00000
+set item 96 of path_bend to 0.00000
+set item 97 of path_bend to 0.00000
+set item 98 of path_bend to 0.00000
+set item 99 of path_bend to 0.00000
+set item 100 of path_bend to 0.00000
+set item 101 of path_bend to 0.00000
+set item 102 of path_bend to 0.00000
+set item 103 of path_bend to 0.00000
+set item 104 of path_bend to 0.00000
+set item 105 of path_bend to 0.00000
+set item 106 of path_bend to 0.00000
+set item 107 of path_bend to 0.00000
+set item 108 of path_bend to 0.00000
+set item 109 of path_bend to 0.00000
+set item 110 of path_bend to 0.00000
+set item 111 of path_bend to 0.00000
+set item 112 of path_bend to 0.00000
+set item 113 of path_bend to 0.00000
+set item 114 of path_bend to 0.00000
+set item 115 of path_bend to 0.00000
+set item 116 of path_bend to 0.00000
+set item 117 of path_bend to 0.00000
+set item 118 of path_bend to 0.00000
+set item 119 of path_bend to 0.00000
+set item 120 of path_bend to 0.00000
+set item 121 of path_bend to 0.00000
+set item 122 of path_bend to 0.00000
+set item 123 of path_bend to 0.00000
+set item 124 of path_bend to 0.00000
+set item 125 of path_bend to 0.00000
+set item 126 of path_bend to 0.00000
+set item 127 of path_bend to 0.00000
+set item 128 of path_bend to 0.00000
+set item 129 of path_bend to 0.00000
+set item 130 of path_bend to 0.00000
+set item 131 of path_bend to 0.00000
+set item 132 of path_bend to -0.00074
+set item 133 of path_bend to -0.00301
+set item 134 of path_bend to -0.00646
+set item 135 of path_bend to -0.01033
+set item 136 of path_bend to -0.01420
+set item 137 of path_bend to -0.01844
+set item 138 of path_bend to -0.02267
+set item 139 of path_bend to -0.02653
+set item 140 of path_bend to -0.03040
+set item 141 of path_bend to -0.03426
+set item 142 of path_bend to -0.03739
+set item 143 of path_bend to -0.03898
+set item 144 of path_bend to -0.03970
+set item 145 of path_bend to -0.04008
+set item 146 of path_bend to -0.04013
+set item 147 of path_bend to -0.03976
+set item 148 of path_bend to -0.03939
+set item 149 of path_bend to -0.03939
+set item 150 of path_bend to -0.03939
+set item 151 of path_bend to -0.03963
+set item 152 of path_bend to -0.04001
+set item 153 of path_bend to -0.04014
+set item 154 of path_bend to -0.03983
+set item 155 of path_bend to -0.03946
+set item 156 of path_bend to -0.03939
+set item 157 of path_bend to -0.03939
+set item 158 of path_bend to -0.03957
+set item 159 of path_bend to -0.03994
+set item 160 of path_bend to -0.04014
+set item 161 of path_bend to -0.03990
+set item 162 of path_bend to -0.03952
+set item 163 of path_bend to -0.03939
+set item 164 of path_bend to -0.03939
+set item 165 of path_bend to -0.03950
+set item 166 of path_bend to -0.03987
+set item 167 of path_bend to -0.04014
+set item 168 of path_bend to -0.03997
+set item 169 of path_bend to -0.03959
+set item 170 of path_bend to -0.03939
+set item 171 of path_bend to -0.03939
+set item 172 of path_bend to -0.03943
+set item 173 of path_bend to -0.03980
+set item 174 of path_bend to -0.04014
+set item 175 of path_bend to -0.04003
+set item 176 of path_bend to -0.03966
+set item 177 of path_bend to -0.03939
+set item 178 of path_bend to -0.03939
+set item 179 of path_bend to -0.03939
+set item 180 of path_bend to -0.03973
+set item 181 of path_bend to -0.04011
+set item 182 of path_bend to -0.04010
+set item 183 of path_bend to -0.03973
+set item 184 of path_bend to -0.03939
+set item 185 of path_bend to -0.03939
+set item 186 of path_bend to -0.03939
+set item 187 of path_bend to -0.03967
+set item 188 of path_bend to -0.04004
+set item 189 of path_bend to -0.04014
+set item 190 of path_bend to -0.03980
+set item 191 of path_bend to -0.03942
+set item 192 of path_bend to -0.03939
+set item 193 of path_bend to -0.03939
+set item 194 of path_bend to -0.03960
+set item 195 of path_bend to -0.03997
+set item 196 of path_bend to -0.04014
+set item 197 of path_bend to -0.03987
+set item 198 of path_bend to -0.03949
+set item 199 of path_bend to -0.03939
+set item 200 of path_bend to -0.03939
+set item 201 of path_bend to -0.03953
+set item 202 of path_bend to -0.03990
+set item 203 of path_bend to -0.04014
+set item 204 of path_bend to -0.03993
+set item 205 of path_bend to -0.03956
+set item 206 of path_bend to -0.03939
+set item 207 of path_bend to -0.03924
+set item 208 of path_bend to -0.03816
+set item 209 of path_bend to -0.03529
+set item 210 of path_bend to -0.03143
+set item 211 of path_bend to -0.02743
+set item 212 of path_bend to -0.02319
+set item 213 of path_bend to -0.01909
+set item 214 of path_bend to -0.01522
+set item 215 of path_bend to -0.01136
+set item 216 of path_bend to -0.00750
+set item 217 of path_bend to -0.00378
+set item 218 of path_bend to -0.00100
+set item 219 of path_bend to 0.00000
+set item 220 of path_bend to 0.00000
+set item 221 of path_bend to 0.00000
+set item 222 of path_bend to 0.00000
+set item 223 of path_bend to 0.00000
+set item 224 of path_bend to 0.00000
+set item 225 of path_bend to 0.00000
+set item 226 of path_bend to 0.00000
+set item 227 of path_bend to 0.00000
+set item 228 of path_bend to 0.00000
+set item 229 of path_bend to 0.00000
+set item 230 of path_bend to 0.00000
+set item 231 of path_bend to 0.00000
+set item 232 of path_bend to 0.00000
+set item 233 of path_bend to 0.00000
+set item 234 of path_bend to 0.00000
+set item 235 of path_bend to 0.00000
+set item 236 of path_bend to 0.00000
+set item 237 of path_bend to 0.00000
+set item 238 of path_bend to 0.00000
+set item 239 of path_bend to 0.00000
+set item 240 of path_bend to 0.00000
+set item 241 of path_bend to 0.00000
+set item 242 of path_bend to 0.00000
+set item 243 of path_bend to 0.00000
+set item 244 of path_bend to 0.00000
+set item 245 of path_bend to 0.00000
+set item 246 of path_bend to 0.00000
+set item 247 of path_bend to 0.00000
+set item 248 of path_bend to 0.00000
+set item 249 of path_bend to 0.00000
+set item 250 of path_bend to 0.00000
+set item 251 of path_bend to 0.00000
+set item 252 of path_bend to 0.00000
+set item 253 of path_bend to 0.00000
+set item 254 of path_bend to 0.00000
+set item 255 of path_bend to 0.00000
+set item 256 of path_bend to 0.00000
+set item 257 of path_bend to 0.00000
+set item 258 of path_bend to 0.00000
+set item 259 of path_bend to 0.00000
+set item 260 of path_bend to 0.00000
+set item 261 of path_bend to 0.00000
+set item 262 of path_bend to 0.00000
+set item 263 of path_bend to 0.00000
+set item 264 of path_bend to 0.00000
+set item 265 of path_bend to 0.00000
+set item 266 of path_bend to 0.00000
+set item 267 of path_bend to 0.00000
+set item 268 of path_bend to 0.00000
+set item 269 of path_bend to 0.00000
+set item 270 of path_bend to 0.00000
+set item 271 of path_bend to 0.00000
+set item 272 of path_bend to 0.00000
+set item 273 of path_bend to 0.00000
+set item 274 of path_bend to 0.00000
+set item 275 of path_bend to 0.00000
+set item 276 of path_bend to 0.00000
+set item 277 of path_bend to 0.00000
+set item 278 of path_bend to 0.00000
+set item 279 of path_bend to 0.00000
+set item 280 of path_bend to 0.00000
+set item 281 of path_bend to 0.00000
+set item 282 of path_bend to 0.00000
+set item 283 of path_bend to 0.00000
+set item 284 of path_bend to 0.00000
+set item 285 of path_bend to 0.00000
+set item 286 of path_bend to 0.00000
+set item 287 of path_bend to 0.00000
+set item 288 of path_bend to 0.00000
+set item 289 of path_bend to 0.00000
+set item 290 of path_bend to -0.00192
+set item 291 of path_bend to -0.00761
+set item 292 of path_bend to -0.01589
+set item 293 of path_bend to -0.02493
+set item 294 of path_bend to -0.03397
+set item 295 of path_bend to -0.04332
+set item 296 of path_bend to -0.05319
+set item 297 of path_bend to -0.06274
+set item 298 of path_bend to -0.07178
+set item 299 of path_bend to -0.08082
+set item 300 of path_bend to -0.08793
+set item 301 of path_bend to -0.09128
+set item 302 of path_bend to -0.09203
+set item 303 of path_bend to -0.09283
+set item 304 of path_bend to -0.09366
+set item 305 of path_bend to -0.09338
+set item 306 of path_bend to -0.09254
+set item 307 of path_bend to -0.09203
+set item 308 of path_bend to -0.09203
+set item 309 of path_bend to -0.09203
+set item 310 of path_bend to -0.09248
+set item 311 of path_bend to -0.09331
+set item 312 of path_bend to -0.09370
+set item 313 of path_bend to -0.09290
+set item 314 of path_bend to -0.09206
+set item 315 of path_bend to -0.09203
+set item 316 of path_bend to -0.09203
+set item 317 of path_bend to -0.09213
+set item 318 of path_bend to -0.09296
+set item 319 of path_bend to -0.09370
+set item 320 of path_bend to -0.09325
+set item 321 of path_bend to -0.09242
+set item 322 of path_bend to -0.09107
+set item 323 of path_bend to -0.08730
+set item 324 of path_bend to -0.07998
+set item 325 of path_bend to -0.07095
+set item 326 of path_bend to -0.06191
+set item 327 of path_bend to -0.05278
+set item 328 of path_bend to -0.04291
+set item 329 of path_bend to -0.03313
+set item 330 of path_bend to -0.02410
+set item 331 of path_bend to -0.01506
+set item 332 of path_bend to -0.00698
+set item 333 of path_bend to -0.00171
+set item 334 of path_bend to 0.00000
+set item 335 of path_bend to 0.00000
+set item 336 of path_bend to 0.00000
+set item 337 of path_bend to 0.00000
+set item 338 of path_bend to 0.00000
+set item 339 of path_bend to 0.00000
+set item 340 of path_bend to 0.00000
+set item 341 of path_bend to 0.00000
+set item 342 of path_bend to 0.00000
+set item 343 of path_bend to 0.00000
+set item 344 of path_bend to 0.00000
+set item 345 of path_bend to 0.00000
+set item 346 of path_bend to 0.00000
+set item 347 of path_bend to 0.00000
+set item 348 of path_bend to 0.00000
+set item 349 of path_bend to 0.00000
+set item 350 of path_bend to 0.00238
+set item 351 of path_bend to 0.00897
+set item 352 of path_bend to 0.01771
+set item 353 of path_bend to 0.02675
+set item 354 of path_bend to 0.03578
+set item 355 of path_bend to 0.04482
+set item 356 of path_bend to 0.05410
+set item 357 of path_bend to 0.06397
+set item 358 of path_bend to 0.07360
+set item 359 of path_bend to 0.08263
+set item 360 of path_bend to 0.08929
+set item 361 of path_bend to 0.09173
+set item 362 of path_bend to 0.09203
+set item 363 of path_bend to 0.09203
+set item 364 of path_bend to 0.09276
+set item 365 of path_bend to 0.09359
+set item 366 of path_bend to 0.09345
+set item 367 of path_bend to 0.09262
+set item 368 of path_bend to 0.09203
+set item 369 of path_bend to 0.09203
+set item 370 of path_bend to 0.09203
+set item 371 of path_bend to 0.09240
+set item 372 of path_bend to 0.09324
+set item 373 of path_bend to 0.09370
+set item 374 of path_bend to 0.09297
+set item 375 of path_bend to 0.09214
+set item 376 of path_bend to 0.09203
+set item 377 of path_bend to 0.09203
+set item 378 of path_bend to 0.09205
+set item 379 of path_bend to 0.09289
+set item 380 of path_bend to 0.09370
+set item 381 of path_bend to 0.09332
+set item 382 of path_bend to 0.08966
+set item 383 of path_bend to 0.07985
+set item 384 of path_bend to 0.06430
+set item 385 of path_bend to 0.04623
+set item 386 of path_bend to 0.02765
+set item 387 of path_bend to 0.00875
+set item 388 of path_bend to -0.00968
+set item 389 of path_bend to -0.02858
+set item 390 of path_bend to -0.04747
+set item 391 of path_bend to -0.06554
+set item 392 of path_bend to -0.08078
+set item 393 of path_bend to -0.08966
+set item 394 of path_bend to -0.09301
+set item 395 of path_bend to -0.09370
+set item 396 of path_bend to -0.09320
+set item 397 of path_bend to -0.09236
+set item 398 of path_bend to -0.09203
+set item 399 of path_bend to -0.09203
+set item 400 of path_bend to -0.09203
+set item 401 of path_bend to -0.09266
+set item 402 of path_bend to -0.09349
+set item 403 of path_bend to -0.09355
+set item 404 of path_bend to -0.09271
+set item 405 of path_bend to -0.09203
+set item 406 of path_bend to -0.09203
+set item 407 of path_bend to -0.09203
+set item 408 of path_bend to -0.09231
+set item 409 of path_bend to -0.09314
+set item 410 of path_bend to -0.09370
+set item 411 of path_bend to -0.09307
+set item 412 of path_bend to -0.09223
+set item 413 of path_bend to -0.09203
+set item 414 of path_bend to -0.09158
+set item 415 of path_bend to -0.08883
+set item 416 of path_bend to -0.08201
+set item 417 of path_bend to -0.07298
+set item 418 of path_bend to -0.06366
+set item 419 of path_bend to -0.05379
+set item 420 of path_bend to -0.04420
+set item 421 of path_bend to -0.03516
+set item 422 of path_bend to -0.02613
+set item 423 of path_bend to -0.01709
+set item 424 of path_bend to -0.00851
+set item 425 of path_bend to -0.00222
+set item 426 of path_bend to 0.00000
+set item 427 of path_bend to 0.00000
+set item 428 of path_bend to 0.00000
+set item 429 of path_bend to 0.00000
+set item 430 of path_bend to 0.00000
+set item 431 of path_bend to 0.00000
+set item 432 of path_bend to 0.00000
+set item 433 of path_bend to 0.00000
+set item 434 of path_bend to 0.00000
+set item 435 of path_bend to 0.00000
+set item 436 of path_bend to 0.00000
+set item 437 of path_bend to 0.00000
+set item 438 of path_bend to 0.00000
+set item 439 of path_bend to 0.00000
+set item 440 of path_bend to 0.00000
+set item 441 of path_bend to 0.00000
+set item 442 of path_bend to 0.00000
+set item 443 of path_bend to 0.00000
+set item 444 of path_bend to 0.00000
+set item 445 of path_bend to 0.00000
+set item 446 of path_bend to 0.00000
+set item 447 of path_bend to 0.00000
+set item 448 of path_bend to 0.00000
+set item 449 of path_bend to 0.00000
+set item 450 of path_bend to 0.00000
+set item 451 of path_bend to 0.00000
+set item 452 of path_bend to 0.00000
+set item 453 of path_bend to 0.00000
+set item 454 of path_bend to 0.00000
+set item 455 of path_bend to 0.00000
+set item 456 of path_bend to 0.00000
+set item 457 of path_bend to 0.00000
+set item 458 of path_bend to 0.00000
+set item 459 of path_bend to 0.00000
+set item 460 of path_bend to 0.00000
+set item 461 of path_bend to 0.00000
+set item 462 of path_bend to 0.00000
+set item 463 of path_bend to 0.00000
+set item 464 of path_bend to 0.00000
+set item 465 of path_bend to 0.00000
+set item 466 of path_bend to 0.00000
+set item 467 of path_bend to 0.00000
+set item 468 of path_bend to 0.00000
+set item 469 of path_bend to 0.00000
+set item 470 of path_bend to 0.00000
+set item 471 of path_bend to 0.00000
+set item 472 of path_bend to 0.00000
+set item 473 of path_bend to 0.00000
+set item 474 of path_bend to 0.00000
+set item 475 of path_bend to 0.00000
+set item 476 of path_bend to 0.00000
+set item 477 of path_bend to 0.00000
+set item 478 of path_bend to 0.00000
+set item 479 of path_bend to 0.00000
+set item 480 of path_bend to 0.00000
+set item 481 of path_bend to 0.00000
+set item 482 of path_bend to 0.00000
+set item 483 of path_bend to -0.00057
+set item 484 of path_bend to -0.00248
+set item 485 of path_bend to -0.00576
+set item 486 of path_bend to -0.00963
+set item 487 of path_bend to -0.01385
+set item 488 of path_bend to -0.01808
+set item 489 of path_bend to -0.02197
+set item 490 of path_bend to -0.02583
+set item 491 of path_bend to -0.02969
+set item 492 of path_bend to -0.03356
+set item 493 of path_bend to -0.03686
+set item 494 of path_bend to -0.03910
+set item 495 of path_bend to -0.04005
+set item 496 of path_bend to -0.04014
+set item 497 of path_bend to -0.03978
+set item 498 of path_bend to -0.03941
+set item 499 of path_bend to -0.03939
+set item 500 of path_bend to -0.03939
+set item 501 of path_bend to -0.03961
+set item 502 of path_bend to -0.03999
+set item 503 of path_bend to -0.04014
+set item 504 of path_bend to -0.03985
+set item 505 of path_bend to -0.03948
+set item 506 of path_bend to -0.03939
+set item 507 of path_bend to -0.03939
+set item 508 of path_bend to -0.03955
+set item 509 of path_bend to -0.03992
+set item 510 of path_bend to -0.04014
+set item 511 of path_bend to -0.03992
+set item 512 of path_bend to -0.03955
+set item 513 of path_bend to -0.03939
+set item 514 of path_bend to -0.03939
+set item 515 of path_bend to -0.03948
+set item 516 of path_bend to -0.03985
+set item 517 of path_bend to -0.04014
+set item 518 of path_bend to -0.03999
+set item 519 of path_bend to -0.03961
+set item 520 of path_bend to -0.03939
+set item 521 of path_bend to -0.03939
+set item 522 of path_bend to -0.03941
+set item 523 of path_bend to -0.03978
+set item 524 of path_bend to -0.04014
+set item 525 of path_bend to -0.04005
+set item 526 of path_bend to -0.03968
+set item 527 of path_bend to -0.03939
+set item 528 of path_bend to -0.03939
+set item 529 of path_bend to -0.03939
+set item 530 of path_bend to -0.03971
+set item 531 of path_bend to -0.04009
+set item 532 of path_bend to -0.04012
+set item 533 of path_bend to -0.03975
+set item 534 of path_bend to -0.03939
+set item 535 of path_bend to -0.03939
+set item 536 of path_bend to -0.03939
+set item 537 of path_bend to -0.03965
+set item 538 of path_bend to -0.04002
+set item 539 of path_bend to -0.04014
+set item 540 of path_bend to -0.03982
+set item 541 of path_bend to -0.03944
+set item 542 of path_bend to -0.03939
+set item 543 of path_bend to -0.03939
+set item 544 of path_bend to -0.03958
+set item 545 of path_bend to -0.03995
+set item 546 of path_bend to -0.04014
+set item 547 of path_bend to -0.03989
+set item 548 of path_bend to -0.03951
+set item 549 of path_bend to -0.03939
+set item 550 of path_bend to -0.03939
+set item 551 of path_bend to -0.03951
+set item 552 of path_bend to -0.03988
+set item 553 of path_bend to -0.04014
+set item 554 of path_bend to -0.03995
+set item 555 of path_bend to -0.03958
+set item 556 of path_bend to -0.03939
+set item 557 of path_bend to -0.03939
+set item 558 of path_bend to -0.03944
+set item 559 of path_bend to -0.03869
+set item 560 of path_bend to -0.03597
+set item 561 of path_bend to -0.03202
+set item 562 of path_bend to -0.02778
+set item 563 of path_bend to -0.02366
+set item 564 of path_bend to -0.01979
+set item 565 of path_bend to -0.01593
+set item 566 of path_bend to -0.01206
+set item 567 of path_bend to -0.00820
+set item 568 of path_bend to -0.00429
+set item 569 of path_bend to -0.00118
+set item 570 of path_bend to -0.00002
+set item 571 of path_bend to 0.00000
+set item 572 of path_bend to 0.00000
+set item 573 of path_bend to 0.00000
+set item 574 of path_bend to 0.00000
+set item 575 of path_bend to 0.00000
+set item 576 of path_bend to 0.00000
+set item 577 of path_bend to 0.00000
+set item 578 of path_bend to 0.00000
+set item 579 of path_bend to 0.00000
+set item 580 of path_bend to 0.00000
+set item 581 of path_bend to 0.00000
+set item 582 of path_bend to 0.00000
+set item 583 of path_bend to 0.00000
+set item 584 of path_bend to 0.00000
+set item 585 of path_bend to 0.00000
+set item 586 of path_bend to 0.00000
+set item 587 of path_bend to 0.00000
+set item 588 of path_bend to 0.00000
+set item 589 of path_bend to 0.00000
+set item 590 of path_bend to 0.00000
+set item 591 of path_bend to 0.00000
+set item 592 of path_bend to 0.00000
+set item 593 of path_bend to 0.00000
+set item 594 of path_bend to 0.00000
+set item 595 of path_bend to 0.00000
+set item 596 of path_bend to 0.00000
+set item 597 of path_bend to 0.00000
+set item 598 of path_bend to 0.00000
+set item 599 of path_bend to 0.00000
+set item 600 of path_bend to 0.00000
+set item 601 of path_bend to 0.00000
+set item 602 of path_bend to 0.00000
+set item 603 of path_bend to 0.00000
+set item 604 of path_bend to 0.00000
+set item 605 of path_bend to 0.00000
+set item 606 of path_bend to 0.00000
+set item 607 of path_bend to 0.00000
+set item 608 of path_bend to 0.00000
+set item 609 of path_bend to 0.00000
+set item 610 of path_bend to 0.00000
+set item 611 of path_bend to 0.00000
+set item 612 of path_bend to 0.00000
+set item 613 of path_bend to 0.00000
+set item 614 of path_bend to 0.00000
+set item 615 of path_bend to 0.00000
+set item 616 of path_bend to 0.00000
+set item 617 of path_bend to 0.00000
+set item 618 of path_bend to 0.00000
+set item 619 of path_bend to 0.00000
+set item 620 of path_bend to 0.00000
+set item 621 of path_bend to 0.00000
+set item 622 of path_bend to 0.00000
+set item 623 of path_bend to 0.00000
+set item 624 of path_bend to 0.00000
+set item 625 of path_bend to 0.00000
+set item 626 of path_bend to 0.00000
+set item 627 of path_bend to 0.00000
+set item 628 of path_bend to 0.00000
+set item 629 of path_bend to 0.00000
+set item 630 of path_bend to 0.00000
+set item 631 of path_bend to 0.00000
+set item 632 of path_bend to 0.00000
+set item 633 of path_bend to 0.00000
+set item 634 of path_bend to 0.00000
+set item 635 of path_bend to 0.00000
+set item 636 of path_bend to 0.00000
+set item 637 of path_bend to 0.00000
+set item 638 of path_bend to 0.00000
+set item 639 of path_bend to 0.00000
+set item 640 of path_bend to 0.00000
+set item 641 of path_bend to 0.00000
+set item 642 of path_bend to 0.00000
+set item 643 of path_bend to 0.00000
+set item 644 of path_bend to 0.00000
+set item 645 of path_bend to 0.00000
+set item 646 of path_bend to 0.00000
+set item 647 of path_bend to 0.00000
+set item 648 of path_bend to 0.00000
+set item 649 of path_bend to 0.00000
+set item 650 of path_bend to 0.00000
+set item 651 of path_bend to 0.00000
+set item 652 of path_bend to 0.00000
+set item 653 of path_bend to 0.00000
+set item 654 of path_bend to 0.00000
+set item 655 of path_bend to 0.00000
+set item 656 of path_bend to 0.00000
+set item 657 of path_bend to 0.00000
+set item 658 of path_bend to 0.00000
+set item 659 of path_bend to 0.00000
+set item 660 of path_bend to 0.00000
+set item 661 of path_bend to 0.00000
+set item 662 of path_bend to 0.00000
+set item 663 of path_bend to 0.00000
+set item 664 of path_bend to 0.00000
+set item 665 of path_bend to 0.00000
+set item 666 of path_bend to 0.00000
+set item 667 of path_bend to 0.00000
+set item 668 of path_bend to 0.00000
+set item 669 of path_bend to 0.00000
+set item 670 of path_bend to 0.00000
+set item 671 of path_bend to 0.00000
+set item 672 of path_bend to 0.00000
+set item 673 of path_bend to 0.00000
+set item 674 of path_bend to 0.00000
+set item 675 of path_bend to 0.00000
+set item 676 of path_bend to 0.00000
+set item 677 of path_bend to 0.00000
+set item 678 of path_bend to 0.00000
+set item 679 of path_bend to 0.00000
+set item 680 of path_bend to 0.00000
+set item 681 of path_bend to 0.00000
+set item 682 of path_bend to -0.00096
+set item 683 of path_bend to -0.00473
+set item 684 of path_bend to -0.01205
+set item 685 of path_bend to -0.02166
+set item 686 of path_bend to -0.03153
+set item 687 of path_bend to -0.04082
+set item 688 of path_bend to -0.04986
+set item 689 of path_bend to -0.05890
+set item 690 of path_bend to -0.06793
+set item 691 of path_bend to -0.07697
+set item 692 of path_bend to -0.08527
+set item 693 of path_bend to -0.09137
+set item 694 of path_bend to -0.09370
+set item 695 of path_bend to -0.09312
+set item 696 of path_bend to -0.09229
+set item 697 of path_bend to -0.09203
+set item 698 of path_bend to -0.09203
+set item 699 of path_bend to -0.09203
+set item 700 of path_bend to -0.09274
+set item 701 of path_bend to -0.09357
+set item 702 of path_bend to -0.09347
+set item 703 of path_bend to -0.09264
+set item 704 of path_bend to -0.09203
+set item 705 of path_bend to -0.09203
+set item 706 of path_bend to -0.09203
+set item 707 of path_bend to -0.09238
+set item 708 of path_bend to -0.09322
+set item 709 of path_bend to -0.09370
+set item 710 of path_bend to -0.09299
+set item 711 of path_bend to -0.09216
+set item 712 of path_bend to -0.09203
+set item 713 of path_bend to -0.09203
+set item 714 of path_bend to -0.09203
+set item 715 of path_bend to -0.09019
+set item 716 of path_bend to -0.08383
+set item 717 of path_bend to -0.07444
+set item 718 of path_bend to -0.06457
+set item 719 of path_bend to -0.05505
 
 (The ground: a big green square under the whole track, six vertices.)
-set item 0 of ground to -300
-set item 1 of ground to -0.05
-set item 2 of ground to -300
+set item 0 of ground to -300.0
+set item 1 of ground to -0.14
+set item 2 of ground to -310.8
 set item 3 of ground to 0
 set item 4 of ground to 1
 set item 5 of ground to 0
 set item 6 of ground to 0
 set item 7 of ground to 0
-set item 8 of ground to 300
-set item 9 of ground to -0.05
-set item 10 of ground to -300
+set item 8 of ground to 400.8
+set item 9 of ground to -0.14
+set item 10 of ground to -310.8
 set item 11 of ground to 0
 set item 12 of ground to 1
 set item 13 of ground to 0
 set item 14 of ground to 1
 set item 15 of ground to 0
-set item 16 of ground to 300
-set item 17 of ground to -0.05
-set item 18 of ground to 300
+set item 16 of ground to 400.8
+set item 17 of ground to -0.14
+set item 18 of ground to 397.2
 set item 19 of ground to 0
 set item 20 of ground to 1
 set item 21 of ground to 0
 set item 22 of ground to 1
 set item 23 of ground to 1
-set item 24 of ground to -300
-set item 25 of ground to -0.05
-set item 26 of ground to -300
+set item 24 of ground to -300.0
+set item 25 of ground to -0.14
+set item 26 of ground to -310.8
 set item 27 of ground to 0
 set item 28 of ground to 1
 set item 29 of ground to 0
 set item 30 of ground to 0
 set item 31 of ground to 0
-set item 32 of ground to 300
-set item 33 of ground to -0.05
-set item 34 of ground to 300
+set item 32 of ground to 400.8
+set item 33 of ground to -0.14
+set item 34 of ground to 397.2
 set item 35 of ground to 0
 set item 36 of ground to 1
 set item 37 of ground to 0
 set item 38 of ground to 1
 set item 39 of ground to 1
-set item 40 of ground to -300
-set item 41 of ground to -0.05
-set item 42 of ground to 300
+set item 40 of ground to -300.0
+set item 41 of ground to -0.14
+set item 42 of ground to 397.2
 set item 43 of ground to 0
 set item 44 of ground to 1
 set item 45 of ground to 0
@@ -344,17 +2455,14 @@ import the mesh "car_fenyr.obj" as mesh 4 scaled by 0.72 and nose along Z
 import the mesh "car_police.obj" as mesh 5 scaled by 0.61 and nose along Z
 import the mesh "car_jeep.obj" as mesh 6 scaled by 0.78 and nose along Z
 import the picture "car_palette.png" as texture 7
-import the mesh "road_barier_2a.obj" as mesh 7 scaled by 1.0 and nose along X
-import the mesh "lamp_1.obj" as mesh 8 scaled by 0.8 and nose along Z
-import the mesh "Tree3.obj" as mesh 9 scaled by 0.8 and nose along Z
-import the mesh "bush_1.obj" as mesh 10 scaled by 1.2 and nose along Z
+import the mesh "track_roads.obj" as mesh 1
+import the mesh "track_props.obj" as mesh 7
+import the picture "Road1_B.png" as texture 12
 import the picture "roads_UV.png" as texture 11
-send the array road_picture to the graphics as texture 1 with width 8 and height 8
 send the array paint_0 to the graphics as texture 2 with width 8 and height 8
 send the array paint_1 to the graphics as texture 3 with width 8 and height 8
 send the array paint_2 to the graphics as texture 4 with width 8 and height 8
 send the array paint_3 to the graphics as texture 5 with width 8 and height 8
-send the array road to the graphics as mesh 1 with 1200 vertices
 send the array grass_picture to the graphics as texture 6 with width 8 and height 8
 send the array ground to the graphics as mesh 3 with 6 vertices
 
@@ -371,1979 +2479,6 @@ set item 1 of car_advance to 0
 set item 2 of car_advance to 0
 set item 3 of car_advance to 0
 
-(The road dressing: barriers along the road, lamps, trees and bushes on the grass.)
-Create an array named deco_0 with 16 slots
-set item 0 of deco_0 to 1.000000
-set item 1 of deco_0 to 0.000000
-set item 2 of deco_0 to 0.000000
-set item 3 of deco_0 to 0.000000
-set item 4 of deco_0 to 0.000000
-set item 5 of deco_0 to 1.000000
-set item 6 of deco_0 to 0.000000
-set item 7 of deco_0 to 0.000000
-set item 8 of deco_0 to -0.000000
-set item 9 of deco_0 to 0.000000
-set item 10 of deco_0 to 1.000000
-set item 11 of deco_0 to 0.000000
-set item 12 of deco_0 to 72.550000
-set item 13 of deco_0 to 0.000000
-set item 14 of deco_0 to 0.000000
-set item 15 of deco_0 to 1.000000
-Create an array named deco_1 with 16 slots
-set item 0 of deco_1 to 1.000000
-set item 1 of deco_1 to 0.000000
-set item 2 of deco_1 to 0.000000
-set item 3 of deco_1 to 0.000000
-set item 4 of deco_1 to 0.000000
-set item 5 of deco_1 to 1.000000
-set item 6 of deco_1 to 0.000000
-set item 7 of deco_1 to 0.000000
-set item 8 of deco_1 to -0.000000
-set item 9 of deco_1 to 0.000000
-set item 10 of deco_1 to 1.000000
-set item 11 of deco_1 to 0.000000
-set item 12 of deco_1 to 77.450000
-set item 13 of deco_1 to 0.000000
-set item 14 of deco_1 to 0.000000
-set item 15 of deco_1 to 1.000000
-Create an array named deco_2 with 16 slots
-set item 0 of deco_2 to 0.767340
-set item 1 of deco_2 to 0.000000
-set item 2 of deco_2 to 0.641241
-set item 3 of deco_2 to 0.000000
-set item 4 of deco_2 to 0.000000
-set item 5 of deco_2 to 1.000000
-set item 6 of deco_2 to 0.000000
-set item 7 of deco_2 to 0.000000
-set item 8 of deco_2 to -0.641241
-set item 9 of deco_2 to 0.000000
-set item 10 of deco_2 to 0.767340
-set item 11 of deco_2 to 0.000000
-set item 12 of deco_2 to 70.198864
-set item 13 of deco_2 to 0.000000
-set item 14 of deco_2 to 5.374887
-set item 15 of deco_2 to 1.000000
-Create an array named deco_3 with 16 slots
-set item 0 of deco_3 to 0.767340
-set item 1 of deco_3 to 0.000000
-set item 2 of deco_3 to 0.641241
-set item 3 of deco_3 to 0.000000
-set item 4 of deco_3 to 0.000000
-set item 5 of deco_3 to 1.000000
-set item 6 of deco_3 to 0.000000
-set item 7 of deco_3 to 0.000000
-set item 8 of deco_3 to -0.641241
-set item 9 of deco_3 to 0.000000
-set item 10 of deco_3 to 0.767340
-set item 11 of deco_3 to 0.000000
-set item 12 of deco_3 to 73.958828
-set item 13 of deco_3 to 0.000000
-set item 14 of deco_3 to 8.516968
-set item 15 of deco_3 to 1.000000
-Create an array named deco_4 with 16 slots
-set item 0 of deco_4 to 0.534131
-set item 1 of deco_4 to 0.000000
-set item 2 of deco_4 to 0.845402
-set item 3 of deco_4 to 0.000000
-set item 4 of deco_4 to 0.000000
-set item 5 of deco_4 to 1.000000
-set item 6 of deco_4 to 0.000000
-set item 7 of deco_4 to 0.000000
-set item 8 of deco_4 to -0.845402
-set item 9 of deco_4 to 0.000000
-set item 10 of deco_4 to 0.534131
-set item 11 of deco_4 to 0.000000
-set item 12 of deco_4 to 62.572936
-set item 13 of deco_4 to 0.000000
-set item 14 of deco_4 to 11.609572
-set item 15 of deco_4 to 1.000000
-Create an array named deco_5 with 16 slots
-set item 0 of deco_5 to 0.534131
-set item 1 of deco_5 to 0.000000
-set item 2 of deco_5 to 0.845402
-set item 3 of deco_5 to 0.000000
-set item 4 of deco_5 to 0.000000
-set item 5 of deco_5 to 1.000000
-set item 6 of deco_5 to 0.000000
-set item 7 of deco_5 to 0.000000
-set item 8 of deco_5 to -0.845402
-set item 9 of deco_5 to 0.000000
-set item 10 of deco_5 to 0.534131
-set item 11 of deco_5 to 0.000000
-set item 12 of deco_5 to 65.190178
-set item 13 of deco_5 to 0.000000
-set item 14 of deco_5 to 15.752040
-set item 15 of deco_5 to 1.000000
-Create an array named deco_6 with 16 slots
-set item 0 of deco_6 to 0.419314
-set item 1 of deco_6 to 0.000000
-set item 2 of deco_6 to 0.907841
-set item 3 of deco_6 to 0.000000
-set item 4 of deco_6 to 0.000000
-set item 5 of deco_6 to 1.000000
-set item 6 of deco_6 to 0.000000
-set item 7 of deco_6 to 0.000000
-set item 8 of deco_6 to -0.907841
-set item 9 of deco_6 to 0.000000
-set item 10 of deco_6 to 0.419314
-set item 11 of deco_6 to 0.000000
-set item 12 of deco_6 to 50.934205
-set item 13 of deco_6 to 0.000000
-set item 14 of deco_6 to 17.775789
-set item 15 of deco_6 to 1.000000
-Create an array named deco_7 with 16 slots
-set item 0 of deco_7 to 0.419314
-set item 1 of deco_7 to 0.000000
-set item 2 of deco_7 to 0.907841
-set item 3 of deco_7 to 0.000000
-set item 4 of deco_7 to 0.000000
-set item 5 of deco_7 to 1.000000
-set item 6 of deco_7 to 0.000000
-set item 7 of deco_7 to 0.000000
-set item 8 of deco_7 to -0.907841
-set item 9 of deco_7 to 0.000000
-set item 10 of deco_7 to 0.419314
-set item 11 of deco_7 to 0.000000
-set item 12 of deco_7 to 52.988843
-set item 13 of deco_7 to 0.000000
-set item 14 of deco_7 to 22.224211
-set item 15 of deco_7 to 1.000000
-Create an array named deco_8 with 16 slots
-set item 0 of deco_8 to 0.367525
-set item 1 of deco_8 to 0.000000
-set item 2 of deco_8 to 0.930014
-set item 3 of deco_8 to 0.000000
-set item 4 of deco_8 to 0.000000
-set item 5 of deco_8 to 1.000000
-set item 6 of deco_8 to 0.000000
-set item 7 of deco_8 to 0.000000
-set item 8 of deco_8 to -0.930014
-set item 9 of deco_8 to 0.000000
-set item 10 of deco_8 to 0.367525
-set item 11 of deco_8 to 0.000000
-set item 12 of deco_8 to 37.562231
-set item 13 of deco_8 to 0.000000
-set item 14 of deco_8 to 23.432971
-set item 15 of deco_8 to 1.000000
-Create an array named deco_9 with 16 slots
-set item 0 of deco_9 to 0.367525
-set item 1 of deco_9 to 0.000000
-set item 2 of deco_9 to 0.930014
-set item 3 of deco_9 to 0.000000
-set item 4 of deco_9 to 0.000000
-set item 5 of deco_9 to 1.000000
-set item 6 of deco_9 to 0.000000
-set item 7 of deco_9 to 0.000000
-set item 8 of deco_9 to -0.930014
-set item 9 of deco_9 to 0.000000
-set item 10 of deco_9 to 0.367525
-set item 11 of deco_9 to 0.000000
-set item 12 of deco_9 to 39.363102
-set item 13 of deco_9 to 0.000000
-set item 14 of deco_9 to 27.990038
-set item 15 of deco_9 to 1.000000
-Create an array named deco_10 with 16 slots
-set item 0 of deco_10 to 0.351579
-set item 1 of deco_10 to 0.000000
-set item 2 of deco_10 to 0.936158
-set item 3 of deco_10 to 0.000000
-set item 4 of deco_10 to 0.000000
-set item 5 of deco_10 to 1.000000
-set item 6 of deco_10 to 0.000000
-set item 7 of deco_10 to 0.000000
-set item 8 of deco_10 to -0.936158
-set item 9 of deco_10 to 0.000000
-set item 10 of deco_10 to 0.351579
-set item 11 of deco_10 to 0.000000
-set item 12 of deco_10 to 24.715507
-set item 13 of deco_10 to 0.000000
-set item 14 of deco_10 to 28.348190
-set item 15 of deco_10 to 1.000000
-Create an array named deco_11 with 16 slots
-set item 0 of deco_11 to 0.351579
-set item 1 of deco_11 to 0.000000
-set item 2 of deco_11 to 0.936158
-set item 3 of deco_11 to 0.000000
-set item 4 of deco_11 to 0.000000
-set item 5 of deco_11 to 1.000000
-set item 6 of deco_11 to 0.000000
-set item 7 of deco_11 to 0.000000
-set item 8 of deco_11 to -0.936158
-set item 9 of deco_11 to 0.000000
-set item 10 of deco_11 to 0.351579
-set item 11 of deco_11 to 0.000000
-set item 12 of deco_11 to 26.438244
-set item 13 of deco_11 to 0.000000
-set item 14 of deco_11 to 32.935365
-set item 15 of deco_11 to 1.000000
-Create an array named deco_12 with 16 slots
-set item 0 of deco_12 to 0.359211
-set item 1 of deco_12 to 0.000000
-set item 2 of deco_12 to 0.933257
-set item 3 of deco_12 to 0.000000
-set item 4 of deco_12 to 0.000000
-set item 5 of deco_12 to 1.000000
-set item 6 of deco_12 to 0.000000
-set item 7 of deco_12 to 0.000000
-set item 8 of deco_12 to -0.933257
-set item 9 of deco_12 to 0.000000
-set item 10 of deco_12 to 0.359211
-set item 11 of deco_12 to 0.000000
-set item 12 of deco_12 to 14.119934
-set item 13 of deco_12 to 0.000000
-set item 14 of deco_12 to 32.354538
-set item 15 of deco_12 to 1.000000
-Create an array named deco_13 with 16 slots
-set item 0 of deco_13 to 0.359211
-set item 1 of deco_13 to 0.000000
-set item 2 of deco_13 to 0.933257
-set item 3 of deco_13 to 0.000000
-set item 4 of deco_13 to 0.000000
-set item 5 of deco_13 to 1.000000
-set item 6 of deco_13 to 0.000000
-set item 7 of deco_13 to 0.000000
-set item 8 of deco_13 to -0.933257
-set item 9 of deco_13 to 0.000000
-set item 10 of deco_13 to 0.359211
-set item 11 of deco_13 to 0.000000
-set item 12 of deco_13 to 15.880066
-set item 13 of deco_13 to 0.000000
-set item 14 of deco_13 to 36.927495
-set item 15 of deco_13 to 1.000000
-Create an array named deco_14 with 16 slots
-set item 0 of deco_14 to 0.374413
-set item 1 of deco_14 to 0.000000
-set item 2 of deco_14 to 0.927262
-set item 3 of deco_14 to 0.000000
-set item 4 of deco_14 to 0.000000
-set item 5 of deco_14 to 1.000000
-set item 6 of deco_14 to 0.000000
-set item 7 of deco_14 to 0.000000
-set item 8 of deco_14 to -0.927262
-set item 9 of deco_14 to 0.000000
-set item 10 of deco_14 to 0.374413
-set item 11 of deco_14 to 0.000000
-set item 12 of deco_14 to 6.613516
-set item 13 of deco_14 to 0.000000
-set item 14 of deco_14 to 35.315913
-set item 15 of deco_14 to 1.000000
-Create an array named deco_15 with 16 slots
-set item 0 of deco_15 to 0.374413
-set item 1 of deco_15 to 0.000000
-set item 2 of deco_15 to 0.927262
-set item 3 of deco_15 to 0.000000
-set item 4 of deco_15 to 0.000000
-set item 5 of deco_15 to 1.000000
-set item 6 of deco_15 to 0.000000
-set item 7 of deco_15 to 0.000000
-set item 8 of deco_15 to -0.927262
-set item 9 of deco_15 to 0.000000
-set item 10 of deco_15 to 0.374413
-set item 11 of deco_15 to 0.000000
-set item 12 of deco_15 to 8.448139
-set item 13 of deco_15 to 0.000000
-set item 14 of deco_15 to 39.859497
-set item 15 of deco_15 to 1.000000
-Create an array named deco_16 with 16 slots
-set item 0 of deco_16 to 0.326365
-set item 1 of deco_16 to 0.000000
-set item 2 of deco_16 to 0.945244
-set item 3 of deco_16 to 0.000000
-set item 4 of deco_16 to 0.000000
-set item 5 of deco_16 to 1.000000
-set item 6 of deco_16 to 0.000000
-set item 7 of deco_16 to 0.000000
-set item 8 of deco_16 to -0.945244
-set item 9 of deco_16 to 0.000000
-set item 10 of deco_16 to 0.326365
-set item 11 of deco_16 to 0.000000
-set item 12 of deco_16 to 2.119296
-set item 13 of deco_16 to 0.000000
-set item 14 of deco_16 to 37.076463
-set item 15 of deco_16 to 1.000000
-Create an array named deco_17 with 16 slots
-set item 0 of deco_17 to 0.326365
-set item 1 of deco_17 to 0.000000
-set item 2 of deco_17 to 0.945244
-set item 3 of deco_17 to 0.000000
-set item 4 of deco_17 to 0.000000
-set item 5 of deco_17 to 1.000000
-set item 6 of deco_17 to 0.000000
-set item 7 of deco_17 to 0.000000
-set item 8 of deco_17 to -0.945244
-set item 9 of deco_17 to 0.000000
-set item 10 of deco_17 to 0.326365
-set item 11 of deco_17 to 0.000000
-set item 12 of deco_17 to 3.718485
-set item 13 of deco_17 to 0.000000
-set item 14 of deco_17 to 41.708157
-set item 15 of deco_17 to 1.000000
-Create an array named deco_18 with 16 slots
-set item 0 of deco_18 to 0.000000
-set item 1 of deco_18 to 0.000000
-set item 2 of deco_18 to 1.000000
-set item 3 of deco_18 to 0.000000
-set item 4 of deco_18 to 0.000000
-set item 5 of deco_18 to 1.000000
-set item 6 of deco_18 to 0.000000
-set item 7 of deco_18 to 0.000000
-set item 8 of deco_18 to -1.000000
-set item 9 of deco_18 to 0.000000
-set item 10 of deco_18 to 0.000000
-set item 11 of deco_18 to 0.000000
-set item 12 of deco_18 to 0.000000
-set item 13 of deco_18 to 0.000000
-set item 14 of deco_18 to 37.550000
-set item 15 of deco_18 to 1.000000
-Create an array named deco_19 with 16 slots
-set item 0 of deco_19 to 0.000000
-set item 1 of deco_19 to 0.000000
-set item 2 of deco_19 to 1.000000
-set item 3 of deco_19 to 0.000000
-set item 4 of deco_19 to 0.000000
-set item 5 of deco_19 to 1.000000
-set item 6 of deco_19 to 0.000000
-set item 7 of deco_19 to 0.000000
-set item 8 of deco_19 to -1.000000
-set item 9 of deco_19 to 0.000000
-set item 10 of deco_19 to 0.000000
-set item 11 of deco_19 to 0.000000
-set item 12 of deco_19 to 0.000000
-set item 13 of deco_19 to 0.000000
-set item 14 of deco_19 to 42.450000
-set item 15 of deco_19 to 1.000000
-Create an array named deco_20 with 16 slots
-set item 0 of deco_20 to -0.326365
-set item 1 of deco_20 to 0.000000
-set item 2 of deco_20 to 0.945244
-set item 3 of deco_20 to 0.000000
-set item 4 of deco_20 to 0.000000
-set item 5 of deco_20 to 1.000000
-set item 6 of deco_20 to 0.000000
-set item 7 of deco_20 to 0.000000
-set item 8 of deco_20 to -0.945244
-set item 9 of deco_20 to 0.000000
-set item 10 of deco_20 to -0.326365
-set item 11 of deco_20 to 0.000000
-set item 12 of deco_20 to -2.119296
-set item 13 of deco_20 to 0.000000
-set item 14 of deco_20 to 37.076463
-set item 15 of deco_20 to 1.000000
-Create an array named deco_21 with 16 slots
-set item 0 of deco_21 to -0.326365
-set item 1 of deco_21 to 0.000000
-set item 2 of deco_21 to 0.945244
-set item 3 of deco_21 to 0.000000
-set item 4 of deco_21 to 0.000000
-set item 5 of deco_21 to 1.000000
-set item 6 of deco_21 to 0.000000
-set item 7 of deco_21 to 0.000000
-set item 8 of deco_21 to -0.945244
-set item 9 of deco_21 to 0.000000
-set item 10 of deco_21 to -0.326365
-set item 11 of deco_21 to 0.000000
-set item 12 of deco_21 to -3.718485
-set item 13 of deco_21 to 0.000000
-set item 14 of deco_21 to 41.708157
-set item 15 of deco_21 to 1.000000
-Create an array named deco_22 with 16 slots
-set item 0 of deco_22 to -0.374413
-set item 1 of deco_22 to 0.000000
-set item 2 of deco_22 to 0.927262
-set item 3 of deco_22 to 0.000000
-set item 4 of deco_22 to 0.000000
-set item 5 of deco_22 to 1.000000
-set item 6 of deco_22 to 0.000000
-set item 7 of deco_22 to 0.000000
-set item 8 of deco_22 to -0.927262
-set item 9 of deco_22 to 0.000000
-set item 10 of deco_22 to -0.374413
-set item 11 of deco_22 to 0.000000
-set item 12 of deco_22 to -6.613516
-set item 13 of deco_22 to 0.000000
-set item 14 of deco_22 to 35.315913
-set item 15 of deco_22 to 1.000000
-Create an array named deco_23 with 16 slots
-set item 0 of deco_23 to -0.374413
-set item 1 of deco_23 to 0.000000
-set item 2 of deco_23 to 0.927262
-set item 3 of deco_23 to 0.000000
-set item 4 of deco_23 to 0.000000
-set item 5 of deco_23 to 1.000000
-set item 6 of deco_23 to 0.000000
-set item 7 of deco_23 to 0.000000
-set item 8 of deco_23 to -0.927262
-set item 9 of deco_23 to 0.000000
-set item 10 of deco_23 to -0.374413
-set item 11 of deco_23 to 0.000000
-set item 12 of deco_23 to -8.448139
-set item 13 of deco_23 to 0.000000
-set item 14 of deco_23 to 39.859497
-set item 15 of deco_23 to 1.000000
-Create an array named deco_24 with 16 slots
-set item 0 of deco_24 to -0.359211
-set item 1 of deco_24 to 0.000000
-set item 2 of deco_24 to 0.933257
-set item 3 of deco_24 to 0.000000
-set item 4 of deco_24 to 0.000000
-set item 5 of deco_24 to 1.000000
-set item 6 of deco_24 to 0.000000
-set item 7 of deco_24 to 0.000000
-set item 8 of deco_24 to -0.933257
-set item 9 of deco_24 to 0.000000
-set item 10 of deco_24 to -0.359211
-set item 11 of deco_24 to 0.000000
-set item 12 of deco_24 to -14.119934
-set item 13 of deco_24 to 0.000000
-set item 14 of deco_24 to 32.354538
-set item 15 of deco_24 to 1.000000
-Create an array named deco_25 with 16 slots
-set item 0 of deco_25 to -0.359211
-set item 1 of deco_25 to 0.000000
-set item 2 of deco_25 to 0.933257
-set item 3 of deco_25 to 0.000000
-set item 4 of deco_25 to 0.000000
-set item 5 of deco_25 to 1.000000
-set item 6 of deco_25 to 0.000000
-set item 7 of deco_25 to 0.000000
-set item 8 of deco_25 to -0.933257
-set item 9 of deco_25 to 0.000000
-set item 10 of deco_25 to -0.359211
-set item 11 of deco_25 to 0.000000
-set item 12 of deco_25 to -15.880066
-set item 13 of deco_25 to 0.000000
-set item 14 of deco_25 to 36.927495
-set item 15 of deco_25 to 1.000000
-Create an array named deco_26 with 16 slots
-set item 0 of deco_26 to -0.351579
-set item 1 of deco_26 to 0.000000
-set item 2 of deco_26 to 0.936158
-set item 3 of deco_26 to 0.000000
-set item 4 of deco_26 to 0.000000
-set item 5 of deco_26 to 1.000000
-set item 6 of deco_26 to 0.000000
-set item 7 of deco_26 to 0.000000
-set item 8 of deco_26 to -0.936158
-set item 9 of deco_26 to 0.000000
-set item 10 of deco_26 to -0.351579
-set item 11 of deco_26 to 0.000000
-set item 12 of deco_26 to -24.715507
-set item 13 of deco_26 to 0.000000
-set item 14 of deco_26 to 28.348190
-set item 15 of deco_26 to 1.000000
-Create an array named deco_27 with 16 slots
-set item 0 of deco_27 to -0.351579
-set item 1 of deco_27 to 0.000000
-set item 2 of deco_27 to 0.936158
-set item 3 of deco_27 to 0.000000
-set item 4 of deco_27 to 0.000000
-set item 5 of deco_27 to 1.000000
-set item 6 of deco_27 to 0.000000
-set item 7 of deco_27 to 0.000000
-set item 8 of deco_27 to -0.936158
-set item 9 of deco_27 to 0.000000
-set item 10 of deco_27 to -0.351579
-set item 11 of deco_27 to 0.000000
-set item 12 of deco_27 to -26.438244
-set item 13 of deco_27 to 0.000000
-set item 14 of deco_27 to 32.935365
-set item 15 of deco_27 to 1.000000
-Create an array named deco_28 with 16 slots
-set item 0 of deco_28 to -0.367525
-set item 1 of deco_28 to 0.000000
-set item 2 of deco_28 to 0.930014
-set item 3 of deco_28 to 0.000000
-set item 4 of deco_28 to 0.000000
-set item 5 of deco_28 to 1.000000
-set item 6 of deco_28 to 0.000000
-set item 7 of deco_28 to 0.000000
-set item 8 of deco_28 to -0.930014
-set item 9 of deco_28 to 0.000000
-set item 10 of deco_28 to -0.367525
-set item 11 of deco_28 to 0.000000
-set item 12 of deco_28 to -37.562231
-set item 13 of deco_28 to 0.000000
-set item 14 of deco_28 to 23.432971
-set item 15 of deco_28 to 1.000000
-Create an array named deco_29 with 16 slots
-set item 0 of deco_29 to -0.367525
-set item 1 of deco_29 to 0.000000
-set item 2 of deco_29 to 0.930014
-set item 3 of deco_29 to 0.000000
-set item 4 of deco_29 to 0.000000
-set item 5 of deco_29 to 1.000000
-set item 6 of deco_29 to 0.000000
-set item 7 of deco_29 to 0.000000
-set item 8 of deco_29 to -0.930014
-set item 9 of deco_29 to 0.000000
-set item 10 of deco_29 to -0.367525
-set item 11 of deco_29 to 0.000000
-set item 12 of deco_29 to -39.363102
-set item 13 of deco_29 to 0.000000
-set item 14 of deco_29 to 27.990038
-set item 15 of deco_29 to 1.000000
-Create an array named deco_30 with 16 slots
-set item 0 of deco_30 to -0.419314
-set item 1 of deco_30 to 0.000000
-set item 2 of deco_30 to 0.907841
-set item 3 of deco_30 to 0.000000
-set item 4 of deco_30 to 0.000000
-set item 5 of deco_30 to 1.000000
-set item 6 of deco_30 to 0.000000
-set item 7 of deco_30 to 0.000000
-set item 8 of deco_30 to -0.907841
-set item 9 of deco_30 to 0.000000
-set item 10 of deco_30 to -0.419314
-set item 11 of deco_30 to 0.000000
-set item 12 of deco_30 to -50.934205
-set item 13 of deco_30 to 0.000000
-set item 14 of deco_30 to 17.775789
-set item 15 of deco_30 to 1.000000
-Create an array named deco_31 with 16 slots
-set item 0 of deco_31 to -0.419314
-set item 1 of deco_31 to 0.000000
-set item 2 of deco_31 to 0.907841
-set item 3 of deco_31 to 0.000000
-set item 4 of deco_31 to 0.000000
-set item 5 of deco_31 to 1.000000
-set item 6 of deco_31 to 0.000000
-set item 7 of deco_31 to 0.000000
-set item 8 of deco_31 to -0.907841
-set item 9 of deco_31 to 0.000000
-set item 10 of deco_31 to -0.419314
-set item 11 of deco_31 to 0.000000
-set item 12 of deco_31 to -52.988843
-set item 13 of deco_31 to 0.000000
-set item 14 of deco_31 to 22.224211
-set item 15 of deco_31 to 1.000000
-Create an array named deco_32 with 16 slots
-set item 0 of deco_32 to -0.534131
-set item 1 of deco_32 to 0.000000
-set item 2 of deco_32 to 0.845402
-set item 3 of deco_32 to 0.000000
-set item 4 of deco_32 to 0.000000
-set item 5 of deco_32 to 1.000000
-set item 6 of deco_32 to 0.000000
-set item 7 of deco_32 to 0.000000
-set item 8 of deco_32 to -0.845402
-set item 9 of deco_32 to 0.000000
-set item 10 of deco_32 to -0.534131
-set item 11 of deco_32 to 0.000000
-set item 12 of deco_32 to -62.572936
-set item 13 of deco_32 to 0.000000
-set item 14 of deco_32 to 11.609572
-set item 15 of deco_32 to 1.000000
-Create an array named deco_33 with 16 slots
-set item 0 of deco_33 to -0.534131
-set item 1 of deco_33 to 0.000000
-set item 2 of deco_33 to 0.845402
-set item 3 of deco_33 to 0.000000
-set item 4 of deco_33 to 0.000000
-set item 5 of deco_33 to 1.000000
-set item 6 of deco_33 to 0.000000
-set item 7 of deco_33 to 0.000000
-set item 8 of deco_33 to -0.845402
-set item 9 of deco_33 to 0.000000
-set item 10 of deco_33 to -0.534131
-set item 11 of deco_33 to 0.000000
-set item 12 of deco_33 to -65.190178
-set item 13 of deco_33 to 0.000000
-set item 14 of deco_33 to 15.752040
-set item 15 of deco_33 to 1.000000
-Create an array named deco_34 with 16 slots
-set item 0 of deco_34 to -0.767340
-set item 1 of deco_34 to 0.000000
-set item 2 of deco_34 to 0.641241
-set item 3 of deco_34 to 0.000000
-set item 4 of deco_34 to 0.000000
-set item 5 of deco_34 to 1.000000
-set item 6 of deco_34 to 0.000000
-set item 7 of deco_34 to 0.000000
-set item 8 of deco_34 to -0.641241
-set item 9 of deco_34 to 0.000000
-set item 10 of deco_34 to -0.767340
-set item 11 of deco_34 to 0.000000
-set item 12 of deco_34 to -70.198864
-set item 13 of deco_34 to 0.000000
-set item 14 of deco_34 to 5.374887
-set item 15 of deco_34 to 1.000000
-Create an array named deco_35 with 16 slots
-set item 0 of deco_35 to -0.767340
-set item 1 of deco_35 to 0.000000
-set item 2 of deco_35 to 0.641241
-set item 3 of deco_35 to 0.000000
-set item 4 of deco_35 to 0.000000
-set item 5 of deco_35 to 1.000000
-set item 6 of deco_35 to 0.000000
-set item 7 of deco_35 to 0.000000
-set item 8 of deco_35 to -0.641241
-set item 9 of deco_35 to 0.000000
-set item 10 of deco_35 to -0.767340
-set item 11 of deco_35 to 0.000000
-set item 12 of deco_35 to -73.958828
-set item 13 of deco_35 to 0.000000
-set item 14 of deco_35 to 8.516968
-set item 15 of deco_35 to 1.000000
-Create an array named deco_36 with 16 slots
-set item 0 of deco_36 to -1.000000
-set item 1 of deco_36 to 0.000000
-set item 2 of deco_36 to 0.000000
-set item 3 of deco_36 to 0.000000
-set item 4 of deco_36 to 0.000000
-set item 5 of deco_36 to 1.000000
-set item 6 of deco_36 to 0.000000
-set item 7 of deco_36 to 0.000000
-set item 8 of deco_36 to -0.000000
-set item 9 of deco_36 to 0.000000
-set item 10 of deco_36 to -1.000000
-set item 11 of deco_36 to 0.000000
-set item 12 of deco_36 to -72.550000
-set item 13 of deco_36 to 0.000000
-set item 14 of deco_36 to 0.000000
-set item 15 of deco_36 to 1.000000
-Create an array named deco_37 with 16 slots
-set item 0 of deco_37 to -1.000000
-set item 1 of deco_37 to 0.000000
-set item 2 of deco_37 to 0.000000
-set item 3 of deco_37 to 0.000000
-set item 4 of deco_37 to 0.000000
-set item 5 of deco_37 to 1.000000
-set item 6 of deco_37 to 0.000000
-set item 7 of deco_37 to 0.000000
-set item 8 of deco_37 to -0.000000
-set item 9 of deco_37 to 0.000000
-set item 10 of deco_37 to -1.000000
-set item 11 of deco_37 to 0.000000
-set item 12 of deco_37 to -77.450000
-set item 13 of deco_37 to 0.000000
-set item 14 of deco_37 to 0.000000
-set item 15 of deco_37 to 1.000000
-Create an array named deco_38 with 16 slots
-set item 0 of deco_38 to -0.767340
-set item 1 of deco_38 to 0.000000
-set item 2 of deco_38 to -0.641241
-set item 3 of deco_38 to 0.000000
-set item 4 of deco_38 to 0.000000
-set item 5 of deco_38 to 1.000000
-set item 6 of deco_38 to 0.000000
-set item 7 of deco_38 to 0.000000
-set item 8 of deco_38 to 0.641241
-set item 9 of deco_38 to 0.000000
-set item 10 of deco_38 to -0.767340
-set item 11 of deco_38 to 0.000000
-set item 12 of deco_38 to -70.198864
-set item 13 of deco_38 to 0.000000
-set item 14 of deco_38 to -5.374887
-set item 15 of deco_38 to 1.000000
-Create an array named deco_39 with 16 slots
-set item 0 of deco_39 to -0.767340
-set item 1 of deco_39 to 0.000000
-set item 2 of deco_39 to -0.641241
-set item 3 of deco_39 to 0.000000
-set item 4 of deco_39 to 0.000000
-set item 5 of deco_39 to 1.000000
-set item 6 of deco_39 to 0.000000
-set item 7 of deco_39 to 0.000000
-set item 8 of deco_39 to 0.641241
-set item 9 of deco_39 to 0.000000
-set item 10 of deco_39 to -0.767340
-set item 11 of deco_39 to 0.000000
-set item 12 of deco_39 to -73.958828
-set item 13 of deco_39 to 0.000000
-set item 14 of deco_39 to -8.516968
-set item 15 of deco_39 to 1.000000
-Create an array named deco_40 with 16 slots
-set item 0 of deco_40 to -0.534131
-set item 1 of deco_40 to 0.000000
-set item 2 of deco_40 to -0.845402
-set item 3 of deco_40 to 0.000000
-set item 4 of deco_40 to 0.000000
-set item 5 of deco_40 to 1.000000
-set item 6 of deco_40 to 0.000000
-set item 7 of deco_40 to 0.000000
-set item 8 of deco_40 to 0.845402
-set item 9 of deco_40 to 0.000000
-set item 10 of deco_40 to -0.534131
-set item 11 of deco_40 to 0.000000
-set item 12 of deco_40 to -62.572936
-set item 13 of deco_40 to 0.000000
-set item 14 of deco_40 to -11.609572
-set item 15 of deco_40 to 1.000000
-Create an array named deco_41 with 16 slots
-set item 0 of deco_41 to -0.534131
-set item 1 of deco_41 to 0.000000
-set item 2 of deco_41 to -0.845402
-set item 3 of deco_41 to 0.000000
-set item 4 of deco_41 to 0.000000
-set item 5 of deco_41 to 1.000000
-set item 6 of deco_41 to 0.000000
-set item 7 of deco_41 to 0.000000
-set item 8 of deco_41 to 0.845402
-set item 9 of deco_41 to 0.000000
-set item 10 of deco_41 to -0.534131
-set item 11 of deco_41 to 0.000000
-set item 12 of deco_41 to -65.190178
-set item 13 of deco_41 to 0.000000
-set item 14 of deco_41 to -15.752040
-set item 15 of deco_41 to 1.000000
-Create an array named deco_42 with 16 slots
-set item 0 of deco_42 to -0.419314
-set item 1 of deco_42 to 0.000000
-set item 2 of deco_42 to -0.907841
-set item 3 of deco_42 to 0.000000
-set item 4 of deco_42 to 0.000000
-set item 5 of deco_42 to 1.000000
-set item 6 of deco_42 to 0.000000
-set item 7 of deco_42 to 0.000000
-set item 8 of deco_42 to 0.907841
-set item 9 of deco_42 to 0.000000
-set item 10 of deco_42 to -0.419314
-set item 11 of deco_42 to 0.000000
-set item 12 of deco_42 to -50.934205
-set item 13 of deco_42 to 0.000000
-set item 14 of deco_42 to -17.775789
-set item 15 of deco_42 to 1.000000
-Create an array named deco_43 with 16 slots
-set item 0 of deco_43 to -0.419314
-set item 1 of deco_43 to 0.000000
-set item 2 of deco_43 to -0.907841
-set item 3 of deco_43 to 0.000000
-set item 4 of deco_43 to 0.000000
-set item 5 of deco_43 to 1.000000
-set item 6 of deco_43 to 0.000000
-set item 7 of deco_43 to 0.000000
-set item 8 of deco_43 to 0.907841
-set item 9 of deco_43 to 0.000000
-set item 10 of deco_43 to -0.419314
-set item 11 of deco_43 to 0.000000
-set item 12 of deco_43 to -52.988843
-set item 13 of deco_43 to 0.000000
-set item 14 of deco_43 to -22.224211
-set item 15 of deco_43 to 1.000000
-Create an array named deco_44 with 16 slots
-set item 0 of deco_44 to -0.367525
-set item 1 of deco_44 to 0.000000
-set item 2 of deco_44 to -0.930014
-set item 3 of deco_44 to 0.000000
-set item 4 of deco_44 to 0.000000
-set item 5 of deco_44 to 1.000000
-set item 6 of deco_44 to 0.000000
-set item 7 of deco_44 to 0.000000
-set item 8 of deco_44 to 0.930014
-set item 9 of deco_44 to 0.000000
-set item 10 of deco_44 to -0.367525
-set item 11 of deco_44 to 0.000000
-set item 12 of deco_44 to -37.562231
-set item 13 of deco_44 to 0.000000
-set item 14 of deco_44 to -23.432971
-set item 15 of deco_44 to 1.000000
-Create an array named deco_45 with 16 slots
-set item 0 of deco_45 to -0.367525
-set item 1 of deco_45 to 0.000000
-set item 2 of deco_45 to -0.930014
-set item 3 of deco_45 to 0.000000
-set item 4 of deco_45 to 0.000000
-set item 5 of deco_45 to 1.000000
-set item 6 of deco_45 to 0.000000
-set item 7 of deco_45 to 0.000000
-set item 8 of deco_45 to 0.930014
-set item 9 of deco_45 to 0.000000
-set item 10 of deco_45 to -0.367525
-set item 11 of deco_45 to 0.000000
-set item 12 of deco_45 to -39.363102
-set item 13 of deco_45 to 0.000000
-set item 14 of deco_45 to -27.990038
-set item 15 of deco_45 to 1.000000
-Create an array named deco_46 with 16 slots
-set item 0 of deco_46 to -0.351579
-set item 1 of deco_46 to 0.000000
-set item 2 of deco_46 to -0.936158
-set item 3 of deco_46 to 0.000000
-set item 4 of deco_46 to 0.000000
-set item 5 of deco_46 to 1.000000
-set item 6 of deco_46 to 0.000000
-set item 7 of deco_46 to 0.000000
-set item 8 of deco_46 to 0.936158
-set item 9 of deco_46 to 0.000000
-set item 10 of deco_46 to -0.351579
-set item 11 of deco_46 to 0.000000
-set item 12 of deco_46 to -24.715507
-set item 13 of deco_46 to 0.000000
-set item 14 of deco_46 to -28.348190
-set item 15 of deco_46 to 1.000000
-Create an array named deco_47 with 16 slots
-set item 0 of deco_47 to -0.351579
-set item 1 of deco_47 to 0.000000
-set item 2 of deco_47 to -0.936158
-set item 3 of deco_47 to 0.000000
-set item 4 of deco_47 to 0.000000
-set item 5 of deco_47 to 1.000000
-set item 6 of deco_47 to 0.000000
-set item 7 of deco_47 to 0.000000
-set item 8 of deco_47 to 0.936158
-set item 9 of deco_47 to 0.000000
-set item 10 of deco_47 to -0.351579
-set item 11 of deco_47 to 0.000000
-set item 12 of deco_47 to -26.438244
-set item 13 of deco_47 to 0.000000
-set item 14 of deco_47 to -32.935365
-set item 15 of deco_47 to 1.000000
-Create an array named deco_48 with 16 slots
-set item 0 of deco_48 to -0.359211
-set item 1 of deco_48 to 0.000000
-set item 2 of deco_48 to -0.933257
-set item 3 of deco_48 to 0.000000
-set item 4 of deco_48 to 0.000000
-set item 5 of deco_48 to 1.000000
-set item 6 of deco_48 to 0.000000
-set item 7 of deco_48 to 0.000000
-set item 8 of deco_48 to 0.933257
-set item 9 of deco_48 to 0.000000
-set item 10 of deco_48 to -0.359211
-set item 11 of deco_48 to 0.000000
-set item 12 of deco_48 to -14.119934
-set item 13 of deco_48 to 0.000000
-set item 14 of deco_48 to -32.354538
-set item 15 of deco_48 to 1.000000
-Create an array named deco_49 with 16 slots
-set item 0 of deco_49 to -0.359211
-set item 1 of deco_49 to 0.000000
-set item 2 of deco_49 to -0.933257
-set item 3 of deco_49 to 0.000000
-set item 4 of deco_49 to 0.000000
-set item 5 of deco_49 to 1.000000
-set item 6 of deco_49 to 0.000000
-set item 7 of deco_49 to 0.000000
-set item 8 of deco_49 to 0.933257
-set item 9 of deco_49 to 0.000000
-set item 10 of deco_49 to -0.359211
-set item 11 of deco_49 to 0.000000
-set item 12 of deco_49 to -15.880066
-set item 13 of deco_49 to 0.000000
-set item 14 of deco_49 to -36.927495
-set item 15 of deco_49 to 1.000000
-Create an array named deco_50 with 16 slots
-set item 0 of deco_50 to -0.374413
-set item 1 of deco_50 to 0.000000
-set item 2 of deco_50 to -0.927262
-set item 3 of deco_50 to 0.000000
-set item 4 of deco_50 to 0.000000
-set item 5 of deco_50 to 1.000000
-set item 6 of deco_50 to 0.000000
-set item 7 of deco_50 to 0.000000
-set item 8 of deco_50 to 0.927262
-set item 9 of deco_50 to 0.000000
-set item 10 of deco_50 to -0.374413
-set item 11 of deco_50 to 0.000000
-set item 12 of deco_50 to -6.613516
-set item 13 of deco_50 to 0.000000
-set item 14 of deco_50 to -35.315913
-set item 15 of deco_50 to 1.000000
-Create an array named deco_51 with 16 slots
-set item 0 of deco_51 to -0.374413
-set item 1 of deco_51 to 0.000000
-set item 2 of deco_51 to -0.927262
-set item 3 of deco_51 to 0.000000
-set item 4 of deco_51 to 0.000000
-set item 5 of deco_51 to 1.000000
-set item 6 of deco_51 to 0.000000
-set item 7 of deco_51 to 0.000000
-set item 8 of deco_51 to 0.927262
-set item 9 of deco_51 to 0.000000
-set item 10 of deco_51 to -0.374413
-set item 11 of deco_51 to 0.000000
-set item 12 of deco_51 to -8.448139
-set item 13 of deco_51 to 0.000000
-set item 14 of deco_51 to -39.859497
-set item 15 of deco_51 to 1.000000
-Create an array named deco_52 with 16 slots
-set item 0 of deco_52 to -0.326365
-set item 1 of deco_52 to 0.000000
-set item 2 of deco_52 to -0.945244
-set item 3 of deco_52 to 0.000000
-set item 4 of deco_52 to 0.000000
-set item 5 of deco_52 to 1.000000
-set item 6 of deco_52 to 0.000000
-set item 7 of deco_52 to 0.000000
-set item 8 of deco_52 to 0.945244
-set item 9 of deco_52 to 0.000000
-set item 10 of deco_52 to -0.326365
-set item 11 of deco_52 to 0.000000
-set item 12 of deco_52 to -2.119296
-set item 13 of deco_52 to 0.000000
-set item 14 of deco_52 to -37.076463
-set item 15 of deco_52 to 1.000000
-Create an array named deco_53 with 16 slots
-set item 0 of deco_53 to -0.326365
-set item 1 of deco_53 to 0.000000
-set item 2 of deco_53 to -0.945244
-set item 3 of deco_53 to 0.000000
-set item 4 of deco_53 to 0.000000
-set item 5 of deco_53 to 1.000000
-set item 6 of deco_53 to 0.000000
-set item 7 of deco_53 to 0.000000
-set item 8 of deco_53 to 0.945244
-set item 9 of deco_53 to 0.000000
-set item 10 of deco_53 to -0.326365
-set item 11 of deco_53 to 0.000000
-set item 12 of deco_53 to -3.718485
-set item 13 of deco_53 to 0.000000
-set item 14 of deco_53 to -41.708157
-set item 15 of deco_53 to 1.000000
-Create an array named deco_54 with 16 slots
-set item 0 of deco_54 to -0.000000
-set item 1 of deco_54 to 0.000000
-set item 2 of deco_54 to -1.000000
-set item 3 of deco_54 to 0.000000
-set item 4 of deco_54 to 0.000000
-set item 5 of deco_54 to 1.000000
-set item 6 of deco_54 to 0.000000
-set item 7 of deco_54 to 0.000000
-set item 8 of deco_54 to 1.000000
-set item 9 of deco_54 to 0.000000
-set item 10 of deco_54 to -0.000000
-set item 11 of deco_54 to 0.000000
-set item 12 of deco_54 to -0.000000
-set item 13 of deco_54 to 0.000000
-set item 14 of deco_54 to -37.550000
-set item 15 of deco_54 to 1.000000
-Create an array named deco_55 with 16 slots
-set item 0 of deco_55 to -0.000000
-set item 1 of deco_55 to 0.000000
-set item 2 of deco_55 to -1.000000
-set item 3 of deco_55 to 0.000000
-set item 4 of deco_55 to 0.000000
-set item 5 of deco_55 to 1.000000
-set item 6 of deco_55 to 0.000000
-set item 7 of deco_55 to 0.000000
-set item 8 of deco_55 to 1.000000
-set item 9 of deco_55 to 0.000000
-set item 10 of deco_55 to -0.000000
-set item 11 of deco_55 to 0.000000
-set item 12 of deco_55 to -0.000000
-set item 13 of deco_55 to 0.000000
-set item 14 of deco_55 to -42.450000
-set item 15 of deco_55 to 1.000000
-Create an array named deco_56 with 16 slots
-set item 0 of deco_56 to 0.326365
-set item 1 of deco_56 to 0.000000
-set item 2 of deco_56 to -0.945244
-set item 3 of deco_56 to 0.000000
-set item 4 of deco_56 to 0.000000
-set item 5 of deco_56 to 1.000000
-set item 6 of deco_56 to 0.000000
-set item 7 of deco_56 to 0.000000
-set item 8 of deco_56 to 0.945244
-set item 9 of deco_56 to 0.000000
-set item 10 of deco_56 to 0.326365
-set item 11 of deco_56 to 0.000000
-set item 12 of deco_56 to 2.119296
-set item 13 of deco_56 to 0.000000
-set item 14 of deco_56 to -37.076463
-set item 15 of deco_56 to 1.000000
-Create an array named deco_57 with 16 slots
-set item 0 of deco_57 to 0.326365
-set item 1 of deco_57 to 0.000000
-set item 2 of deco_57 to -0.945244
-set item 3 of deco_57 to 0.000000
-set item 4 of deco_57 to 0.000000
-set item 5 of deco_57 to 1.000000
-set item 6 of deco_57 to 0.000000
-set item 7 of deco_57 to 0.000000
-set item 8 of deco_57 to 0.945244
-set item 9 of deco_57 to 0.000000
-set item 10 of deco_57 to 0.326365
-set item 11 of deco_57 to 0.000000
-set item 12 of deco_57 to 3.718485
-set item 13 of deco_57 to 0.000000
-set item 14 of deco_57 to -41.708157
-set item 15 of deco_57 to 1.000000
-Create an array named deco_58 with 16 slots
-set item 0 of deco_58 to 0.374413
-set item 1 of deco_58 to 0.000000
-set item 2 of deco_58 to -0.927262
-set item 3 of deco_58 to 0.000000
-set item 4 of deco_58 to 0.000000
-set item 5 of deco_58 to 1.000000
-set item 6 of deco_58 to 0.000000
-set item 7 of deco_58 to 0.000000
-set item 8 of deco_58 to 0.927262
-set item 9 of deco_58 to 0.000000
-set item 10 of deco_58 to 0.374413
-set item 11 of deco_58 to 0.000000
-set item 12 of deco_58 to 6.613516
-set item 13 of deco_58 to 0.000000
-set item 14 of deco_58 to -35.315913
-set item 15 of deco_58 to 1.000000
-Create an array named deco_59 with 16 slots
-set item 0 of deco_59 to 0.374413
-set item 1 of deco_59 to 0.000000
-set item 2 of deco_59 to -0.927262
-set item 3 of deco_59 to 0.000000
-set item 4 of deco_59 to 0.000000
-set item 5 of deco_59 to 1.000000
-set item 6 of deco_59 to 0.000000
-set item 7 of deco_59 to 0.000000
-set item 8 of deco_59 to 0.927262
-set item 9 of deco_59 to 0.000000
-set item 10 of deco_59 to 0.374413
-set item 11 of deco_59 to 0.000000
-set item 12 of deco_59 to 8.448139
-set item 13 of deco_59 to 0.000000
-set item 14 of deco_59 to -39.859497
-set item 15 of deco_59 to 1.000000
-Create an array named deco_60 with 16 slots
-set item 0 of deco_60 to 0.359211
-set item 1 of deco_60 to 0.000000
-set item 2 of deco_60 to -0.933257
-set item 3 of deco_60 to 0.000000
-set item 4 of deco_60 to 0.000000
-set item 5 of deco_60 to 1.000000
-set item 6 of deco_60 to 0.000000
-set item 7 of deco_60 to 0.000000
-set item 8 of deco_60 to 0.933257
-set item 9 of deco_60 to 0.000000
-set item 10 of deco_60 to 0.359211
-set item 11 of deco_60 to 0.000000
-set item 12 of deco_60 to 14.119934
-set item 13 of deco_60 to 0.000000
-set item 14 of deco_60 to -32.354538
-set item 15 of deco_60 to 1.000000
-Create an array named deco_61 with 16 slots
-set item 0 of deco_61 to 0.359211
-set item 1 of deco_61 to 0.000000
-set item 2 of deco_61 to -0.933257
-set item 3 of deco_61 to 0.000000
-set item 4 of deco_61 to 0.000000
-set item 5 of deco_61 to 1.000000
-set item 6 of deco_61 to 0.000000
-set item 7 of deco_61 to 0.000000
-set item 8 of deco_61 to 0.933257
-set item 9 of deco_61 to 0.000000
-set item 10 of deco_61 to 0.359211
-set item 11 of deco_61 to 0.000000
-set item 12 of deco_61 to 15.880066
-set item 13 of deco_61 to 0.000000
-set item 14 of deco_61 to -36.927495
-set item 15 of deco_61 to 1.000000
-Create an array named deco_62 with 16 slots
-set item 0 of deco_62 to 0.351579
-set item 1 of deco_62 to 0.000000
-set item 2 of deco_62 to -0.936158
-set item 3 of deco_62 to 0.000000
-set item 4 of deco_62 to 0.000000
-set item 5 of deco_62 to 1.000000
-set item 6 of deco_62 to 0.000000
-set item 7 of deco_62 to 0.000000
-set item 8 of deco_62 to 0.936158
-set item 9 of deco_62 to 0.000000
-set item 10 of deco_62 to 0.351579
-set item 11 of deco_62 to 0.000000
-set item 12 of deco_62 to 24.715507
-set item 13 of deco_62 to 0.000000
-set item 14 of deco_62 to -28.348190
-set item 15 of deco_62 to 1.000000
-Create an array named deco_63 with 16 slots
-set item 0 of deco_63 to 0.351579
-set item 1 of deco_63 to 0.000000
-set item 2 of deco_63 to -0.936158
-set item 3 of deco_63 to 0.000000
-set item 4 of deco_63 to 0.000000
-set item 5 of deco_63 to 1.000000
-set item 6 of deco_63 to 0.000000
-set item 7 of deco_63 to 0.000000
-set item 8 of deco_63 to 0.936158
-set item 9 of deco_63 to 0.000000
-set item 10 of deco_63 to 0.351579
-set item 11 of deco_63 to 0.000000
-set item 12 of deco_63 to 26.438244
-set item 13 of deco_63 to 0.000000
-set item 14 of deco_63 to -32.935365
-set item 15 of deco_63 to 1.000000
-Create an array named deco_64 with 16 slots
-set item 0 of deco_64 to 0.367525
-set item 1 of deco_64 to 0.000000
-set item 2 of deco_64 to -0.930014
-set item 3 of deco_64 to 0.000000
-set item 4 of deco_64 to 0.000000
-set item 5 of deco_64 to 1.000000
-set item 6 of deco_64 to 0.000000
-set item 7 of deco_64 to 0.000000
-set item 8 of deco_64 to 0.930014
-set item 9 of deco_64 to 0.000000
-set item 10 of deco_64 to 0.367525
-set item 11 of deco_64 to 0.000000
-set item 12 of deco_64 to 37.562231
-set item 13 of deco_64 to 0.000000
-set item 14 of deco_64 to -23.432971
-set item 15 of deco_64 to 1.000000
-Create an array named deco_65 with 16 slots
-set item 0 of deco_65 to 0.367525
-set item 1 of deco_65 to 0.000000
-set item 2 of deco_65 to -0.930014
-set item 3 of deco_65 to 0.000000
-set item 4 of deco_65 to 0.000000
-set item 5 of deco_65 to 1.000000
-set item 6 of deco_65 to 0.000000
-set item 7 of deco_65 to 0.000000
-set item 8 of deco_65 to 0.930014
-set item 9 of deco_65 to 0.000000
-set item 10 of deco_65 to 0.367525
-set item 11 of deco_65 to 0.000000
-set item 12 of deco_65 to 39.363102
-set item 13 of deco_65 to 0.000000
-set item 14 of deco_65 to -27.990038
-set item 15 of deco_65 to 1.000000
-Create an array named deco_66 with 16 slots
-set item 0 of deco_66 to 0.419314
-set item 1 of deco_66 to 0.000000
-set item 2 of deco_66 to -0.907841
-set item 3 of deco_66 to 0.000000
-set item 4 of deco_66 to 0.000000
-set item 5 of deco_66 to 1.000000
-set item 6 of deco_66 to 0.000000
-set item 7 of deco_66 to 0.000000
-set item 8 of deco_66 to 0.907841
-set item 9 of deco_66 to 0.000000
-set item 10 of deco_66 to 0.419314
-set item 11 of deco_66 to 0.000000
-set item 12 of deco_66 to 50.934205
-set item 13 of deco_66 to 0.000000
-set item 14 of deco_66 to -17.775789
-set item 15 of deco_66 to 1.000000
-Create an array named deco_67 with 16 slots
-set item 0 of deco_67 to 0.419314
-set item 1 of deco_67 to 0.000000
-set item 2 of deco_67 to -0.907841
-set item 3 of deco_67 to 0.000000
-set item 4 of deco_67 to 0.000000
-set item 5 of deco_67 to 1.000000
-set item 6 of deco_67 to 0.000000
-set item 7 of deco_67 to 0.000000
-set item 8 of deco_67 to 0.907841
-set item 9 of deco_67 to 0.000000
-set item 10 of deco_67 to 0.419314
-set item 11 of deco_67 to 0.000000
-set item 12 of deco_67 to 52.988843
-set item 13 of deco_67 to 0.000000
-set item 14 of deco_67 to -22.224211
-set item 15 of deco_67 to 1.000000
-Create an array named deco_68 with 16 slots
-set item 0 of deco_68 to 0.534131
-set item 1 of deco_68 to 0.000000
-set item 2 of deco_68 to -0.845402
-set item 3 of deco_68 to 0.000000
-set item 4 of deco_68 to 0.000000
-set item 5 of deco_68 to 1.000000
-set item 6 of deco_68 to 0.000000
-set item 7 of deco_68 to 0.000000
-set item 8 of deco_68 to 0.845402
-set item 9 of deco_68 to 0.000000
-set item 10 of deco_68 to 0.534131
-set item 11 of deco_68 to 0.000000
-set item 12 of deco_68 to 62.572936
-set item 13 of deco_68 to 0.000000
-set item 14 of deco_68 to -11.609572
-set item 15 of deco_68 to 1.000000
-Create an array named deco_69 with 16 slots
-set item 0 of deco_69 to 0.534131
-set item 1 of deco_69 to 0.000000
-set item 2 of deco_69 to -0.845402
-set item 3 of deco_69 to 0.000000
-set item 4 of deco_69 to 0.000000
-set item 5 of deco_69 to 1.000000
-set item 6 of deco_69 to 0.000000
-set item 7 of deco_69 to 0.000000
-set item 8 of deco_69 to 0.845402
-set item 9 of deco_69 to 0.000000
-set item 10 of deco_69 to 0.534131
-set item 11 of deco_69 to 0.000000
-set item 12 of deco_69 to 65.190178
-set item 13 of deco_69 to 0.000000
-set item 14 of deco_69 to -15.752040
-set item 15 of deco_69 to 1.000000
-Create an array named deco_70 with 16 slots
-set item 0 of deco_70 to 0.767340
-set item 1 of deco_70 to 0.000000
-set item 2 of deco_70 to -0.641241
-set item 3 of deco_70 to 0.000000
-set item 4 of deco_70 to 0.000000
-set item 5 of deco_70 to 1.000000
-set item 6 of deco_70 to 0.000000
-set item 7 of deco_70 to 0.000000
-set item 8 of deco_70 to 0.641241
-set item 9 of deco_70 to 0.000000
-set item 10 of deco_70 to 0.767340
-set item 11 of deco_70 to 0.000000
-set item 12 of deco_70 to 70.198864
-set item 13 of deco_70 to 0.000000
-set item 14 of deco_70 to -5.374887
-set item 15 of deco_70 to 1.000000
-Create an array named deco_71 with 16 slots
-set item 0 of deco_71 to 0.767340
-set item 1 of deco_71 to 0.000000
-set item 2 of deco_71 to -0.641241
-set item 3 of deco_71 to 0.000000
-set item 4 of deco_71 to 0.000000
-set item 5 of deco_71 to 1.000000
-set item 6 of deco_71 to 0.000000
-set item 7 of deco_71 to 0.000000
-set item 8 of deco_71 to 0.641241
-set item 9 of deco_71 to 0.000000
-set item 10 of deco_71 to 0.767340
-set item 11 of deco_71 to 0.000000
-set item 12 of deco_71 to 73.958828
-set item 13 of deco_71 to 0.000000
-set item 14 of deco_71 to -8.516968
-set item 15 of deco_71 to 1.000000
-Create an array named deco_72 with 16 slots
-set item 0 of deco_72 to 0.777308
-set item 1 of deco_72 to 0.000000
-set item 2 of deco_72 to 0.189190
-set item 3 of deco_72 to 0.000000
-set item 4 of deco_72 to 0.000000
-set item 5 of deco_72 to 0.800000
-set item 6 of deco_72 to 0.000000
-set item 7 of deco_72 to 0.000000
-set item 8 of deco_72 to -0.189190
-set item 9 of deco_72 to 0.000000
-set item 10 of deco_72 to 0.777308
-set item 11 of deco_72 to 0.000000
-set item 12 of deco_72 to 69.412591
-set item 13 of deco_72 to 0.000000
-set item 14 of deco_72 to 0.698488
-set item 15 of deco_72 to 1.000000
-Create an array named deco_73 with 16 slots
-set item 0 of deco_73 to 0.369600
-set item 1 of deco_73 to 0.000000
-set item 2 of deco_73 to 0.709504
-set item 3 of deco_73 to 0.000000
-set item 4 of deco_73 to 0.000000
-set item 5 of deco_73 to 0.800000
-set item 6 of deco_73 to 0.000000
-set item 7 of deco_73 to 0.000000
-set item 8 of deco_73 to -0.709504
-set item 9 of deco_73 to 0.000000
-set item 10 of deco_73 to 0.369600
-set item 11 of deco_73 to 0.000000
-set item 12 of deco_73 to 55.279779
-set item 13 of deco_73 to 0.000000
-set item 14 of deco_73 to 12.257355
-set item 15 of deco_73 to 1.000000
-Create an array named deco_74 with 16 slots
-set item 0 of deco_74 to 0.282141
-set item 1 of deco_74 to 0.000000
-set item 2 of deco_74 to 0.748596
-set item 3 of deco_74 to 0.000000
-set item 4 of deco_74 to 0.000000
-set item 5 of deco_74 to 0.800000
-set item 6 of deco_74 to 0.000000
-set item 7 of deco_74 to 0.000000
-set item 8 of deco_74 to -0.748596
-set item 9 of deco_74 to 0.000000
-set item 10 of deco_74 to 0.282141
-set item 11 of deco_74 to 0.000000
-set item 12 of deco_74 to 26.240696
-set item 13 of deco_74 to 0.000000
-set item 14 of deco_74 to 24.515949
-set item 15 of deco_74 to 1.000000
-Create an array named deco_75 with 16 slots
-set item 0 of deco_75 to 0.299665
-set item 1 of deco_75 to 0.000000
-set item 2 of deco_75 to 0.741755
-set item 3 of deco_75 to 0.000000
-set item 4 of deco_75 to 0.000000
-set item 5 of deco_75 to 0.800000
-set item 6 of deco_75 to 0.000000
-set item 7 of deco_75 to 0.000000
-set item 8 of deco_75 to -0.741755
-set item 9 of deco_75 to 0.000000
-set item 10 of deco_75 to 0.299665
-set item 11 of deco_75 to 0.000000
-set item 12 of deco_75 to 5.256865
-set item 13 of deco_75 to 0.000000
-set item 14 of deco_75 to 32.574476
-set item 15 of deco_75 to 1.000000
-Create an array named deco_76 with 16 slots
-set item 0 of deco_76 to -0.102790
-set item 1 of deco_76 to 0.000000
-set item 2 of deco_76 to 0.793369
-set item 3 of deco_76 to 0.000000
-set item 4 of deco_76 to 0.000000
-set item 5 of deco_76 to 0.800000
-set item 6 of deco_76 to 0.000000
-set item 7 of deco_76 to 0.000000
-set item 8 of deco_76 to -0.793369
-set item 9 of deco_76 to 0.000000
-set item 10 of deco_76 to -0.102790
-set item 11 of deco_76 to 0.000000
-set item 12 of deco_76 to -0.050499
-set item 13 of deco_76 to 0.000000
-set item 14 of deco_76 to 34.495599
-set item 15 of deco_76 to 1.000000
-Create an array named deco_77 with 16 slots
-set item 0 of deco_77 to -0.293779
-set item 1 of deco_77 to 0.000000
-set item 2 of deco_77 to 0.744106
-set item 3 of deco_77 to 0.000000
-set item 4 of deco_77 to 0.000000
-set item 5 of deco_77 to 0.800000
-set item 6 of deco_77 to 0.000000
-set item 7 of deco_77 to 0.000000
-set item 8 of deco_77 to -0.744106
-set item 9 of deco_77 to 0.000000
-set item 10 of deco_77 to -0.293779
-set item 11 of deco_77 to 0.000000
-set item 12 of deco_77 to -9.122672
-set item 13 of deco_77 to 0.000000
-set item 14 of deco_77 to 31.028219
-set item 15 of deco_77 to 1.000000
-Create an array named deco_78 with 16 slots
-set item 0 of deco_78 to -0.289313
-set item 1 of deco_78 to 0.000000
-set item 2 of deco_78 to 0.745854
-set item 3 of deco_78 to 0.000000
-set item 4 of deco_78 to 0.000000
-set item 5 of deco_78 to 0.800000
-set item 6 of deco_78 to 0.000000
-set item 7 of deco_78 to 0.000000
-set item 8 of deco_78 to -0.745854
-set item 9 of deco_78 to 0.000000
-set item 10 of deco_78 to -0.289313
-set item 11 of deco_78 to 0.000000
-set item 12 of deco_78 to -33.602324
-set item 13 of deco_78 to 0.000000
-set item 14 of deco_78 to 21.707554
-set item 15 of deco_78 to 1.000000
-Create an array named deco_79 with 16 slots
-set item 0 of deco_79 to -0.432126
-set item 1 of deco_79 to 0.000000
-set item 2 of deco_79 to 0.673251
-set item 3 of deco_79 to 0.000000
-set item 4 of deco_79 to 0.000000
-set item 5 of deco_79 to 0.800000
-set item 6 of deco_79 to 0.000000
-set item 7 of deco_79 to 0.000000
-set item 8 of deco_79 to -0.673251
-set item 9 of deco_79 to 0.000000
-set item 10 of deco_79 to -0.432126
-set item 11 of deco_79 to 0.000000
-set item 12 of deco_79 to -61.286941
-set item 13 of deco_79 to 0.000000
-set item 14 of deco_79 to 8.812615
-set item 15 of deco_79 to 1.000000
-Create an array named deco_80 with 16 slots
-set item 0 of deco_80 to -0.777308
-set item 1 of deco_80 to 0.000000
-set item 2 of deco_80 to -0.189190
-set item 3 of deco_80 to 0.000000
-set item 4 of deco_80 to 0.000000
-set item 5 of deco_80 to 0.800000
-set item 6 of deco_80 to 0.000000
-set item 7 of deco_80 to 0.000000
-set item 8 of deco_80 to 0.189190
-set item 9 of deco_80 to 0.000000
-set item 10 of deco_80 to -0.777308
-set item 11 of deco_80 to 0.000000
-set item 12 of deco_80 to -69.412591
-set item 13 of deco_80 to 0.000000
-set item 14 of deco_80 to -0.698488
-set item 15 of deco_80 to 1.000000
-Create an array named deco_81 with 16 slots
-set item 0 of deco_81 to -0.369600
-set item 1 of deco_81 to 0.000000
-set item 2 of deco_81 to -0.709504
-set item 3 of deco_81 to 0.000000
-set item 4 of deco_81 to 0.000000
-set item 5 of deco_81 to 0.800000
-set item 6 of deco_81 to 0.000000
-set item 7 of deco_81 to 0.000000
-set item 8 of deco_81 to 0.709504
-set item 9 of deco_81 to 0.000000
-set item 10 of deco_81 to -0.369600
-set item 11 of deco_81 to 0.000000
-set item 12 of deco_81 to -55.279779
-set item 13 of deco_81 to 0.000000
-set item 14 of deco_81 to -12.257355
-set item 15 of deco_81 to 1.000000
-Create an array named deco_82 with 16 slots
-set item 0 of deco_82 to -0.282141
-set item 1 of deco_82 to 0.000000
-set item 2 of deco_82 to -0.748596
-set item 3 of deco_82 to 0.000000
-set item 4 of deco_82 to 0.000000
-set item 5 of deco_82 to 0.800000
-set item 6 of deco_82 to 0.000000
-set item 7 of deco_82 to 0.000000
-set item 8 of deco_82 to 0.748596
-set item 9 of deco_82 to 0.000000
-set item 10 of deco_82 to -0.282141
-set item 11 of deco_82 to 0.000000
-set item 12 of deco_82 to -26.240696
-set item 13 of deco_82 to 0.000000
-set item 14 of deco_82 to -24.515949
-set item 15 of deco_82 to 1.000000
-Create an array named deco_83 with 16 slots
-set item 0 of deco_83 to -0.299665
-set item 1 of deco_83 to 0.000000
-set item 2 of deco_83 to -0.741755
-set item 3 of deco_83 to 0.000000
-set item 4 of deco_83 to 0.000000
-set item 5 of deco_83 to 0.800000
-set item 6 of deco_83 to 0.000000
-set item 7 of deco_83 to 0.000000
-set item 8 of deco_83 to 0.741755
-set item 9 of deco_83 to 0.000000
-set item 10 of deco_83 to -0.299665
-set item 11 of deco_83 to 0.000000
-set item 12 of deco_83 to -5.256865
-set item 13 of deco_83 to 0.000000
-set item 14 of deco_83 to -32.574476
-set item 15 of deco_83 to 1.000000
-Create an array named deco_84 with 16 slots
-set item 0 of deco_84 to 0.102790
-set item 1 of deco_84 to 0.000000
-set item 2 of deco_84 to -0.793369
-set item 3 of deco_84 to 0.000000
-set item 4 of deco_84 to 0.000000
-set item 5 of deco_84 to 0.800000
-set item 6 of deco_84 to 0.000000
-set item 7 of deco_84 to 0.000000
-set item 8 of deco_84 to 0.793369
-set item 9 of deco_84 to 0.000000
-set item 10 of deco_84 to 0.102790
-set item 11 of deco_84 to 0.000000
-set item 12 of deco_84 to 0.050499
-set item 13 of deco_84 to 0.000000
-set item 14 of deco_84 to -34.495599
-set item 15 of deco_84 to 1.000000
-Create an array named deco_85 with 16 slots
-set item 0 of deco_85 to 0.293779
-set item 1 of deco_85 to 0.000000
-set item 2 of deco_85 to -0.744106
-set item 3 of deco_85 to 0.000000
-set item 4 of deco_85 to 0.000000
-set item 5 of deco_85 to 0.800000
-set item 6 of deco_85 to 0.000000
-set item 7 of deco_85 to 0.000000
-set item 8 of deco_85 to 0.744106
-set item 9 of deco_85 to 0.000000
-set item 10 of deco_85 to 0.293779
-set item 11 of deco_85 to 0.000000
-set item 12 of deco_85 to 9.122672
-set item 13 of deco_85 to 0.000000
-set item 14 of deco_85 to -31.028219
-set item 15 of deco_85 to 1.000000
-Create an array named deco_86 with 16 slots
-set item 0 of deco_86 to 0.289313
-set item 1 of deco_86 to 0.000000
-set item 2 of deco_86 to -0.745854
-set item 3 of deco_86 to 0.000000
-set item 4 of deco_86 to 0.000000
-set item 5 of deco_86 to 0.800000
-set item 6 of deco_86 to 0.000000
-set item 7 of deco_86 to 0.000000
-set item 8 of deco_86 to 0.745854
-set item 9 of deco_86 to 0.000000
-set item 10 of deco_86 to 0.289313
-set item 11 of deco_86 to 0.000000
-set item 12 of deco_86 to 33.602324
-set item 13 of deco_86 to 0.000000
-set item 14 of deco_86 to -21.707554
-set item 15 of deco_86 to 1.000000
-Create an array named deco_87 with 16 slots
-set item 0 of deco_87 to 0.432126
-set item 1 of deco_87 to 0.000000
-set item 2 of deco_87 to -0.673251
-set item 3 of deco_87 to 0.000000
-set item 4 of deco_87 to 0.000000
-set item 5 of deco_87 to 0.800000
-set item 6 of deco_87 to 0.000000
-set item 7 of deco_87 to 0.000000
-set item 8 of deco_87 to 0.673251
-set item 9 of deco_87 to 0.000000
-set item 10 of deco_87 to 0.432126
-set item 11 of deco_87 to 0.000000
-set item 12 of deco_87 to 61.286941
-set item 13 of deco_87 to 0.000000
-set item 14 of deco_87 to -8.812615
-set item 15 of deco_87 to 1.000000
-Create an array named deco_88 with 16 slots
-set item 0 of deco_88 to 0.706146
-set item 1 of deco_88 to 0.000000
-set item 2 of deco_88 to 0.375976
-set item 3 of deco_88 to 0.000000
-set item 4 of deco_88 to 0.000000
-set item 5 of deco_88 to 0.800000
-set item 6 of deco_88 to 0.000000
-set item 7 of deco_88 to 0.000000
-set item 8 of deco_88 to -0.375976
-set item 9 of deco_88 to 0.000000
-set item 10 of deco_88 to 0.706146
-set item 11 of deco_88 to 0.000000
-set item 12 of deco_88 to 66.766542
-set item 13 of deco_88 to 0.000000
-set item 14 of deco_88 to 0.631372
-set item 15 of deco_88 to 1.000000
-Create an array named deco_89 with 16 slots
-set item 0 of deco_89 to 0.305242
-set item 1 of deco_89 to 0.000000
-set item 2 of deco_89 to 0.739478
-set item 3 of deco_89 to 0.000000
-set item 4 of deco_89 to 0.000000
-set item 5 of deco_89 to 0.800000
-set item 6 of deco_89 to 0.000000
-set item 7 of deco_89 to 0.000000
-set item 8 of deco_89 to -0.739478
-set item 9 of deco_89 to 0.000000
-set item 10 of deco_89 to 0.305242
-set item 11 of deco_89 to 0.000000
-set item 12 of deco_89 to 46.545904
-set item 13 of deco_89 to 0.000000
-set item 14 of deco_89 to 31.076729
-set item 15 of deco_89 to 1.000000
-Create an array named deco_90 with 16 slots
-set item 0 of deco_90 to 0.296044
-set item 1 of deco_90 to 0.000000
-set item 2 of deco_90 to 0.743208
-set item 3 of deco_90 to 0.000000
-set item 4 of deco_90 to 0.000000
-set item 5 of deco_90 to 0.800000
-set item 6 of deco_90 to 0.000000
-set item 7 of deco_90 to 0.000000
-set item 8 of deco_90 to -0.743208
-set item 9 of deco_90 to 0.000000
-set item 10 of deco_90 to 0.296044
-set item 11 of deco_90 to 0.000000
-set item 12 of deco_90 to 6.963356
-set item 13 of deco_90 to 0.000000
-set item 14 of deco_90 to 29.195138
-set item 15 of deco_90 to 1.000000
-Create an array named deco_91 with 16 slots
-set item 0 of deco_91 to -0.199355
-set item 1 of deco_91 to 0.000000
-set item 2 of deco_91 to 0.774763
-set item 3 of deco_91 to 0.000000
-set item 4 of deco_91 to 0.000000
-set item 5 of deco_91 to 0.800000
-set item 6 of deco_91 to 0.000000
-set item 7 of deco_91 to 0.000000
-set item 8 of deco_91 to -0.774763
-set item 9 of deco_91 to 0.000000
-set item 10 of deco_91 to -0.199355
-set item 11 of deco_91 to 0.000000
-set item 12 of deco_91 to -3.719603
-set item 13 of deco_91 to 0.000000
-set item 14 of deco_91 to 47.505873
-set item 15 of deco_91 to 1.000000
-Create an array named deco_92 with 16 slots
-set item 0 of deco_92 to -0.281743
-set item 1 of deco_92 to 0.000000
-set item 2 of deco_92 to 0.748746
-set item 3 of deco_92 to 0.000000
-set item 4 of deco_92 to 0.000000
-set item 5 of deco_92 to 0.800000
-set item 6 of deco_92 to 0.000000
-set item 7 of deco_92 to 0.000000
-set item 8 of deco_92 to -0.748746
-set item 9 of deco_92 to 0.000000
-set item 10 of deco_92 to -0.281743
-set item 11 of deco_92 to 0.000000
-set item 12 of deco_92 to -18.514869
-set item 13 of deco_92 to 0.000000
-set item 14 of deco_92 to 24.748620
-set item 15 of deco_92 to 1.000000
-Create an array named deco_93 with 16 slots
-set item 0 of deco_93 to -0.385129
-set item 1 of deco_93 to 0.000000
-set item 2 of deco_93 to 0.701196
-set item 3 of deco_93 to 0.000000
-set item 4 of deco_93 to 0.000000
-set item 5 of deco_93 to 0.800000
-set item 6 of deco_93 to 0.000000
-set item 7 of deco_93 to 0.000000
-set item 8 of deco_93 to -0.701196
-set item 9 of deco_93 to 0.000000
-set item 10 of deco_93 to -0.385129
-set item 11 of deco_93 to 0.000000
-set item 12 of deco_93 to -63.652759
-set item 13 of deco_93 to 0.000000
-set item 14 of deco_93 to 23.088248
-set item 15 of deco_93 to 1.000000
-Create an array named deco_94 with 16 slots
-set item 0 of deco_94 to -0.706146
-set item 1 of deco_94 to 0.000000
-set item 2 of deco_94 to -0.375976
-set item 3 of deco_94 to 0.000000
-set item 4 of deco_94 to 0.000000
-set item 5 of deco_94 to 0.800000
-set item 6 of deco_94 to 0.000000
-set item 7 of deco_94 to 0.000000
-set item 8 of deco_94 to 0.375976
-set item 9 of deco_94 to 0.000000
-set item 10 of deco_94 to -0.706146
-set item 11 of deco_94 to 0.000000
-set item 12 of deco_94 to -66.766542
-set item 13 of deco_94 to 0.000000
-set item 14 of deco_94 to -0.631372
-set item 15 of deco_94 to 1.000000
-Create an array named deco_95 with 16 slots
-set item 0 of deco_95 to -0.305242
-set item 1 of deco_95 to 0.000000
-set item 2 of deco_95 to -0.739478
-set item 3 of deco_95 to 0.000000
-set item 4 of deco_95 to 0.000000
-set item 5 of deco_95 to 0.800000
-set item 6 of deco_95 to 0.000000
-set item 7 of deco_95 to 0.000000
-set item 8 of deco_95 to 0.739478
-set item 9 of deco_95 to 0.000000
-set item 10 of deco_95 to -0.305242
-set item 11 of deco_95 to 0.000000
-set item 12 of deco_95 to -46.545904
-set item 13 of deco_95 to 0.000000
-set item 14 of deco_95 to -31.076729
-set item 15 of deco_95 to 1.000000
-Create an array named deco_96 with 16 slots
-set item 0 of deco_96 to -0.296044
-set item 1 of deco_96 to 0.000000
-set item 2 of deco_96 to -0.743208
-set item 3 of deco_96 to 0.000000
-set item 4 of deco_96 to 0.000000
-set item 5 of deco_96 to 0.800000
-set item 6 of deco_96 to 0.000000
-set item 7 of deco_96 to 0.000000
-set item 8 of deco_96 to 0.743208
-set item 9 of deco_96 to 0.000000
-set item 10 of deco_96 to -0.296044
-set item 11 of deco_96 to 0.000000
-set item 12 of deco_96 to -6.963356
-set item 13 of deco_96 to 0.000000
-set item 14 of deco_96 to -29.195138
-set item 15 of deco_96 to 1.000000
-Create an array named deco_97 with 16 slots
-set item 0 of deco_97 to 0.199355
-set item 1 of deco_97 to 0.000000
-set item 2 of deco_97 to -0.774763
-set item 3 of deco_97 to 0.000000
-set item 4 of deco_97 to 0.000000
-set item 5 of deco_97 to 0.800000
-set item 6 of deco_97 to 0.000000
-set item 7 of deco_97 to 0.000000
-set item 8 of deco_97 to 0.774763
-set item 9 of deco_97 to 0.000000
-set item 10 of deco_97 to 0.199355
-set item 11 of deco_97 to 0.000000
-set item 12 of deco_97 to 3.719603
-set item 13 of deco_97 to 0.000000
-set item 14 of deco_97 to -47.505873
-set item 15 of deco_97 to 1.000000
-Create an array named deco_98 with 16 slots
-set item 0 of deco_98 to 0.281743
-set item 1 of deco_98 to 0.000000
-set item 2 of deco_98 to -0.748746
-set item 3 of deco_98 to 0.000000
-set item 4 of deco_98 to 0.000000
-set item 5 of deco_98 to 0.800000
-set item 6 of deco_98 to 0.000000
-set item 7 of deco_98 to 0.000000
-set item 8 of deco_98 to 0.748746
-set item 9 of deco_98 to 0.000000
-set item 10 of deco_98 to 0.281743
-set item 11 of deco_98 to 0.000000
-set item 12 of deco_98 to 18.514869
-set item 13 of deco_98 to 0.000000
-set item 14 of deco_98 to -24.748620
-set item 15 of deco_98 to 1.000000
-Create an array named deco_99 with 16 slots
-set item 0 of deco_99 to 0.385129
-set item 1 of deco_99 to 0.000000
-set item 2 of deco_99 to -0.701196
-set item 3 of deco_99 to 0.000000
-set item 4 of deco_99 to 0.000000
-set item 5 of deco_99 to 0.800000
-set item 6 of deco_99 to 0.000000
-set item 7 of deco_99 to 0.000000
-set item 8 of deco_99 to 0.701196
-set item 9 of deco_99 to 0.000000
-set item 10 of deco_99 to 0.385129
-set item 11 of deco_99 to 0.000000
-set item 12 of deco_99 to 63.652759
-set item 13 of deco_99 to 0.000000
-set item 14 of deco_99 to -23.088248
-set item 15 of deco_99 to 1.000000
-Create an array named deco_100 with 16 slots
-set item 0 of deco_100 to 0.869041
-set item 1 of deco_100 to 0.000000
-set item 2 of deco_100 to 0.827507
-set item 3 of deco_100 to 0.000000
-set item 4 of deco_100 to 0.000000
-set item 5 of deco_100 to 1.200000
-set item 6 of deco_100 to 0.000000
-set item 7 of deco_100 to 0.000000
-set item 8 of deco_100 to -0.827507
-set item 9 of deco_100 to 0.000000
-set item 10 of deco_100 to 0.869041
-set item 11 of deco_100 to 0.000000
-set item 12 of deco_100 to 74.515352
-set item 13 of deco_100 to 0.000000
-set item 14 of deco_100 to 11.118884
-set item 15 of deco_100 to 1.000000
-Create an array named deco_101 with 16 slots
-set item 0 of deco_101 to 0.471989
-set item 1 of deco_101 to 0.000000
-set item 2 of deco_101 to 1.103280
-set item 3 of deco_101 to 0.000000
-set item 4 of deco_101 to 0.000000
-set item 5 of deco_101 to 1.200000
-set item 6 of deco_101 to 0.000000
-set item 7 of deco_101 to 0.000000
-set item 8 of deco_101 to -1.103280
-set item 9 of deco_101 to 0.000000
-set item 10 of deco_101 to 0.471989
-set item 11 of deco_101 to 0.000000
-set item 12 of deco_101 to 44.869578
-set item 13 of deco_101 to 0.000000
-set item 14 of deco_101 to 18.114831
-set item 15 of deco_101 to 1.000000
-Create an array named deco_102 with 16 slots
-set item 0 of deco_102 to 0.425344
-set item 1 of deco_102 to 0.000000
-set item 2 of deco_102 to 1.122089
-set item 3 of deco_102 to 0.000000
-set item 4 of deco_102 to 0.000000
-set item 5 of deco_102 to 1.200000
-set item 6 of deco_102 to 0.000000
-set item 7 of deco_102 to 0.000000
-set item 8 of deco_102 to -1.122089
-set item 9 of deco_102 to 0.000000
-set item 10 of deco_102 to 0.425344
-set item 11 of deco_102 to 0.000000
-set item 12 of deco_102 to 20.039418
-set item 13 of deco_102 to 0.000000
-set item 14 of deco_102 to 37.641025
-set item 15 of deco_102 to 1.000000
-Create an array named deco_103 with 16 slots
-set item 0 of deco_103 to 0.407769
-set item 1 of deco_103 to 0.000000
-set item 2 of deco_103 to 1.128594
-set item 3 of deco_103 to 0.000000
-set item 4 of deco_103 to 0.000000
-set item 5 of deco_103 to 1.200000
-set item 6 of deco_103 to 0.000000
-set item 7 of deco_103 to 0.000000
-set item 8 of deco_103 to -1.128594
-set item 9 of deco_103 to 0.000000
-set item 10 of deco_103 to 0.407769
-set item 11 of deco_103 to 0.000000
-set item 12 of deco_103 to 1.730939
-set item 13 of deco_103 to 0.000000
-set item 14 of deco_103 to 34.933359
-set item 15 of deco_103 to 1.000000
-Create an array named deco_104 with 16 slots
-set item 0 of deco_104 to -0.413259
-set item 1 of deco_104 to 0.000000
-set item 2 of deco_104 to 1.126595
-set item 3 of deco_104 to 0.000000
-set item 4 of deco_104 to 0.000000
-set item 5 of deco_104 to 1.200000
-set item 6 of deco_104 to 0.000000
-set item 7 of deco_104 to 0.000000
-set item 8 of deco_104 to -1.126595
-set item 9 of deco_104 to 0.000000
-set item 10 of deco_104 to -0.413259
-set item 11 of deco_104 to 0.000000
-set item 12 of deco_104 to -5.034682
-set item 13 of deco_104 to 0.000000
-set item 14 of deco_104 to 43.521279
-set item 15 of deco_104 to 1.000000
-Create an array named deco_105 with 16 slots
-set item 0 of deco_105 to -0.424823
-set item 1 of deco_105 to 0.000000
-set item 2 of deco_105 to 1.122286
-set item 3 of deco_105 to 0.000000
-set item 4 of deco_105 to 0.000000
-set item 5 of deco_105 to 1.200000
-set item 6 of deco_105 to 0.000000
-set item 7 of deco_105 to 0.000000
-set item 8 of deco_105 to -1.122286
-set item 9 of deco_105 to 0.000000
-set item 10 of deco_105 to -0.424823
-set item 11 of deco_105 to 0.000000
-set item 12 of deco_105 to -17.208770
-set item 13 of deco_105 to 0.000000
-set item 14 of deco_105 to 28.875343
-set item 15 of deco_105 to 1.000000
-Create an array named deco_106 with 16 slots
-set item 0 of deco_106 to -0.474826
-set item 1 of deco_106 to 0.000000
-set item 2 of deco_106 to 1.102062
-set item 3 of deco_106 to 0.000000
-set item 4 of deco_106 to 0.000000
-set item 5 of deco_106 to 1.200000
-set item 6 of deco_106 to 0.000000
-set item 7 of deco_106 to 0.000000
-set item 8 of deco_106 to -1.102062
-set item 9 of deco_106 to 0.000000
-set item 10 of deco_106 to -0.474826
-set item 11 of deco_106 to 0.000000
-set item 12 of deco_106 to -49.064628
-set item 13 of deco_106 to 0.000000
-set item 14 of deco_106 to 26.325822
-set item 15 of deco_106 to 1.000000
-Create an array named deco_107 with 16 slots
-set item 0 of deco_107 to -0.883554
-set item 1 of deco_107 to 0.000000
-set item 2 of deco_107 to 0.811993
-set item 3 of deco_107 to 0.000000
-set item 4 of deco_107 to 0.000000
-set item 5 of deco_107 to 1.200000
-set item 6 of deco_107 to 0.000000
-set item 7 of deco_107 to 0.000000
-set item 8 of deco_107 to -0.811993
-set item 9 of deco_107 to 0.000000
-set item 10 of deco_107 to -0.883554
-set item 11 of deco_107 to 0.000000
-set item 12 of deco_107 to -68.065057
-set item 13 of deco_107 to 0.000000
-set item 14 of deco_107 to 4.547708
-set item 15 of deco_107 to 1.000000
-Create an array named deco_108 with 16 slots
-set item 0 of deco_108 to -0.869041
-set item 1 of deco_108 to 0.000000
-set item 2 of deco_108 to -0.827507
-set item 3 of deco_108 to 0.000000
-set item 4 of deco_108 to 0.000000
-set item 5 of deco_108 to 1.200000
-set item 6 of deco_108 to 0.000000
-set item 7 of deco_108 to 0.000000
-set item 8 of deco_108 to 0.827507
-set item 9 of deco_108 to 0.000000
-set item 10 of deco_108 to -0.869041
-set item 11 of deco_108 to 0.000000
-set item 12 of deco_108 to -74.515352
-set item 13 of deco_108 to 0.000000
-set item 14 of deco_108 to -11.118884
-set item 15 of deco_108 to 1.000000
-Create an array named deco_109 with 16 slots
-set item 0 of deco_109 to -0.471989
-set item 1 of deco_109 to 0.000000
-set item 2 of deco_109 to -1.103280
-set item 3 of deco_109 to 0.000000
-set item 4 of deco_109 to 0.000000
-set item 5 of deco_109 to 1.200000
-set item 6 of deco_109 to 0.000000
-set item 7 of deco_109 to 0.000000
-set item 8 of deco_109 to 1.103280
-set item 9 of deco_109 to 0.000000
-set item 10 of deco_109 to -0.471989
-set item 11 of deco_109 to 0.000000
-set item 12 of deco_109 to -44.869578
-set item 13 of deco_109 to 0.000000
-set item 14 of deco_109 to -18.114831
-set item 15 of deco_109 to 1.000000
-Create an array named deco_110 with 16 slots
-set item 0 of deco_110 to -0.425344
-set item 1 of deco_110 to 0.000000
-set item 2 of deco_110 to -1.122089
-set item 3 of deco_110 to 0.000000
-set item 4 of deco_110 to 0.000000
-set item 5 of deco_110 to 1.200000
-set item 6 of deco_110 to 0.000000
-set item 7 of deco_110 to 0.000000
-set item 8 of deco_110 to 1.122089
-set item 9 of deco_110 to 0.000000
-set item 10 of deco_110 to -0.425344
-set item 11 of deco_110 to 0.000000
-set item 12 of deco_110 to -20.039418
-set item 13 of deco_110 to 0.000000
-set item 14 of deco_110 to -37.641025
-set item 15 of deco_110 to 1.000000
-Create an array named deco_111 with 16 slots
-set item 0 of deco_111 to -0.407769
-set item 1 of deco_111 to 0.000000
-set item 2 of deco_111 to -1.128594
-set item 3 of deco_111 to 0.000000
-set item 4 of deco_111 to 0.000000
-set item 5 of deco_111 to 1.200000
-set item 6 of deco_111 to 0.000000
-set item 7 of deco_111 to 0.000000
-set item 8 of deco_111 to 1.128594
-set item 9 of deco_111 to 0.000000
-set item 10 of deco_111 to -0.407769
-set item 11 of deco_111 to 0.000000
-set item 12 of deco_111 to -1.730939
-set item 13 of deco_111 to 0.000000
-set item 14 of deco_111 to -34.933359
-set item 15 of deco_111 to 1.000000
-Create an array named deco_112 with 16 slots
-set item 0 of deco_112 to 0.413259
-set item 1 of deco_112 to 0.000000
-set item 2 of deco_112 to -1.126595
-set item 3 of deco_112 to 0.000000
-set item 4 of deco_112 to 0.000000
-set item 5 of deco_112 to 1.200000
-set item 6 of deco_112 to 0.000000
-set item 7 of deco_112 to 0.000000
-set item 8 of deco_112 to 1.126595
-set item 9 of deco_112 to 0.000000
-set item 10 of deco_112 to 0.413259
-set item 11 of deco_112 to 0.000000
-set item 12 of deco_112 to 5.034682
-set item 13 of deco_112 to 0.000000
-set item 14 of deco_112 to -43.521279
-set item 15 of deco_112 to 1.000000
-Create an array named deco_113 with 16 slots
-set item 0 of deco_113 to 0.424823
-set item 1 of deco_113 to 0.000000
-set item 2 of deco_113 to -1.122286
-set item 3 of deco_113 to 0.000000
-set item 4 of deco_113 to 0.000000
-set item 5 of deco_113 to 1.200000
-set item 6 of deco_113 to 0.000000
-set item 7 of deco_113 to 0.000000
-set item 8 of deco_113 to 1.122286
-set item 9 of deco_113 to 0.000000
-set item 10 of deco_113 to 0.424823
-set item 11 of deco_113 to 0.000000
-set item 12 of deco_113 to 17.208770
-set item 13 of deco_113 to 0.000000
-set item 14 of deco_113 to -28.875343
-set item 15 of deco_113 to 1.000000
-Create an array named deco_114 with 16 slots
-set item 0 of deco_114 to 0.474826
-set item 1 of deco_114 to 0.000000
-set item 2 of deco_114 to -1.102062
-set item 3 of deco_114 to 0.000000
-set item 4 of deco_114 to 0.000000
-set item 5 of deco_114 to 1.200000
-set item 6 of deco_114 to 0.000000
-set item 7 of deco_114 to 0.000000
-set item 8 of deco_114 to 1.102062
-set item 9 of deco_114 to 0.000000
-set item 10 of deco_114 to 0.474826
-set item 11 of deco_114 to 0.000000
-set item 12 of deco_114 to 49.064628
-set item 13 of deco_114 to 0.000000
-set item 14 of deco_114 to -26.325822
-set item 15 of deco_114 to 1.000000
-Create an array named deco_115 with 16 slots
-set item 0 of deco_115 to 0.883554
-set item 1 of deco_115 to 0.000000
-set item 2 of deco_115 to -0.811993
-set item 3 of deco_115 to 0.000000
-set item 4 of deco_115 to 0.000000
-set item 5 of deco_115 to 1.200000
-set item 6 of deco_115 to 0.000000
-set item 7 of deco_115 to 0.000000
-set item 8 of deco_115 to 0.811993
-set item 9 of deco_115 to 0.000000
-set item 10 of deco_115 to 0.883554
-set item 11 of deco_115 to 0.000000
-set item 12 of deco_115 to 68.065057
-set item 13 of deco_115 to 0.000000
-set item 14 of deco_115 to -4.547708
-set item 15 of deco_115 to 1.000000
 (The menu: press 1 to 4 to choose the car you drive. The F1 racer is the default after fifty seconds.)
 set chosen to 0
 print "Choose your car for the race:"
@@ -2367,19 +2502,31 @@ for menu_count from 0 to 1000:
 if chosen is 0:
     set chosen to 1
 
-(The four cars: top speed in radians a frame, accel, and torque.)
-set item 1 of top_speed to 0.034
-set item 1 of car_accel to 1.0
-set item 1 of car_torque to 0.8
-set item 2 of top_speed to 0.031
-set item 2 of car_accel to 0.8
-set item 2 of car_torque to 0.9
-set item 3 of top_speed to 0.027
-set item 3 of car_accel to 0.6
-set item 3 of car_torque to 1.1
-set item 4 of top_speed to 0.024
-set item 4 of car_accel to 0.5
-set item 4 of car_torque to 1.3
+(The four cars: top speed, acceleration, torque, grip, weight, and the speed kept on grass.)
+set item 1 of top_speed to 0.0344
+set item 1 of car_accel to 1.05
+set item 1 of car_torque to 1.0
+set item 1 of car_grip to 1.12
+set item 1 of car_weight to 0.8
+set item 1 of car_grass to 0.35
+set item 2 of top_speed to 0.0365
+set item 2 of car_accel to 0.9
+set item 2 of car_torque to 0.98
+set item 2 of car_grip to 1.04
+set item 2 of car_weight to 1.0
+set item 2 of car_grass to 0.4
+set item 3 of top_speed to 0.034
+set item 3 of car_accel to 1.2
+set item 3 of car_torque to 1.05
+set item 3 of car_grip to 1.16
+set item 3 of car_weight to 1.3
+set item 3 of car_grass to 0.45
+set item 4 of top_speed to 0.0326
+set item 4 of car_accel to 1.05
+set item 4 of car_torque to 1.2
+set item 4 of car_grip to 1.42
+set item 4 of car_weight to 1.7
+set item 4 of car_grass to 0.75
 set player_top to item chosen of top_speed
 if chosen is 1:
     set rival_1 to 2
@@ -2398,7 +2545,7 @@ if chosen is 4:
     set rival_2 to 2
     set rival_3 to 3
 set player_speed to 0
-set player_offset to 0
+set player_offset to -0.6
 set esc_state to 0
 print "Keys: W or up arrow faster, S or down arrow slower, A or left arrow steers left, D or right arrow steers right."
 
@@ -2434,62 +2581,199 @@ for frame from 0 to 14999:
                             set command to 4
                     set esc_state to 0
                     if command is 1:
-                        set player_speed to player_speed + (0.0006 * (item chosen of car_accel) * (item chosen of car_torque) * (1 - (player_speed / player_top)))
-                        if player_speed is greater than player_top:
-                            set player_speed to player_top
+                        set gas_hold to 6
                     if command is 2:
-                        set player_speed to player_speed - 0.0008
-                        if player_speed is less than 0:
-                            set player_speed to 0
+                        set brake_hold to 6
                     if command is 3:
-                        set player_offset to player_offset - 0.08
-                        if player_offset is less than -2.6:
-                            set player_offset to -2.6
+                        set steer_hold to 4
+                        set steer_way to -1
                     if command is 4:
-                        set player_offset to player_offset + 0.08
-                        if player_offset is greater than 2.6:
-                            set player_offset to 2.6
-    (on the grass, beside the road, the car slows down; past the finish it stops)
-    if player_offset is greater than 2 or player_offset is less than -2:
-        set player_speed to player_speed * 0.97
+                        set steer_hold to 4
+                        set steer_way to 1
+    (the pedals: the pull fades as the car nears its top speed)
+    if gas_hold is greater than 0:
+        subtract 1 from gas_hold
+        set player_speed to player_speed + (0.0006 * (item chosen of car_accel) * (item chosen of car_torque) * (1 - (player_speed / player_top)))
+    if brake_hold is greater than 0:
+        subtract 1 from brake_hold
+        set player_speed to player_speed - 0.0008
+    if player_speed is less than 0:
+        set player_speed to 0
+    (the wheel, and the bend pushing the car outward: too fast, and no amount of steering holds it)
+    set path_whole to floor of (item 0 of car_advance / 6.28318531 * 720)
+    set bend_now to item (path_whole mod 720) of path_bend
+    set push to bend_now * (player_speed * 21.6) * (player_speed * 21.6) * 4.0 / (item chosen of car_grip)
+    set player_offset to player_offset - push
+    if steer_hold is greater than 0:
+        subtract 1 from steer_hold
+        set limit to player_speed / 0.01
+        if limit is greater than 1:
+            set limit to 1
+        set player_offset to player_offset + (steer_way * 0.11 * limit)
+    (the grass slows the car)
+    if player_offset is greater than 3.3 or player_offset is less than -3.3:
+        if player_speed is greater than player_top * (item chosen of car_grass):
+            set player_speed to player_speed * 0.96
+    (barriers stand round the outside of the bends; elsewhere there is more grass before the wall)
+    set limit to 6.5
+    set side to 6.5
+    if bend_now is greater than 0.01:
+        set limit to 3.9
+    if bend_now is less than -0.01:
+        set side to 3.9
+    if player_offset is less than 0 - limit:
+        set player_offset to 0 - limit
+        if player_speed is greater than player_top * 0.4:
+            set player_speed to player_top * 0.4
+    if player_offset is greater than side:
+        set player_offset to side
+        if player_speed is greater than player_top * 0.4:
+            set player_speed to player_top * 0.4
     if item 0 of car_advance is greater than 18.8496:
         set player_speed to 0
-    (each car drives on by its own speed; the red car by the keys)
-    add player_speed to item 0 of car_advance
-    set item 1 of car_speed to (item 1 of car_speed) + (0.0006 * (item rival_1 of car_accel) * (item rival_1 of car_torque) * (1 - ((item 1 of car_speed) / (item rival_1 of top_speed))))
-    if item 1 of car_speed is greater than item rival_1 of top_speed:
-        set item 1 of car_speed to item rival_1 of top_speed
-    set item 1 of car_advance to (item 1 of car_advance) + (item 1 of car_speed)
-    set item 2 of car_speed to (item 2 of car_speed) + (0.0006 * (item rival_2 of car_accel) * (item rival_2 of car_torque) * (1 - ((item 2 of car_speed) / (item rival_2 of top_speed))))
-    if item 2 of car_speed is greater than item rival_2 of top_speed:
-        set item 2 of car_speed to item rival_2 of top_speed
-    set item 2 of car_advance to (item 2 of car_advance) + (item 2 of car_speed)
-    set item 3 of car_speed to (item 3 of car_speed) + (0.0006 * (item rival_3 of car_accel) * (item rival_3 of car_torque) * (1 - ((item 3 of car_speed) / (item rival_3 of top_speed))))
-    if item 3 of car_speed is greater than item rival_3 of top_speed:
-        set item 3 of car_speed to item rival_3 of top_speed
-    set item 3 of car_advance to (item 3 of car_advance) + (item 3 of car_speed)
+    add player_speed * 0.359613 to item 0 of car_advance
+    (rival 1 brakes for the sharpest bend just ahead, as a good driver would)
+    set path_whole to floor of (item 1 of car_advance / 6.28318531 * 720)
+    set sharp to absolute value of (item (path_whole mod 720) of path_bend)
+    set limit to absolute value of (item ((path_whole + 20) mod 720) of path_bend)
+    if limit is greater than sharp:
+        set sharp to limit
+    set limit to item rival_1 of top_speed
+    if sharp is greater than 0.005:
+        calculate the square root of ((0.11 * (item rival_1 of car_grip)) / (4.0 * sharp)) and store the result in push
+        set push to push / 21.6
+        if push is less than limit:
+            set limit to push
+    set limit to limit * 0.975
+    if item 1 of car_speed is less than limit:
+        set item 1 of car_speed to (item 1 of car_speed) + (0.0006 * (item rival_1 of car_accel) * (item rival_1 of car_torque) * (1 - ((item 1 of car_speed) / (item rival_1 of top_speed))))
+    otherwise:
+        set item 1 of car_speed to (item 1 of car_speed) - 0.0008
+    set item 1 of car_advance to (item 1 of car_advance) + ((item 1 of car_speed) * 0.359613)
+    set lane_1 to -2.4 + (0.3 * (sine of (item 1 of car_advance * 4)))
+    (cars are solid: the one behind is held back, and both are pushed apart)
+    set gap to ((item 1 of car_advance) - (item 0 of car_advance)) mod 6.28318531
+    if gap is greater than 3.14159265:
+        set gap to gap - 6.28318531
+    set along to gap / 0.016649
+    set side to player_offset - lane_1
+    if along is less than 3 and along is greater than -3 and side is less than 1.4 and side is greater than -1.4:
+        if along is greater than 1.2:
+            set item 0 of car_advance to (item 0 of car_advance) - ((3 - along) * 0.016649)
+            if player_speed is greater than item 1 of car_speed:
+                set player_speed to (item 1 of car_speed) * (1 - (0.12 / (item chosen of car_weight)))
+        otherwise:
+            if along is less than -1.2:
+                set item 1 of car_advance to (item 1 of car_advance) - ((3 + along) * 0.016649)
+                set item 1 of car_speed to player_speed * 0.9
+            otherwise:
+                set player_speed to player_speed * (1 - (0.01 / (item chosen of car_weight)))
+        if side is less than 0:
+            set player_offset to player_offset - (0.12 / (item chosen of car_weight))
+        otherwise:
+            set player_offset to player_offset + (0.12 / (item chosen of car_weight))
+    (rival 2 brakes for the sharpest bend just ahead, as a good driver would)
+    set path_whole to floor of (item 2 of car_advance / 6.28318531 * 720)
+    set sharp to absolute value of (item (path_whole mod 720) of path_bend)
+    set limit to absolute value of (item ((path_whole + 20) mod 720) of path_bend)
+    if limit is greater than sharp:
+        set sharp to limit
+    set limit to item rival_2 of top_speed
+    if sharp is greater than 0.005:
+        calculate the square root of ((0.11 * (item rival_2 of car_grip)) / (4.0 * sharp)) and store the result in push
+        set push to push / 21.6
+        if push is less than limit:
+            set limit to push
+    set limit to limit * 0.955
+    if item 2 of car_speed is less than limit:
+        set item 2 of car_speed to (item 2 of car_speed) + (0.0006 * (item rival_2 of car_accel) * (item rival_2 of car_torque) * (1 - ((item 2 of car_speed) / (item rival_2 of top_speed))))
+    otherwise:
+        set item 2 of car_speed to (item 2 of car_speed) - 0.0008
+    set item 2 of car_advance to (item 2 of car_advance) + ((item 2 of car_speed) * 0.359613)
+    set lane_2 to 1.4 + (0.3 * (sine of (item 2 of car_advance * 5)))
+    (cars are solid: the one behind is held back, and both are pushed apart)
+    set gap to ((item 2 of car_advance) - (item 0 of car_advance)) mod 6.28318531
+    if gap is greater than 3.14159265:
+        set gap to gap - 6.28318531
+    set along to gap / 0.016649
+    set side to player_offset - lane_2
+    if along is less than 3 and along is greater than -3 and side is less than 1.4 and side is greater than -1.4:
+        if along is greater than 1.2:
+            set item 0 of car_advance to (item 0 of car_advance) - ((3 - along) * 0.016649)
+            if player_speed is greater than item 2 of car_speed:
+                set player_speed to (item 2 of car_speed) * (1 - (0.12 / (item chosen of car_weight)))
+        otherwise:
+            if along is less than -1.2:
+                set item 2 of car_advance to (item 2 of car_advance) - ((3 + along) * 0.016649)
+                set item 2 of car_speed to player_speed * 0.9
+            otherwise:
+                set player_speed to player_speed * (1 - (0.01 / (item chosen of car_weight)))
+        if side is less than 0:
+            set player_offset to player_offset - (0.12 / (item chosen of car_weight))
+        otherwise:
+            set player_offset to player_offset + (0.12 / (item chosen of car_weight))
+    (rival 3 brakes for the sharpest bend just ahead, as a good driver would)
+    set path_whole to floor of (item 3 of car_advance / 6.28318531 * 720)
+    set sharp to absolute value of (item (path_whole mod 720) of path_bend)
+    set limit to absolute value of (item ((path_whole + 20) mod 720) of path_bend)
+    if limit is greater than sharp:
+        set sharp to limit
+    set limit to item rival_3 of top_speed
+    if sharp is greater than 0.005:
+        calculate the square root of ((0.11 * (item rival_3 of car_grip)) / (4.0 * sharp)) and store the result in push
+        set push to push / 21.6
+        if push is less than limit:
+            set limit to push
+    set limit to limit * 0.935
+    if item 3 of car_speed is less than limit:
+        set item 3 of car_speed to (item 3 of car_speed) + (0.0006 * (item rival_3 of car_accel) * (item rival_3 of car_torque) * (1 - ((item 3 of car_speed) / (item rival_3 of top_speed))))
+    otherwise:
+        set item 3 of car_speed to (item 3 of car_speed) - 0.0008
+    set item 3 of car_advance to (item 3 of car_advance) + ((item 3 of car_speed) * 0.359613)
+    set lane_3 to 2.8 + (0.3 * (sine of (item 3 of car_advance * 6)))
+    (cars are solid: the one behind is held back, and both are pushed apart)
+    set gap to ((item 3 of car_advance) - (item 0 of car_advance)) mod 6.28318531
+    if gap is greater than 3.14159265:
+        set gap to gap - 6.28318531
+    set along to gap / 0.016649
+    set side to player_offset - lane_3
+    if along is less than 3 and along is greater than -3 and side is less than 1.4 and side is greater than -1.4:
+        if along is greater than 1.2:
+            set item 0 of car_advance to (item 0 of car_advance) - ((3 - along) * 0.016649)
+            if player_speed is greater than item 3 of car_speed:
+                set player_speed to (item 3 of car_speed) * (1 - (0.12 / (item chosen of car_weight)))
+        otherwise:
+            if along is less than -1.2:
+                set item 3 of car_advance to (item 3 of car_advance) - ((3 + along) * 0.016649)
+                set item 3 of car_speed to player_speed * 0.9
+            otherwise:
+                set player_speed to player_speed * (1 - (0.01 / (item chosen of car_weight)))
+        if side is less than 0:
+            set player_offset to player_offset - (0.12 / (item chosen of car_weight))
+        otherwise:
+            set player_offset to player_offset + (0.12 / (item chosen of car_weight))
     (the road is matte; the cars are glossy)
     set the material to shininess 0 and glow 0
     clear the graphics to 150 and 200 and 255
     for diagonal from 0 to 3:
         set item (diagonal * 5) of road_model to 1
     draw mesh 3 with texture 6 and model matrix array road_model
-    draw mesh 1 with texture 1 and model matrix array road_model
+    draw mesh 1 with texture 12 and model matrix array road_model
+    draw mesh 7 with texture 11 and model matrix array road_model
     set the material to shininess 0.6 and glow 0
     (the red car)
     set car_angle to item 0 of car_advance
     set cx to track_x(car_angle)
     set cy to track_height(car_angle)
     set cz to track_z(car_angle)
-    set ahead_angle to car_angle + 0.01
+    set ahead_angle to car_angle + 0.016649
     set dxx to track_x(ahead_angle) - cx
     set dzz to track_z(ahead_angle) - cz
     calculate the square root of ((dxx * dxx) + (dzz * dzz)) and store the result in hyp
     set cos_yaw to dzz / hyp
     set sin_yaw to dxx / hyp
-    (the player's place across the road: positive is to the right, measured from the middle)
-    set tangent_x to (0 - (60 * (sine of car_angle))) - (45 * (sine of (3 * car_angle)))
-    set tangent_z to 40 * (cosine of car_angle)
+    set tangent_x to track_x(car_angle + 0.016649) - track_x(car_angle)
+    set tangent_z to track_z(car_angle + 0.016649) - track_z(car_angle)
     calculate the square root of ((tangent_x * tangent_x) + (tangent_z * tangent_z)) and store the result in tangent_len
     set cx to cx + (((0 - tangent_z) / tangent_len) * player_offset)
     set cz to cz + ((tangent_x / tangent_len) * player_offset)
@@ -2522,12 +2806,17 @@ for frame from 0 to 14999:
     set cx to track_x(car_angle)
     set cy to track_height(car_angle)
     set cz to track_z(car_angle)
-    set ahead_angle to car_angle + 0.01
+    set ahead_angle to car_angle + 0.016649
     set dxx to track_x(ahead_angle) - cx
     set dzz to track_z(ahead_angle) - cz
     calculate the square root of ((dxx * dxx) + (dzz * dzz)) and store the result in hyp
     set cos_yaw to dzz / hyp
     set sin_yaw to dxx / hyp
+    set tangent_x to track_x(car_angle + 0.016649) - track_x(car_angle)
+    set tangent_z to track_z(car_angle + 0.016649) - track_z(car_angle)
+    calculate the square root of ((tangent_x * tangent_x) + (tangent_z * tangent_z)) and store the result in tangent_len
+    set cx to cx + (((0 - tangent_z) / tangent_len) * lane_1)
+    set cz to cz + ((tangent_x / tangent_len) * lane_1)
     set item 0 of car_model to cos_yaw
     set item 1 of car_model to 0
     set item 2 of car_model to 0 - sin_yaw
@@ -2557,12 +2846,17 @@ for frame from 0 to 14999:
     set cx to track_x(car_angle)
     set cy to track_height(car_angle)
     set cz to track_z(car_angle)
-    set ahead_angle to car_angle + 0.01
+    set ahead_angle to car_angle + 0.016649
     set dxx to track_x(ahead_angle) - cx
     set dzz to track_z(ahead_angle) - cz
     calculate the square root of ((dxx * dxx) + (dzz * dzz)) and store the result in hyp
     set cos_yaw to dzz / hyp
     set sin_yaw to dxx / hyp
+    set tangent_x to track_x(car_angle + 0.016649) - track_x(car_angle)
+    set tangent_z to track_z(car_angle + 0.016649) - track_z(car_angle)
+    calculate the square root of ((tangent_x * tangent_x) + (tangent_z * tangent_z)) and store the result in tangent_len
+    set cx to cx + (((0 - tangent_z) / tangent_len) * lane_2)
+    set cz to cz + ((tangent_x / tangent_len) * lane_2)
     set item 0 of car_model to cos_yaw
     set item 1 of car_model to 0
     set item 2 of car_model to 0 - sin_yaw
@@ -2592,12 +2886,17 @@ for frame from 0 to 14999:
     set cx to track_x(car_angle)
     set cy to track_height(car_angle)
     set cz to track_z(car_angle)
-    set ahead_angle to car_angle + 0.01
+    set ahead_angle to car_angle + 0.016649
     set dxx to track_x(ahead_angle) - cx
     set dzz to track_z(ahead_angle) - cz
     calculate the square root of ((dxx * dxx) + (dzz * dzz)) and store the result in hyp
     set cos_yaw to dzz / hyp
     set sin_yaw to dxx / hyp
+    set tangent_x to track_x(car_angle + 0.016649) - track_x(car_angle)
+    set tangent_z to track_z(car_angle + 0.016649) - track_z(car_angle)
+    calculate the square root of ((tangent_x * tangent_x) + (tangent_z * tangent_z)) and store the result in tangent_len
+    set cx to cx + (((0 - tangent_z) / tangent_len) * lane_3)
+    set cz to cz + ((tangent_x / tangent_len) * lane_3)
     set item 0 of car_model to cos_yaw
     set item 1 of car_model to 0
     set item 2 of car_model to 0 - sin_yaw
@@ -2623,128 +2922,12 @@ for frame from 0 to 14999:
     if rival_3 is 4:
         draw mesh 6 with texture 7 and model matrix array car_model
 
-    draw mesh 7 with texture 11 and model matrix array deco_0
-    draw mesh 7 with texture 11 and model matrix array deco_1
-    draw mesh 7 with texture 11 and model matrix array deco_2
-    draw mesh 7 with texture 11 and model matrix array deco_3
-    draw mesh 7 with texture 11 and model matrix array deco_4
-    draw mesh 7 with texture 11 and model matrix array deco_5
-    draw mesh 7 with texture 11 and model matrix array deco_6
-    draw mesh 7 with texture 11 and model matrix array deco_7
-    draw mesh 7 with texture 11 and model matrix array deco_8
-    draw mesh 7 with texture 11 and model matrix array deco_9
-    draw mesh 7 with texture 11 and model matrix array deco_10
-    draw mesh 7 with texture 11 and model matrix array deco_11
-    draw mesh 7 with texture 11 and model matrix array deco_12
-    draw mesh 7 with texture 11 and model matrix array deco_13
-    draw mesh 7 with texture 11 and model matrix array deco_14
-    draw mesh 7 with texture 11 and model matrix array deco_15
-    draw mesh 7 with texture 11 and model matrix array deco_16
-    draw mesh 7 with texture 11 and model matrix array deco_17
-    draw mesh 7 with texture 11 and model matrix array deco_18
-    draw mesh 7 with texture 11 and model matrix array deco_19
-    draw mesh 7 with texture 11 and model matrix array deco_20
-    draw mesh 7 with texture 11 and model matrix array deco_21
-    draw mesh 7 with texture 11 and model matrix array deco_22
-    draw mesh 7 with texture 11 and model matrix array deco_23
-    draw mesh 7 with texture 11 and model matrix array deco_24
-    draw mesh 7 with texture 11 and model matrix array deco_25
-    draw mesh 7 with texture 11 and model matrix array deco_26
-    draw mesh 7 with texture 11 and model matrix array deco_27
-    draw mesh 7 with texture 11 and model matrix array deco_28
-    draw mesh 7 with texture 11 and model matrix array deco_29
-    draw mesh 7 with texture 11 and model matrix array deco_30
-    draw mesh 7 with texture 11 and model matrix array deco_31
-    draw mesh 7 with texture 11 and model matrix array deco_32
-    draw mesh 7 with texture 11 and model matrix array deco_33
-    draw mesh 7 with texture 11 and model matrix array deco_34
-    draw mesh 7 with texture 11 and model matrix array deco_35
-    draw mesh 7 with texture 11 and model matrix array deco_36
-    draw mesh 7 with texture 11 and model matrix array deco_37
-    draw mesh 7 with texture 11 and model matrix array deco_38
-    draw mesh 7 with texture 11 and model matrix array deco_39
-    draw mesh 7 with texture 11 and model matrix array deco_40
-    draw mesh 7 with texture 11 and model matrix array deco_41
-    draw mesh 7 with texture 11 and model matrix array deco_42
-    draw mesh 7 with texture 11 and model matrix array deco_43
-    draw mesh 7 with texture 11 and model matrix array deco_44
-    draw mesh 7 with texture 11 and model matrix array deco_45
-    draw mesh 7 with texture 11 and model matrix array deco_46
-    draw mesh 7 with texture 11 and model matrix array deco_47
-    draw mesh 7 with texture 11 and model matrix array deco_48
-    draw mesh 7 with texture 11 and model matrix array deco_49
-    draw mesh 7 with texture 11 and model matrix array deco_50
-    draw mesh 7 with texture 11 and model matrix array deco_51
-    draw mesh 7 with texture 11 and model matrix array deco_52
-    draw mesh 7 with texture 11 and model matrix array deco_53
-    draw mesh 7 with texture 11 and model matrix array deco_54
-    draw mesh 7 with texture 11 and model matrix array deco_55
-    draw mesh 7 with texture 11 and model matrix array deco_56
-    draw mesh 7 with texture 11 and model matrix array deco_57
-    draw mesh 7 with texture 11 and model matrix array deco_58
-    draw mesh 7 with texture 11 and model matrix array deco_59
-    draw mesh 7 with texture 11 and model matrix array deco_60
-    draw mesh 7 with texture 11 and model matrix array deco_61
-    draw mesh 7 with texture 11 and model matrix array deco_62
-    draw mesh 7 with texture 11 and model matrix array deco_63
-    draw mesh 7 with texture 11 and model matrix array deco_64
-    draw mesh 7 with texture 11 and model matrix array deco_65
-    draw mesh 7 with texture 11 and model matrix array deco_66
-    draw mesh 7 with texture 11 and model matrix array deco_67
-    draw mesh 7 with texture 11 and model matrix array deco_68
-    draw mesh 7 with texture 11 and model matrix array deco_69
-    draw mesh 7 with texture 11 and model matrix array deco_70
-    draw mesh 7 with texture 11 and model matrix array deco_71
-    draw mesh 8 with texture 11 and model matrix array deco_72
-    draw mesh 8 with texture 11 and model matrix array deco_73
-    draw mesh 8 with texture 11 and model matrix array deco_74
-    draw mesh 8 with texture 11 and model matrix array deco_75
-    draw mesh 8 with texture 11 and model matrix array deco_76
-    draw mesh 8 with texture 11 and model matrix array deco_77
-    draw mesh 8 with texture 11 and model matrix array deco_78
-    draw mesh 8 with texture 11 and model matrix array deco_79
-    draw mesh 8 with texture 11 and model matrix array deco_80
-    draw mesh 8 with texture 11 and model matrix array deco_81
-    draw mesh 8 with texture 11 and model matrix array deco_82
-    draw mesh 8 with texture 11 and model matrix array deco_83
-    draw mesh 8 with texture 11 and model matrix array deco_84
-    draw mesh 8 with texture 11 and model matrix array deco_85
-    draw mesh 8 with texture 11 and model matrix array deco_86
-    draw mesh 8 with texture 11 and model matrix array deco_87
-    draw mesh 9 with texture 11 and model matrix array deco_88
-    draw mesh 9 with texture 11 and model matrix array deco_89
-    draw mesh 9 with texture 11 and model matrix array deco_90
-    draw mesh 9 with texture 11 and model matrix array deco_91
-    draw mesh 9 with texture 11 and model matrix array deco_92
-    draw mesh 9 with texture 11 and model matrix array deco_93
-    draw mesh 9 with texture 11 and model matrix array deco_94
-    draw mesh 9 with texture 11 and model matrix array deco_95
-    draw mesh 9 with texture 11 and model matrix array deco_96
-    draw mesh 9 with texture 11 and model matrix array deco_97
-    draw mesh 9 with texture 11 and model matrix array deco_98
-    draw mesh 9 with texture 11 and model matrix array deco_99
-    draw mesh 10 with texture 11 and model matrix array deco_100
-    draw mesh 10 with texture 11 and model matrix array deco_101
-    draw mesh 10 with texture 11 and model matrix array deco_102
-    draw mesh 10 with texture 11 and model matrix array deco_103
-    draw mesh 10 with texture 11 and model matrix array deco_104
-    draw mesh 10 with texture 11 and model matrix array deco_105
-    draw mesh 10 with texture 11 and model matrix array deco_106
-    draw mesh 10 with texture 11 and model matrix array deco_107
-    draw mesh 10 with texture 11 and model matrix array deco_108
-    draw mesh 10 with texture 11 and model matrix array deco_109
-    draw mesh 10 with texture 11 and model matrix array deco_110
-    draw mesh 10 with texture 11 and model matrix array deco_111
-    draw mesh 10 with texture 11 and model matrix array deco_112
-    draw mesh 10 with texture 11 and model matrix array deco_113
-    draw mesh 10 with texture 11 and model matrix array deco_114
-    draw mesh 10 with texture 11 and model matrix array deco_115
     (the chase camera sits behind the red car and looks ahead of it)
     set car_angle to item 0 of car_advance
     set cx to track_x(car_angle)
     set cy to track_height(car_angle)
     set cz to track_z(car_angle)
-    set ahead_angle to car_angle + 0.05
+    set ahead_angle to car_angle + 0.066595
     set fx to track_x(ahead_angle) - cx
     set fy to track_height(ahead_angle) - cy
     set fz to track_z(ahead_angle) - cz
@@ -2752,9 +2935,8 @@ for frame from 0 to 14999:
     set fx to fx / forward_length
     set fy to fy / forward_length
     set fz to fz / forward_length
-    (the player's place across the road: positive is to the right, measured from the middle)
-    set tangent_x to (0 - (60 * (sine of car_angle))) - (45 * (sine of (3 * car_angle)))
-    set tangent_z to 40 * (cosine of car_angle)
+    set tangent_x to track_x(car_angle + 0.016649) - track_x(car_angle)
+    set tangent_z to track_z(car_angle + 0.016649) - track_z(car_angle)
     calculate the square root of ((tangent_x * tangent_x) + (tangent_z * tangent_z)) and store the result in tangent_len
     set cx to cx + (((0 - tangent_z) / tangent_len) * player_offset)
     set cz to cz + ((tangent_x / tangent_len) * player_offset)
@@ -2830,6 +3012,7 @@ for frame from 0 to 14999:
 
     (the race ends when the red car has three laps, or after five minutes: 15000 frames of 0.02 seconds)
     if item 0 of car_advance is greater than 18.8496:
+        set finish_place to place_now
         stop
     if frame is greater than 14998:
         stop
@@ -2839,5 +3022,6 @@ for frame from 0 to 14999:
 
 if item 0 of car_advance is greater than 18.8496:
     print "race over: you finished three laps"
+    print "your place: ", finish_place
 otherwise:
     print "race over: five minutes are up"

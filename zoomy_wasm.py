@@ -2759,6 +2759,33 @@ pre .err { color:var(--err); }
 button { margin-top:14px; background:var(--acc); color:#fff; border:0; border-radius:8px; padding:9px 18px; font:inherit; cursor:pointer; }
 button:disabled { opacity:.5; cursor:default; }
 #status { display:inline-block; margin-left:12px; color:var(--mut); font-size:.9rem; }
+#pad { display:none; }
+/* a program that draws: the page is a game screen, with buttons for a touchscreen */
+body.game { background:#101014; color:#ecece8; }
+body.game main { padding:8px 8px 24px; }
+body.game p.sub, body.game label, body.game textarea { display:none; }
+body.game h1 { text-align:center; }
+body.game #run { display:block; width:100%; margin:8px 0; padding:16px; font-size:1.3rem; font-weight:700; }
+body.game #status { display:block; margin:0; text-align:center; }
+body.game pre { min-height:0; max-height:7.5em; margin-top:8px; font-size:12px; }
+body.game pre:empty { display:none; }
+body.game.playing h1, body.game.playing #run, body.game.playing #status { display:none; }
+body.game .stage { margin:0 auto !important; }
+body.game.playing #pad { display:block; user-select:none; -webkit-user-select:none; touch-action:none; }
+#pad .row { display:flex; justify-content:space-between; gap:8px; margin-top:8px; }
+#pad button { flex:1; margin:0; min-height:64px; font-size:1.5rem; background:#2d2d38; touch-action:none; -webkit-touch-callout:none; }
+#pad button:active { background:#7aa2ff; }
+#pad .gap { flex:.4; }
+@media (orientation:landscape) and (max-height:600px) {
+  body.game main { max-width:none; padding:0; }
+  body.game .stage { max-width:calc(100vh * 1.6) !important; }
+  body.game.playing pre { max-height:3em; }
+  body.game.playing #pad .drive { position:fixed; left:8px; right:8px; bottom:56px; z-index:2; pointer-events:none; }
+  body.game.choosing #pad .numbers { position:fixed; left:15%; right:15%; top:8px; z-index:3; }
+  body.game.choosing pre { position:fixed; left:15%; right:15%; top:84px; width:auto; max-height:9em; z-index:3; opacity:.92; }
+  body.game.playing #pad .drive button { flex:0 0 72px; pointer-events:auto; opacity:.65; }
+  body.game.playing #pad .drive .gap { flex:1; }
+}
 </style>
 </head>
 <body>
@@ -2769,11 +2796,18 @@ button:disabled { opacity:.5; cursor:default; }
 <textarea id="inp" spellcheck="false"></textarea>
 <button id="run">Run</button><span id="status"></span>
 <p class="sub" id="keys">While the program runs, what you type goes to it: letters, Enter and the arrow keys.</p>
+<div id="pad">
+<div class="row drive">
+<button data-key="&#27;[D" aria-label="left">&#9664;</button><button data-key="&#27;[C" aria-label="right">&#9654;</button><span class="gap"></span><button data-key="&#27;[B" aria-label="down">&#9660;</button><button data-key="&#27;[A" aria-label="up">&#9650;</button>
+</div>
+<div class="row numbers"><button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button><button data-key="4">4</button></div>
+</div>
 <label for="out">Output</label>
 <pre id="out"></pre>
 </main>
 <script>
 const WASM_B64 = "__WASM__";
+const GAME = __GAME__;                                // the program draws: show a game screen
 const WORKER = `__WORKER__`;
 const ASSET_MESHES = __MESHES__;                      // the meshes the program imports: [{id, b64}], uploaded when the graphics start
 const ASSET_PICTURES = __PICTURES__;                  // the pictures it imports as textures: [{id, w, h, b64}]
@@ -2782,6 +2816,7 @@ function add(text, cls) {
   if (!text) return;
   if (cls) { const s = document.createElement("span"); s.className = cls; s.textContent = text; out.appendChild(s); }
   else out.appendChild(document.createTextNode(text));
+  out.scrollTop = out.scrollHeight;
 }
 // ---- graphics: the worker posts messages; the page queues them and draws the whole frame at 'show the graphics frame'
 const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
@@ -2845,13 +2880,13 @@ function gpuStart(m) {
   stage.className = "stage";
   stage.style.cssText = "position:relative;max-width:" + m.w + "px;margin-top:16px";
   stage.appendChild(c);
-  const hudStyle = "position:absolute;margin:0;padding:10px 14px;color:#fff;font:600 " + Math.round(m.h / 14) + "px/1 system-ui,sans-serif;text-shadow:0 2px 4px #000;pointer-events:none";
+  const hudStyle = "position:absolute;margin:0;padding:10px 14px;color:#fff;font:600 min(" + Math.round(m.h / 14) + "px,4.6vw)/1 system-ui,sans-serif;text-shadow:0 2px 4px #000;pointer-events:none";
   stage.insertAdjacentHTML("beforeend",
     '<div id="hud0" style="' + hudStyle + ';left:0;top:0"></div>' +
     '<div id="hud1" style="' + hudStyle + ';right:0;top:0;text-align:right"></div>' +
     '<div id="hud2" style="' + hudStyle + ';left:0;bottom:0"></div>' +
     '<div id="hud3" style="' + hudStyle + ';right:0;bottom:0;text-align:right"></div>');
-  document.querySelector("label[for=out]").before(stage);
+  document.getElementById("pad").before(stage);
   const gl = c.getContext("webgl2", { antialias: true, preserveDrawingBuffer: true });
   if (!gl) throw new Error("this browser has no WebGL2, so the graphics cannot be shown");
   const prog = gl.createProgram();
@@ -2938,7 +2973,8 @@ function gpuMessage(m) {
   gpuQueue.push(m);
   if (m.g === "present") gpuFlush();                     // a frame is drawn in one go, so the page never shows half of one
 }
-if (typeof WebAssembly.Suspending !== "function") document.getElementById("keys").textContent = "Keys do not reach the program in this browser: it needs JavaScript Promise Integration (Chrome 137 or later).";
+if (typeof WebAssembly.Suspending !== "function") document.getElementById("keys").style.display = "block";
+if (typeof WebAssembly.Suspending !== "function") document.getElementById("keys").textContent = "Keys and buttons do not reach the program in this browser: open this page in Chrome (version 137 or later).";
 let liveWorker = null;                                   // the program that receives the keys pressed in this page
 const keyText = { ArrowUp: "\x1b[A", ArrowDown: "\x1b[B", ArrowRight: "\x1b[C", ArrowLeft: "\x1b[D", Enter: "\n", Backspace: "\x7f", Tab: "\t", Escape: "\x1b" };
 window.addEventListener("keydown", (e) => {
@@ -2946,9 +2982,46 @@ window.addEventListener("keydown", (e) => {
   const text = keyText[e.key] !== undefined ? keyText[e.key] : (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey ? e.key : null);
   if (text === null) return;
   e.preventDefault();
+  if (GAME && "1234".includes(text)) { document.body.classList.remove("choosing"); document.querySelector("#pad .numbers").style.display = "none"; }
+  if (GAME && holdable.includes(e.key.toLowerCase())) {   // a game: repeat a held key ourselves, and several at once
+    if (!e.repeat && !held[e.code]) {
+      const bytes = new TextEncoder().encode(text);
+      held[e.code] = setInterval(() => { if (liveWorker) liveWorker.postMessage({ key: bytes }); }, 33);
+      liveWorker.postMessage({ key: bytes });
+    }
+    return;
+  }
   liveWorker.postMessage({ key: new TextEncoder().encode(text) });
 });
+const held = {}, holdable = ["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"];
+const letGo = (code) => { clearInterval(held[code]); delete held[code]; };
+window.addEventListener("keyup", (e) => letGo(e.code));
+window.addEventListener("blur", () => Object.keys(held).forEach(letGo));
+// the touch buttons send keys, again and again while they are held
+if (GAME) {
+  document.body.classList.add("game");
+  btn.textContent = "Play";
+  for (const b of document.querySelectorAll("#pad button")) {
+    let timer = null;
+    const send = () => { if (liveWorker) liveWorker.postMessage({ key: new TextEncoder().encode(b.dataset.key) }); };
+    const release = () => { clearInterval(timer); timer = null; };
+    b.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); release(); send();
+      if (b.closest(".drive")) timer = setInterval(send, 33);
+      else { b.parentElement.style.display = "none"; document.body.classList.remove("choosing"); }   // a number answers a menu once
+    });
+    for (const ev of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(ev, release);
+    b.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+}
+function playing(on) {
+  if (!GAME) return;
+  document.body.classList.toggle("playing", on);
+  document.body.classList.toggle("choosing", on);
+  if (on) document.querySelector("#pad .numbers").style.display = "";
+}
 btn.onclick = () => {
+  playing(true);
   out.textContent = ""; gpuReset(); btn.disabled = true; status.textContent = "running...";
   const bytes = Uint8Array.from(atob(WASM_B64), c => c.charCodeAt(0));
   const w = new Worker(URL.createObjectURL(new Blob([WORKER], { type: "text/javascript" })));
@@ -2962,11 +3035,11 @@ btn.onclick = () => {
         gpuFlush();
         status.textContent = m.error ? "stopped" : "finished, exit code " + m.code;
         if (m.error) add("\n" + m.error + "\n", "err");
-        btn.disabled = false; liveWorker = null; w.terminate();
+        btn.disabled = false; liveWorker = null; w.terminate(); playing(false);
       }
     } catch (err) {
       add("\n" + err.message + "\n", "err");
-      status.textContent = "stopped"; btn.disabled = false; liveWorker = null; w.terminate();
+      status.textContent = "stopped"; btn.disabled = false; liveWorker = null; w.terminate(); playing(false);
     }
   };
   liveWorker = w;
@@ -3110,6 +3183,7 @@ def html_page(title, wasm, meshes=(), pictures=()):
     page = HTML_TEMPLATE.replace("__WORKER__", WORKER_JS.replace("\\", "\\\\").replace("`", "\\`").replace("${", "\\${"))
     page = page.replace("__WASM__", base64.b64encode(wasm).decode()).replace("__TITLE__", html.escape(title))
     import json
+    page = page.replace("__GAME__", "true" if b"\x03gpu\x05start" in wasm else "false")
     page = page.replace("__MESHES__", json.dumps([{"id": i, "b64": b} for i, b, _ in meshes]))
     page = page.replace("__PICTURES__", json.dumps([{"id": i, "w": w, "h": h, "b64": b} for i, w, h, b in pictures]))
     return page

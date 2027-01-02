@@ -4,6 +4,13 @@ The Zoomy version is `VERSION` in `zoomy.py` (`python3 zoomy.py --version`); the
 
 The chess engine APEX-Z has its own repository and version since 7.2 ([github.com/TKS-3755/Apex-Z](https://github.com/TKS-3755/Apex-Z)); its history up to 7.2 stays below.
 
+## Unreleased
+
+* Race driving: bends push a car outward, harder the faster it goes, so you steer and brake; grass slows you; barriers stand on the outside of bends; cars are solid. Rivals brake for bends, and the four cars are balanced with different grip and weight. The game prints your finishing place. In a game page, held keys repeat evenly and several can be held at once.
+* Web pages for programs that draw now open as a game screen: a Play button, the picture at full width, and touch buttons (arrows, and 1 to 4 for menus) so they can be played on a phone.
+* Race map rebuilt from the modular road pack: a new circuit of road tiles with long and tight bends, barriers and cones round the bends, barrels at braking points, lamps, a start light and woods. `make_lap_race.py` builds the map (`track_roads.obj`, `track_props.obj`), so run it once before building the page (see `examples/graphics/README.md`). The four cars start in separate lanes.
+* Fix: imported meshes had their texture coordinates upside down, so models showed the wrong colours from their pictures.
+
 ## Zoomy 9.3 (2027-01-02)
 
 * Text, list and table programs (native and WebAssembly) can use `wait`, key mode and `read a key`.

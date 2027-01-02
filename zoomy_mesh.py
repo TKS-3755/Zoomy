@@ -67,7 +67,7 @@ def read_obj(path, scale=1.0, nose="Z"):
             p = pos[vi]
             q = nrm[ni - 1] if ni is not None and 0 < ni <= len(nrm) else tuple(face)
             t = uvs[ti - 1] if ti is not None and 0 < ti <= len(uvs) else (0.0, 0.0)
-            floats.extend([p[0], p[1], p[2], q[0], q[1], q[2], t[0], t[1]])
+            floats.extend([p[0], p[1], p[2], q[0], q[1], q[2], t[0], 1.0 - t[1]])   # OBJ counts v from the bottom of the picture
     return len(floats) // 8, struct.pack("<%df" % len(floats), *floats)
 
 

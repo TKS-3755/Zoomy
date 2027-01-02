@@ -31,8 +31,20 @@ work/
 *.svg.txt
 
 # Atomic Realm road pack: its licence does not allow redistribution (see examples/graphics/README.md)
+examples/graphics/Road1.obj
+examples/graphics/Road1_Curve3.obj
+examples/graphics/Road1_Curve4.obj
 examples/graphics/road_barier_2a.obj
+examples/graphics/road_barier_2b.obj
 examples/graphics/lamp_1.obj
 examples/graphics/Tree3.obj
+examples/graphics/Tree4.obj
 examples/graphics/bush_1.obj
+examples/graphics/hazzard_cone_1.obj
+examples/graphics/traffic_barell_1.obj
+examples/graphics/traffic_light_1.obj
+examples/graphics/Road1_B.png
 examples/graphics/roads_UV.png
+# the map make_lap_race.py builds out of the pack
+examples/graphics/track_roads.obj
+examples/graphics/track_props.obj
