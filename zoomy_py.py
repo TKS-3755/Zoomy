@@ -1763,6 +1763,51 @@ class Front:
             p.expect_word("to"); p.expect_word("the"); p.expect_word("array")
             arr = self.name(p, line); p.expect_end()
             return ["gpuview", line, arr]
+        if w == "set" and nw == "the" and p.is_word("material", 2) and p.is_word("to", 3):
+            p.i += 4
+            p.expect_word("shininess")
+            shine = p.parse_add(); p.expect_word("and"); p.expect_word("glow")
+            glow = p.parse_add(); p.expect_end()
+            return ["gpumaterial", line, shine, glow]
+        if w in ("print", "show", "display", "present", "say") and nw == "the" and p.is_word("number", 2) \
+                and any(t[0] == "word" and t[1] == "corner" for t in p.t):   # (show is print at the word level: only a line that names a corner is a readout)
+            p.i += 3
+            value = p.parse_add(); p.expect_word("in"); p.expect_word("the")
+            if p.accept_words("top"):
+                vert = 0
+            elif p.accept_words("bottom"):
+                vert = 2
+            else:
+                raise self.err(line, "expected 'top' or 'bottom' (like: show the number 4 in the top right corner)")
+            if p.accept_words("left"):
+                side = 0
+            elif p.accept_words("right"):
+                side = 1
+            else:
+                raise self.err(line, "expected 'left' or 'right' (like: show the number 4 in the top right corner)")
+            p.expect_word("corner"); p.expect_end()
+            return ["gpuhud", line, vert + side, value]
+        if w == "import" and nw == "the" and (p.is_word("mesh", 2) or p.is_word("picture", 2)):
+            picture = p.is_word("picture", 2)
+            p.i += 3
+            tok = p.peek()
+            if tok[0] != "str" or not all(isinstance(x, str) for x in tok[1]):
+                raise self.err(line, 'expected the file name in quotes (like: import the mesh "car.obj" as mesh 2)')
+            p.i += 1
+            p.expect_word("as")
+            if picture:
+                p.expect_word("texture")
+                ident = p.parse_add()
+                if ident[0] != "num":
+                    raise self.err(line, "the texture number must be a plain number (like: ... as texture 7)")
+                p.i = len(p.t)
+                return ["gpuimport", line, int(float(ident[1]))]
+            p.expect_word("mesh")
+            ident = p.parse_add()
+            if ident[0] != "num":
+                raise self.err(line, "the mesh number must be a plain number (like: ... as mesh 2)")
+            p.i = len(p.t)                               # the options (scaled by, nose along) are read from the line when the page is built
+            return ["gpuimport", line, int(float(ident[1]))]
         if w == "set" and nw == "the" and p.is_word("light", 2) and p.is_word("direction", 3):
             p.i += 4
             p.expect_word("to")

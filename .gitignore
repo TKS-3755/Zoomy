@@ -29,3 +29,10 @@ nnue/data/
 work/
 *.zmy.txt
 *.svg.txt
+
+# Atomic Realm road pack: its licence does not allow redistribution (see examples/graphics/README.md)
+examples/graphics/road_barier_2a.obj
+examples/graphics/lamp_1.obj
+examples/graphics/Tree3.obj
+examples/graphics/bush_1.obj
+examples/graphics/roads_UV.png

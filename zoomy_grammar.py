@@ -960,6 +960,15 @@ class Resolver:
     def r_gpudraw(self, s, sc):
         return [["gpudraw", s[1], self.expr(s[2], sc)[0], self.expr(s[3], sc)[0], self.gpu_array(s[4], sc)]]
 
+    def r_gpuhud(self, s, sc):
+        return [["gpuhud", s[1], s[2], self.expr(s[3], sc)[0]]]
+
+    def r_gpuimport(self, s, sc):
+        return [["gpuimport", s[1], s[2]]]
+
+    def r_gpumaterial(self, s, sc):
+        return [["gpumaterial", s[1], self.expr(s[2], sc)[0], self.expr(s[3], sc)[0]]]
+
     def r_gpuclear(self, s, sc):
         return [["gpuclear", s[1]] + [self.expr(x, sc)[0] for x in s[2:5]]]
 

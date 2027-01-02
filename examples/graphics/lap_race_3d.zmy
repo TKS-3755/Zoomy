@@ -1,0 +1,2843 @@
+(LAP RACE in 3D: four cars drive the lap_chase track, three laps. Drawn by a web page with WebGL2.)
+(Build it with:   zoomy --wasm-html lap_race_3d.zmy   and open the .html file. Play it: click Run, then W or up arrow faster, S or down arrow slower, A or left arrow steers left, D or right arrow steers right.)
+(You drive the red car. The other three are driven by the program.)
+
+define track_x with angle:
+    give back (60 * (cosine of angle)) + (15 * (cosine of (3 * angle)))
+
+define track_z with angle:
+    give back 40 * (sine of angle)
+
+define track_height with angle:
+    give back 0
+
+start the graphics with width 640 and height 400
+
+make road_at a global number
+make car_at a global number
+make angle_a a global number
+make angle_b a global number
+make ax a global number
+make az a global number
+make ay a global number
+make bx a global number
+make bz a global number
+make by a global number
+make dx a global number
+make dz a global number
+make piece_length a global number
+make side_x a global number
+make side_z a global number
+make tx_a a global number
+make tz_a a global number
+make len_a a global number
+make tx_b a global number
+make tz_b a global number
+make len_b a global number
+make side_xa a global number
+make side_za a global number
+make side_xb a global number
+make side_zb a global number
+make ta a global number
+make tb a global number
+make vx a global number
+make vy a global number
+make vz a global number
+make vu a global number
+make vv a global number
+make vx_sign a global number
+make sign_u a global number
+make sign_v a global number
+make box_x a global number
+make box_y a global number
+make box_z a global number
+make half_x a global number
+make half_y a global number
+make half_z a global number
+make part_at a global number
+make face_x a global number
+make face_y a global number
+make face_z a global number
+make face_normal a global number
+make pixel_at a global number
+make row a global number
+make column a global number
+make red_v a global number
+make green_v a global number
+make blue_v a global number
+make frame a global number
+make hud_timer a global number
+make eye_x a global number
+make eye_y a global number
+make eye_z a global number
+make look_x a global number
+make look_y a global number
+make look_z a global number
+make dirx a global number
+make diry a global number
+make dirz a global number
+make dir_length a global number
+make f_x a global number
+make f_y a global number
+make f_z a global number
+make right_length a global number
+make s_x a global number
+make s_y a global number
+make s_z a global number
+make u_x a global number
+make u_z a global number
+make u_y a global number
+make dot_total a global number
+make forward_length a global number
+make fx a global number
+make fy a global number
+make fz a global number
+make cx a global number
+make cy a global number
+make cz a global number
+make car_angle a global number
+make ahead_angle a global number
+make dxx a global number
+make dzz a global number
+make hyp a global number
+make cos_yaw a global number
+make sin_yaw a global number
+make lap_now a global number
+make place_now a global number
+make row_index a global number
+make inner a global number
+make column_index a global number
+make k a global number
+make speed_kmh a global number
+make time_left a global number
+make chosen a global number
+make menu_count a global number
+make x_now a global number
+make y_now a global number
+make z_now a global number
+make key_now a global number
+make esc_state a global number
+make command a global number
+make key_count a global number
+make player_speed a global number
+make player_offset a global number
+make tangent_x a global number
+make tangent_z a global number
+make tangent_len a global number
+make player_top a global number
+make rival_1 a global number
+make rival_2 a global number
+make rival_3 a global number
+
+Create an array named road with 9600 slots
+Create an array named car_model with 16 slots
+Create an array named road_picture with 256 slots
+Create an array named ground with 48 slots
+Create an array named grass_picture with 256 slots
+Create an array named road_model with 16 slots
+Create an array named view_matrix with 16 slots
+Create an array named proj_matrix with 16 slots
+Create an array named vp_matrix with 16 slots
+Create an array named car_advance with 4 slots
+Create an array named top_speed with 5 slots
+Create an array named car_accel with 5 slots
+Create an array named car_torque with 5 slots
+Create an array named car_speed with 5 slots
+Create an array named paint_0 with 256 slots
+Create an array named paint_1 with 256 slots
+Create an array named paint_2 with 256 slots
+Create an array named paint_3 with 256 slots
+
+(Road texture: grey.)
+(Road texture: grey tarmac with a white line at each edge.)
+for row from 0 to 7:
+    for column from 0 to 7:
+        set pixel_at to row * 8 + column
+        if column is 0 or column is 7:
+            set item (pixel_at * 4) of road_picture to 245
+            set item (pixel_at * 4 + 1) of road_picture to 245
+            set item (pixel_at * 4 + 2) of road_picture to 240
+        otherwise:
+            set item (pixel_at * 4) of road_picture to 110
+            set item (pixel_at * 4 + 1) of road_picture to 110
+            set item (pixel_at * 4 + 2) of road_picture to 120
+        set item (pixel_at * 4 + 3) of road_picture to 255
+
+(Grass texture: green, for the ground.)
+for pixel from 0 to 63:
+    set item (pixel * 4) of grass_picture to 40
+    set item (pixel * 4 + 1) of grass_picture to 130
+    set item (pixel * 4 + 2) of grass_picture to 50
+    set item (pixel * 4 + 3) of grass_picture to 255
+
+(Car paint: the left half is the car's colour, the right half is black: the body uses the left, the wheels the right.)
+for row from 0 to 7:
+    for column from 0 to 7:
+        set pixel_at to row * 8 + column
+        if column is less than 4:
+            set item (pixel_at * 4) of paint_0 to 220
+            set item (pixel_at * 4 + 1) of paint_0 to 40
+            set item (pixel_at * 4 + 2) of paint_0 to 40
+        otherwise:
+            set item (pixel_at * 4) of paint_0 to 20
+            set item (pixel_at * 4 + 1) of paint_0 to 20
+            set item (pixel_at * 4 + 2) of paint_0 to 20
+        set item (pixel_at * 4 + 3) of paint_0 to 255
+for row from 0 to 7:
+    for column from 0 to 7:
+        set pixel_at to row * 8 + column
+        if column is less than 4:
+            set item (pixel_at * 4) of paint_1 to 40
+            set item (pixel_at * 4 + 1) of paint_1 to 80
+            set item (pixel_at * 4 + 2) of paint_1 to 220
+        otherwise:
+            set item (pixel_at * 4) of paint_1 to 20
+            set item (pixel_at * 4 + 1) of paint_1 to 20
+            set item (pixel_at * 4 + 2) of paint_1 to 20
+        set item (pixel_at * 4 + 3) of paint_1 to 255
+for row from 0 to 7:
+    for column from 0 to 7:
+        set pixel_at to row * 8 + column
+        if column is less than 4:
+            set item (pixel_at * 4) of paint_2 to 230
+            set item (pixel_at * 4 + 1) of paint_2 to 200
+            set item (pixel_at * 4 + 2) of paint_2 to 40
+        otherwise:
+            set item (pixel_at * 4) of paint_2 to 20
+            set item (pixel_at * 4 + 1) of paint_2 to 20
+            set item (pixel_at * 4 + 2) of paint_2 to 20
+        set item (pixel_at * 4 + 3) of paint_2 to 255
+for row from 0 to 7:
+    for column from 0 to 7:
+        set pixel_at to row * 8 + column
+        if column is less than 4:
+            set item (pixel_at * 4) of paint_3 to 40
+            set item (pixel_at * 4 + 1) of paint_3 to 180
+            set item (pixel_at * 4 + 2) of paint_3 to 80
+        otherwise:
+            set item (pixel_at * 4) of paint_3 to 20
+            set item (pixel_at * 4 + 1) of paint_3 to 20
+            set item (pixel_at * 4 + 2) of paint_3 to 20
+        set item (pixel_at * 4 + 3) of paint_3 to 255
+
+(The road: 200 pieces of ribbon, two triangles each, 6 vertices of 8 numbers.)
+set road_at to 0
+for piece from 0 to 199:
+    set angle_a to piece / 200 * 6.2831853
+    set angle_b to (piece + 1) / 200 * 6.2831853
+    set ax to track_x(angle_a)
+    set az to track_z(angle_a)
+    set ay to track_height(angle_a)
+    set bx to track_x(angle_b)
+    set bz to track_z(angle_b)
+    set by to track_height(angle_b)
+    set dx to bx - ax
+    set dz to bz - az
+    calculate the square root of ((dx * dx) + (dz * dz)) and store the result in piece_length
+    (the road is as wide at each end of a piece as the track is there: the side is worked out from the track's slope at each end, so neighbouring pieces meet with no gap)
+    set tx_a to (0 - (60 * (sine of angle_a))) - (45 * (sine of (3 * angle_a)))
+    set tz_a to 40 * (cosine of angle_a)
+    calculate the square root of ((tx_a * tx_a) + (tz_a * tz_a)) and store the result in len_a
+    set side_xa to ((0 - tz_a) / len_a) * 2
+    set side_za to (tx_a / len_a) * 2
+    set tx_b to (0 - (60 * (sine of angle_b))) - (45 * (sine of (3 * angle_b)))
+    set tz_b to 40 * (cosine of angle_b)
+    calculate the square root of ((tx_b * tx_b) + (tz_b * tz_b)) and store the result in len_b
+    set side_xb to ((0 - tz_b) / len_b) * 2
+    set side_zb to (tx_b / len_b) * 2
+    set ta to piece * 0.5
+    set tb to (piece + 1) * 0.5
+    for corner from 0 to 5:
+        if corner is 0 or corner is 1 or corner is 3:
+            set side_x to side_xa
+            set side_z to side_za
+        otherwise:
+            set side_x to side_xb
+            set side_z to side_zb
+        if corner is 0:
+            set vx to ax + side_x
+            set vz to az + side_z
+            set vu to 0
+            set vv to ta
+        if corner is 1 or corner is 3:
+            set vx to ax - side_x
+            set vz to az - side_z
+            set vu to 1
+            set vv to ta
+        if corner is 2 or corner is 5:
+            set vx to bx + side_x
+            set vz to bz + side_z
+            set vu to 0
+            set vv to tb
+        if corner is 4:
+            set vx to bx - side_x
+            set vz to bz - side_z
+            set vu to 1
+            set vv to tb
+        if corner is 2 or corner is 4 or corner is 5:
+            set vy to by
+        otherwise:
+            set vy to ay
+        set item road_at of road to vx
+        set item (road_at + 1) of road to vy
+        set item (road_at + 2) of road to vz
+        set item (road_at + 3) of road to 0
+        set item (road_at + 4) of road to 1
+        set item (road_at + 5) of road to 0
+        set item (road_at + 6) of road to vu
+        set item (road_at + 7) of road to vv
+        add 8 to road_at
+
+(The ground: a big green square under the whole track, six vertices.)
+set item 0 of ground to -300
+set item 1 of ground to -0.05
+set item 2 of ground to -300
+set item 3 of ground to 0
+set item 4 of ground to 1
+set item 5 of ground to 0
+set item 6 of ground to 0
+set item 7 of ground to 0
+set item 8 of ground to 300
+set item 9 of ground to -0.05
+set item 10 of ground to -300
+set item 11 of ground to 0
+set item 12 of ground to 1
+set item 13 of ground to 0
+set item 14 of ground to 1
+set item 15 of ground to 0
+set item 16 of ground to 300
+set item 17 of ground to -0.05
+set item 18 of ground to 300
+set item 19 of ground to 0
+set item 20 of ground to 1
+set item 21 of ground to 0
+set item 22 of ground to 1
+set item 23 of ground to 1
+set item 24 of ground to -300
+set item 25 of ground to -0.05
+set item 26 of ground to -300
+set item 27 of ground to 0
+set item 28 of ground to 1
+set item 29 of ground to 0
+set item 30 of ground to 0
+set item 31 of ground to 0
+set item 32 of ground to 300
+set item 33 of ground to -0.05
+set item 34 of ground to 300
+set item 35 of ground to 0
+set item 36 of ground to 1
+set item 37 of ground to 0
+set item 38 of ground to 1
+set item 39 of ground to 1
+set item 40 of ground to -300
+set item 41 of ground to -0.05
+set item 42 of ground to 300
+set item 43 of ground to 0
+set item 44 of ground to 1
+set item 45 of ground to 0
+set item 46 of ground to 0
+set item 47 of ground to 1
+
+(The car: the F1 model in F1.obj next to this program. Its nose points along X in the file, so it is turned to point along Z, and it is scaled to 0.6.)
+import the mesh "F1.obj" as mesh 2 scaled by 0.6 and nose along X
+import the mesh "car_fenyr.obj" as mesh 4 scaled by 0.72 and nose along Z
+import the mesh "car_police.obj" as mesh 5 scaled by 0.61 and nose along Z
+import the mesh "car_jeep.obj" as mesh 6 scaled by 0.78 and nose along Z
+import the picture "car_palette.png" as texture 7
+import the mesh "road_barier_2a.obj" as mesh 7 scaled by 1.0 and nose along X
+import the mesh "lamp_1.obj" as mesh 8 scaled by 0.8 and nose along Z
+import the mesh "Tree3.obj" as mesh 9 scaled by 0.8 and nose along Z
+import the mesh "bush_1.obj" as mesh 10 scaled by 1.2 and nose along Z
+import the picture "roads_UV.png" as texture 11
+send the array road_picture to the graphics as texture 1 with width 8 and height 8
+send the array paint_0 to the graphics as texture 2 with width 8 and height 8
+send the array paint_1 to the graphics as texture 3 with width 8 and height 8
+send the array paint_2 to the graphics as texture 4 with width 8 and height 8
+send the array paint_3 to the graphics as texture 5 with width 8 and height 8
+send the array road to the graphics as mesh 1 with 1200 vertices
+send the array grass_picture to the graphics as texture 6 with width 8 and height 8
+send the array ground to the graphics as mesh 3 with 6 vertices
+
+(The projection: 60 degrees, square, from 0.5 to 400 away.)
+set item 0 of proj_matrix to 1.732
+set item 5 of proj_matrix to 1.732
+set item 10 of proj_matrix to -1.0025
+set item 11 of proj_matrix to -1
+set item 14 of proj_matrix to -1.001
+
+(Each car starts at the start line.)
+set item 0 of car_advance to 0
+set item 1 of car_advance to 0
+set item 2 of car_advance to 0
+set item 3 of car_advance to 0
+
+(The road dressing: barriers along the road, lamps, trees and bushes on the grass.)
+Create an array named deco_0 with 16 slots
+set item 0 of deco_0 to 1.000000
+set item 1 of deco_0 to 0.000000
+set item 2 of deco_0 to 0.000000
+set item 3 of deco_0 to 0.000000
+set item 4 of deco_0 to 0.000000
+set item 5 of deco_0 to 1.000000
+set item 6 of deco_0 to 0.000000
+set item 7 of deco_0 to 0.000000
+set item 8 of deco_0 to -0.000000
+set item 9 of deco_0 to 0.000000
+set item 10 of deco_0 to 1.000000
+set item 11 of deco_0 to 0.000000
+set item 12 of deco_0 to 72.550000
+set item 13 of deco_0 to 0.000000
+set item 14 of deco_0 to 0.000000
+set item 15 of deco_0 to 1.000000
+Create an array named deco_1 with 16 slots
+set item 0 of deco_1 to 1.000000
+set item 1 of deco_1 to 0.000000
+set item 2 of deco_1 to 0.000000
+set item 3 of deco_1 to 0.000000
+set item 4 of deco_1 to 0.000000
+set item 5 of deco_1 to 1.000000
+set item 6 of deco_1 to 0.000000
+set item 7 of deco_1 to 0.000000
+set item 8 of deco_1 to -0.000000
+set item 9 of deco_1 to 0.000000
+set item 10 of deco_1 to 1.000000
+set item 11 of deco_1 to 0.000000
+set item 12 of deco_1 to 77.450000
+set item 13 of deco_1 to 0.000000
+set item 14 of deco_1 to 0.000000
+set item 15 of deco_1 to 1.000000
+Create an array named deco_2 with 16 slots
+set item 0 of deco_2 to 0.767340
+set item 1 of deco_2 to 0.000000
+set item 2 of deco_2 to 0.641241
+set item 3 of deco_2 to 0.000000
+set item 4 of deco_2 to 0.000000
+set item 5 of deco_2 to 1.000000
+set item 6 of deco_2 to 0.000000
+set item 7 of deco_2 to 0.000000
+set item 8 of deco_2 to -0.641241
+set item 9 of deco_2 to 0.000000
+set item 10 of deco_2 to 0.767340
+set item 11 of deco_2 to 0.000000
+set item 12 of deco_2 to 70.198864
+set item 13 of deco_2 to 0.000000
+set item 14 of deco_2 to 5.374887
+set item 15 of deco_2 to 1.000000
+Create an array named deco_3 with 16 slots
+set item 0 of deco_3 to 0.767340
+set item 1 of deco_3 to 0.000000
+set item 2 of deco_3 to 0.641241
+set item 3 of deco_3 to 0.000000
+set item 4 of deco_3 to 0.000000
+set item 5 of deco_3 to 1.000000
+set item 6 of deco_3 to 0.000000
+set item 7 of deco_3 to 0.000000
+set item 8 of deco_3 to -0.641241
+set item 9 of deco_3 to 0.000000
+set item 10 of deco_3 to 0.767340
+set item 11 of deco_3 to 0.000000
+set item 12 of deco_3 to 73.958828
+set item 13 of deco_3 to 0.000000
+set item 14 of deco_3 to 8.516968
+set item 15 of deco_3 to 1.000000
+Create an array named deco_4 with 16 slots
+set item 0 of deco_4 to 0.534131
+set item 1 of deco_4 to 0.000000
+set item 2 of deco_4 to 0.845402
+set item 3 of deco_4 to 0.000000
+set item 4 of deco_4 to 0.000000
+set item 5 of deco_4 to 1.000000
+set item 6 of deco_4 to 0.000000
+set item 7 of deco_4 to 0.000000
+set item 8 of deco_4 to -0.845402
+set item 9 of deco_4 to 0.000000
+set item 10 of deco_4 to 0.534131
+set item 11 of deco_4 to 0.000000
+set item 12 of deco_4 to 62.572936
+set item 13 of deco_4 to 0.000000
+set item 14 of deco_4 to 11.609572
+set item 15 of deco_4 to 1.000000
+Create an array named deco_5 with 16 slots
+set item 0 of deco_5 to 0.534131
+set item 1 of deco_5 to 0.000000
+set item 2 of deco_5 to 0.845402
+set item 3 of deco_5 to 0.000000
+set item 4 of deco_5 to 0.000000
+set item 5 of deco_5 to 1.000000
+set item 6 of deco_5 to 0.000000
+set item 7 of deco_5 to 0.000000
+set item 8 of deco_5 to -0.845402
+set item 9 of deco_5 to 0.000000
+set item 10 of deco_5 to 0.534131
+set item 11 of deco_5 to 0.000000
+set item 12 of deco_5 to 65.190178
+set item 13 of deco_5 to 0.000000
+set item 14 of deco_5 to 15.752040
+set item 15 of deco_5 to 1.000000
+Create an array named deco_6 with 16 slots
+set item 0 of deco_6 to 0.419314
+set item 1 of deco_6 to 0.000000
+set item 2 of deco_6 to 0.907841
+set item 3 of deco_6 to 0.000000
+set item 4 of deco_6 to 0.000000
+set item 5 of deco_6 to 1.000000
+set item 6 of deco_6 to 0.000000
+set item 7 of deco_6 to 0.000000
+set item 8 of deco_6 to -0.907841
+set item 9 of deco_6 to 0.000000
+set item 10 of deco_6 to 0.419314
+set item 11 of deco_6 to 0.000000
+set item 12 of deco_6 to 50.934205
+set item 13 of deco_6 to 0.000000
+set item 14 of deco_6 to 17.775789
+set item 15 of deco_6 to 1.000000
+Create an array named deco_7 with 16 slots
+set item 0 of deco_7 to 0.419314
+set item 1 of deco_7 to 0.000000
+set item 2 of deco_7 to 0.907841
+set item 3 of deco_7 to 0.000000
+set item 4 of deco_7 to 0.000000
+set item 5 of deco_7 to 1.000000
+set item 6 of deco_7 to 0.000000
+set item 7 of deco_7 to 0.000000
+set item 8 of deco_7 to -0.907841
+set item 9 of deco_7 to 0.000000
+set item 10 of deco_7 to 0.419314
+set item 11 of deco_7 to 0.000000
+set item 12 of deco_7 to 52.988843
+set item 13 of deco_7 to 0.000000
+set item 14 of deco_7 to 22.224211
+set item 15 of deco_7 to 1.000000
+Create an array named deco_8 with 16 slots
+set item 0 of deco_8 to 0.367525
+set item 1 of deco_8 to 0.000000
+set item 2 of deco_8 to 0.930014
+set item 3 of deco_8 to 0.000000
+set item 4 of deco_8 to 0.000000
+set item 5 of deco_8 to 1.000000
+set item 6 of deco_8 to 0.000000
+set item 7 of deco_8 to 0.000000
+set item 8 of deco_8 to -0.930014
+set item 9 of deco_8 to 0.000000
+set item 10 of deco_8 to 0.367525
+set item 11 of deco_8 to 0.000000
+set item 12 of deco_8 to 37.562231
+set item 13 of deco_8 to 0.000000
+set item 14 of deco_8 to 23.432971
+set item 15 of deco_8 to 1.000000
+Create an array named deco_9 with 16 slots
+set item 0 of deco_9 to 0.367525
+set item 1 of deco_9 to 0.000000
+set item 2 of deco_9 to 0.930014
+set item 3 of deco_9 to 0.000000
+set item 4 of deco_9 to 0.000000
+set item 5 of deco_9 to 1.000000
+set item 6 of deco_9 to 0.000000
+set item 7 of deco_9 to 0.000000
+set item 8 of deco_9 to -0.930014
+set item 9 of deco_9 to 0.000000
+set item 10 of deco_9 to 0.367525
+set item 11 of deco_9 to 0.000000
+set item 12 of deco_9 to 39.363102
+set item 13 of deco_9 to 0.000000
+set item 14 of deco_9 to 27.990038
+set item 15 of deco_9 to 1.000000
+Create an array named deco_10 with 16 slots
+set item 0 of deco_10 to 0.351579
+set item 1 of deco_10 to 0.000000
+set item 2 of deco_10 to 0.936158
+set item 3 of deco_10 to 0.000000
+set item 4 of deco_10 to 0.000000
+set item 5 of deco_10 to 1.000000
+set item 6 of deco_10 to 0.000000
+set item 7 of deco_10 to 0.000000
+set item 8 of deco_10 to -0.936158
+set item 9 of deco_10 to 0.000000
+set item 10 of deco_10 to 0.351579
+set item 11 of deco_10 to 0.000000
+set item 12 of deco_10 to 24.715507
+set item 13 of deco_10 to 0.000000
+set item 14 of deco_10 to 28.348190
+set item 15 of deco_10 to 1.000000
+Create an array named deco_11 with 16 slots
+set item 0 of deco_11 to 0.351579
+set item 1 of deco_11 to 0.000000
+set item 2 of deco_11 to 0.936158
+set item 3 of deco_11 to 0.000000
+set item 4 of deco_11 to 0.000000
+set item 5 of deco_11 to 1.000000
+set item 6 of deco_11 to 0.000000
+set item 7 of deco_11 to 0.000000
+set item 8 of deco_11 to -0.936158
+set item 9 of deco_11 to 0.000000
+set item 10 of deco_11 to 0.351579
+set item 11 of deco_11 to 0.000000
+set item 12 of deco_11 to 26.438244
+set item 13 of deco_11 to 0.000000
+set item 14 of deco_11 to 32.935365
+set item 15 of deco_11 to 1.000000
+Create an array named deco_12 with 16 slots
+set item 0 of deco_12 to 0.359211
+set item 1 of deco_12 to 0.000000
+set item 2 of deco_12 to 0.933257
+set item 3 of deco_12 to 0.000000
+set item 4 of deco_12 to 0.000000
+set item 5 of deco_12 to 1.000000
+set item 6 of deco_12 to 0.000000
+set item 7 of deco_12 to 0.000000
+set item 8 of deco_12 to -0.933257
+set item 9 of deco_12 to 0.000000
+set item 10 of deco_12 to 0.359211
+set item 11 of deco_12 to 0.000000
+set item 12 of deco_12 to 14.119934
+set item 13 of deco_12 to 0.000000
+set item 14 of deco_12 to 32.354538
+set item 15 of deco_12 to 1.000000
+Create an array named deco_13 with 16 slots
+set item 0 of deco_13 to 0.359211
+set item 1 of deco_13 to 0.000000
+set item 2 of deco_13 to 0.933257
+set item 3 of deco_13 to 0.000000
+set item 4 of deco_13 to 0.000000
+set item 5 of deco_13 to 1.000000
+set item 6 of deco_13 to 0.000000
+set item 7 of deco_13 to 0.000000
+set item 8 of deco_13 to -0.933257
+set item 9 of deco_13 to 0.000000
+set item 10 of deco_13 to 0.359211
+set item 11 of deco_13 to 0.000000
+set item 12 of deco_13 to 15.880066
+set item 13 of deco_13 to 0.000000
+set item 14 of deco_13 to 36.927495
+set item 15 of deco_13 to 1.000000
+Create an array named deco_14 with 16 slots
+set item 0 of deco_14 to 0.374413
+set item 1 of deco_14 to 0.000000
+set item 2 of deco_14 to 0.927262
+set item 3 of deco_14 to 0.000000
+set item 4 of deco_14 to 0.000000
+set item 5 of deco_14 to 1.000000
+set item 6 of deco_14 to 0.000000
+set item 7 of deco_14 to 0.000000
+set item 8 of deco_14 to -0.927262
+set item 9 of deco_14 to 0.000000
+set item 10 of deco_14 to 0.374413
+set item 11 of deco_14 to 0.000000
+set item 12 of deco_14 to 6.613516
+set item 13 of deco_14 to 0.000000
+set item 14 of deco_14 to 35.315913
+set item 15 of deco_14 to 1.000000
+Create an array named deco_15 with 16 slots
+set item 0 of deco_15 to 0.374413
+set item 1 of deco_15 to 0.000000
+set item 2 of deco_15 to 0.927262
+set item 3 of deco_15 to 0.000000
+set item 4 of deco_15 to 0.000000
+set item 5 of deco_15 to 1.000000
+set item 6 of deco_15 to 0.000000
+set item 7 of deco_15 to 0.000000
+set item 8 of deco_15 to -0.927262
+set item 9 of deco_15 to 0.000000
+set item 10 of deco_15 to 0.374413
+set item 11 of deco_15 to 0.000000
+set item 12 of deco_15 to 8.448139
+set item 13 of deco_15 to 0.000000
+set item 14 of deco_15 to 39.859497
+set item 15 of deco_15 to 1.000000
+Create an array named deco_16 with 16 slots
+set item 0 of deco_16 to 0.326365
+set item 1 of deco_16 to 0.000000
+set item 2 of deco_16 to 0.945244
+set item 3 of deco_16 to 0.000000
+set item 4 of deco_16 to 0.000000
+set item 5 of deco_16 to 1.000000
+set item 6 of deco_16 to 0.000000
+set item 7 of deco_16 to 0.000000
+set item 8 of deco_16 to -0.945244
+set item 9 of deco_16 to 0.000000
+set item 10 of deco_16 to 0.326365
+set item 11 of deco_16 to 0.000000
+set item 12 of deco_16 to 2.119296
+set item 13 of deco_16 to 0.000000
+set item 14 of deco_16 to 37.076463
+set item 15 of deco_16 to 1.000000
+Create an array named deco_17 with 16 slots
+set item 0 of deco_17 to 0.326365
+set item 1 of deco_17 to 0.000000
+set item 2 of deco_17 to 0.945244
+set item 3 of deco_17 to 0.000000
+set item 4 of deco_17 to 0.000000
+set item 5 of deco_17 to 1.000000
+set item 6 of deco_17 to 0.000000
+set item 7 of deco_17 to 0.000000
+set item 8 of deco_17 to -0.945244
+set item 9 of deco_17 to 0.000000
+set item 10 of deco_17 to 0.326365
+set item 11 of deco_17 to 0.000000
+set item 12 of deco_17 to 3.718485
+set item 13 of deco_17 to 0.000000
+set item 14 of deco_17 to 41.708157
+set item 15 of deco_17 to 1.000000
+Create an array named deco_18 with 16 slots
+set item 0 of deco_18 to 0.000000
+set item 1 of deco_18 to 0.000000
+set item 2 of deco_18 to 1.000000
+set item 3 of deco_18 to 0.000000
+set item 4 of deco_18 to 0.000000
+set item 5 of deco_18 to 1.000000
+set item 6 of deco_18 to 0.000000
+set item 7 of deco_18 to 0.000000
+set item 8 of deco_18 to -1.000000
+set item 9 of deco_18 to 0.000000
+set item 10 of deco_18 to 0.000000
+set item 11 of deco_18 to 0.000000
+set item 12 of deco_18 to 0.000000
+set item 13 of deco_18 to 0.000000
+set item 14 of deco_18 to 37.550000
+set item 15 of deco_18 to 1.000000
+Create an array named deco_19 with 16 slots
+set item 0 of deco_19 to 0.000000
+set item 1 of deco_19 to 0.000000
+set item 2 of deco_19 to 1.000000
+set item 3 of deco_19 to 0.000000
+set item 4 of deco_19 to 0.000000
+set item 5 of deco_19 to 1.000000
+set item 6 of deco_19 to 0.000000
+set item 7 of deco_19 to 0.000000
+set item 8 of deco_19 to -1.000000
+set item 9 of deco_19 to 0.000000
+set item 10 of deco_19 to 0.000000
+set item 11 of deco_19 to 0.000000
+set item 12 of deco_19 to 0.000000
+set item 13 of deco_19 to 0.000000
+set item 14 of deco_19 to 42.450000
+set item 15 of deco_19 to 1.000000
+Create an array named deco_20 with 16 slots
+set item 0 of deco_20 to -0.326365
+set item 1 of deco_20 to 0.000000
+set item 2 of deco_20 to 0.945244
+set item 3 of deco_20 to 0.000000
+set item 4 of deco_20 to 0.000000
+set item 5 of deco_20 to 1.000000
+set item 6 of deco_20 to 0.000000
+set item 7 of deco_20 to 0.000000
+set item 8 of deco_20 to -0.945244
+set item 9 of deco_20 to 0.000000
+set item 10 of deco_20 to -0.326365
+set item 11 of deco_20 to 0.000000
+set item 12 of deco_20 to -2.119296
+set item 13 of deco_20 to 0.000000
+set item 14 of deco_20 to 37.076463
+set item 15 of deco_20 to 1.000000
+Create an array named deco_21 with 16 slots
+set item 0 of deco_21 to -0.326365
+set item 1 of deco_21 to 0.000000
+set item 2 of deco_21 to 0.945244
+set item 3 of deco_21 to 0.000000
+set item 4 of deco_21 to 0.000000
+set item 5 of deco_21 to 1.000000
+set item 6 of deco_21 to 0.000000
+set item 7 of deco_21 to 0.000000
+set item 8 of deco_21 to -0.945244
+set item 9 of deco_21 to 0.000000
+set item 10 of deco_21 to -0.326365
+set item 11 of deco_21 to 0.000000
+set item 12 of deco_21 to -3.718485
+set item 13 of deco_21 to 0.000000
+set item 14 of deco_21 to 41.708157
+set item 15 of deco_21 to 1.000000
+Create an array named deco_22 with 16 slots
+set item 0 of deco_22 to -0.374413
+set item 1 of deco_22 to 0.000000
+set item 2 of deco_22 to 0.927262
+set item 3 of deco_22 to 0.000000
+set item 4 of deco_22 to 0.000000
+set item 5 of deco_22 to 1.000000
+set item 6 of deco_22 to 0.000000
+set item 7 of deco_22 to 0.000000
+set item 8 of deco_22 to -0.927262
+set item 9 of deco_22 to 0.000000
+set item 10 of deco_22 to -0.374413
+set item 11 of deco_22 to 0.000000
+set item 12 of deco_22 to -6.613516
+set item 13 of deco_22 to 0.000000
+set item 14 of deco_22 to 35.315913
+set item 15 of deco_22 to 1.000000
+Create an array named deco_23 with 16 slots
+set item 0 of deco_23 to -0.374413
+set item 1 of deco_23 to 0.000000
+set item 2 of deco_23 to 0.927262
+set item 3 of deco_23 to 0.000000
+set item 4 of deco_23 to 0.000000
+set item 5 of deco_23 to 1.000000
+set item 6 of deco_23 to 0.000000
+set item 7 of deco_23 to 0.000000
+set item 8 of deco_23 to -0.927262
+set item 9 of deco_23 to 0.000000
+set item 10 of deco_23 to -0.374413
+set item 11 of deco_23 to 0.000000
+set item 12 of deco_23 to -8.448139
+set item 13 of deco_23 to 0.000000
+set item 14 of deco_23 to 39.859497
+set item 15 of deco_23 to 1.000000
+Create an array named deco_24 with 16 slots
+set item 0 of deco_24 to -0.359211
+set item 1 of deco_24 to 0.000000
+set item 2 of deco_24 to 0.933257
+set item 3 of deco_24 to 0.000000
+set item 4 of deco_24 to 0.000000
+set item 5 of deco_24 to 1.000000
+set item 6 of deco_24 to 0.000000
+set item 7 of deco_24 to 0.000000
+set item 8 of deco_24 to -0.933257
+set item 9 of deco_24 to 0.000000
+set item 10 of deco_24 to -0.359211
+set item 11 of deco_24 to 0.000000
+set item 12 of deco_24 to -14.119934
+set item 13 of deco_24 to 0.000000
+set item 14 of deco_24 to 32.354538
+set item 15 of deco_24 to 1.000000
+Create an array named deco_25 with 16 slots
+set item 0 of deco_25 to -0.359211
+set item 1 of deco_25 to 0.000000
+set item 2 of deco_25 to 0.933257
+set item 3 of deco_25 to 0.000000
+set item 4 of deco_25 to 0.000000
+set item 5 of deco_25 to 1.000000
+set item 6 of deco_25 to 0.000000
+set item 7 of deco_25 to 0.000000
+set item 8 of deco_25 to -0.933257
+set item 9 of deco_25 to 0.000000
+set item 10 of deco_25 to -0.359211
+set item 11 of deco_25 to 0.000000
+set item 12 of deco_25 to -15.880066
+set item 13 of deco_25 to 0.000000
+set item 14 of deco_25 to 36.927495
+set item 15 of deco_25 to 1.000000
+Create an array named deco_26 with 16 slots
+set item 0 of deco_26 to -0.351579
+set item 1 of deco_26 to 0.000000
+set item 2 of deco_26 to 0.936158
+set item 3 of deco_26 to 0.000000
+set item 4 of deco_26 to 0.000000
+set item 5 of deco_26 to 1.000000
+set item 6 of deco_26 to 0.000000
+set item 7 of deco_26 to 0.000000
+set item 8 of deco_26 to -0.936158
+set item 9 of deco_26 to 0.000000
+set item 10 of deco_26 to -0.351579
+set item 11 of deco_26 to 0.000000
+set item 12 of deco_26 to -24.715507
+set item 13 of deco_26 to 0.000000
+set item 14 of deco_26 to 28.348190
+set item 15 of deco_26 to 1.000000
+Create an array named deco_27 with 16 slots
+set item 0 of deco_27 to -0.351579
+set item 1 of deco_27 to 0.000000
+set item 2 of deco_27 to 0.936158
+set item 3 of deco_27 to 0.000000
+set item 4 of deco_27 to 0.000000
+set item 5 of deco_27 to 1.000000
+set item 6 of deco_27 to 0.000000
+set item 7 of deco_27 to 0.000000
+set item 8 of deco_27 to -0.936158
+set item 9 of deco_27 to 0.000000
+set item 10 of deco_27 to -0.351579
+set item 11 of deco_27 to 0.000000
+set item 12 of deco_27 to -26.438244
+set item 13 of deco_27 to 0.000000
+set item 14 of deco_27 to 32.935365
+set item 15 of deco_27 to 1.000000
+Create an array named deco_28 with 16 slots
+set item 0 of deco_28 to -0.367525
+set item 1 of deco_28 to 0.000000
+set item 2 of deco_28 to 0.930014
+set item 3 of deco_28 to 0.000000
+set item 4 of deco_28 to 0.000000
+set item 5 of deco_28 to 1.000000
+set item 6 of deco_28 to 0.000000
+set item 7 of deco_28 to 0.000000
+set item 8 of deco_28 to -0.930014
+set item 9 of deco_28 to 0.000000
+set item 10 of deco_28 to -0.367525
+set item 11 of deco_28 to 0.000000
+set item 12 of deco_28 to -37.562231
+set item 13 of deco_28 to 0.000000
+set item 14 of deco_28 to 23.432971
+set item 15 of deco_28 to 1.000000
+Create an array named deco_29 with 16 slots
+set item 0 of deco_29 to -0.367525
+set item 1 of deco_29 to 0.000000
+set item 2 of deco_29 to 0.930014
+set item 3 of deco_29 to 0.000000
+set item 4 of deco_29 to 0.000000
+set item 5 of deco_29 to 1.000000
+set item 6 of deco_29 to 0.000000
+set item 7 of deco_29 to 0.000000
+set item 8 of deco_29 to -0.930014
+set item 9 of deco_29 to 0.000000
+set item 10 of deco_29 to -0.367525
+set item 11 of deco_29 to 0.000000
+set item 12 of deco_29 to -39.363102
+set item 13 of deco_29 to 0.000000
+set item 14 of deco_29 to 27.990038
+set item 15 of deco_29 to 1.000000
+Create an array named deco_30 with 16 slots
+set item 0 of deco_30 to -0.419314
+set item 1 of deco_30 to 0.000000
+set item 2 of deco_30 to 0.907841
+set item 3 of deco_30 to 0.000000
+set item 4 of deco_30 to 0.000000
+set item 5 of deco_30 to 1.000000
+set item 6 of deco_30 to 0.000000
+set item 7 of deco_30 to 0.000000
+set item 8 of deco_30 to -0.907841
+set item 9 of deco_30 to 0.000000
+set item 10 of deco_30 to -0.419314
+set item 11 of deco_30 to 0.000000
+set item 12 of deco_30 to -50.934205
+set item 13 of deco_30 to 0.000000
+set item 14 of deco_30 to 17.775789
+set item 15 of deco_30 to 1.000000
+Create an array named deco_31 with 16 slots
+set item 0 of deco_31 to -0.419314
+set item 1 of deco_31 to 0.000000
+set item 2 of deco_31 to 0.907841
+set item 3 of deco_31 to 0.000000
+set item 4 of deco_31 to 0.000000
+set item 5 of deco_31 to 1.000000
+set item 6 of deco_31 to 0.000000
+set item 7 of deco_31 to 0.000000
+set item 8 of deco_31 to -0.907841
+set item 9 of deco_31 to 0.000000
+set item 10 of deco_31 to -0.419314
+set item 11 of deco_31 to 0.000000
+set item 12 of deco_31 to -52.988843
+set item 13 of deco_31 to 0.000000
+set item 14 of deco_31 to 22.224211
+set item 15 of deco_31 to 1.000000
+Create an array named deco_32 with 16 slots
+set item 0 of deco_32 to -0.534131
+set item 1 of deco_32 to 0.000000
+set item 2 of deco_32 to 0.845402
+set item 3 of deco_32 to 0.000000
+set item 4 of deco_32 to 0.000000
+set item 5 of deco_32 to 1.000000
+set item 6 of deco_32 to 0.000000
+set item 7 of deco_32 to 0.000000
+set item 8 of deco_32 to -0.845402
+set item 9 of deco_32 to 0.000000
+set item 10 of deco_32 to -0.534131
+set item 11 of deco_32 to 0.000000
+set item 12 of deco_32 to -62.572936
+set item 13 of deco_32 to 0.000000
+set item 14 of deco_32 to 11.609572
+set item 15 of deco_32 to 1.000000
+Create an array named deco_33 with 16 slots
+set item 0 of deco_33 to -0.534131
+set item 1 of deco_33 to 0.000000
+set item 2 of deco_33 to 0.845402
+set item 3 of deco_33 to 0.000000
+set item 4 of deco_33 to 0.000000
+set item 5 of deco_33 to 1.000000
+set item 6 of deco_33 to 0.000000
+set item 7 of deco_33 to 0.000000
+set item 8 of deco_33 to -0.845402
+set item 9 of deco_33 to 0.000000
+set item 10 of deco_33 to -0.534131
+set item 11 of deco_33 to 0.000000
+set item 12 of deco_33 to -65.190178
+set item 13 of deco_33 to 0.000000
+set item 14 of deco_33 to 15.752040
+set item 15 of deco_33 to 1.000000
+Create an array named deco_34 with 16 slots
+set item 0 of deco_34 to -0.767340
+set item 1 of deco_34 to 0.000000
+set item 2 of deco_34 to 0.641241
+set item 3 of deco_34 to 0.000000
+set item 4 of deco_34 to 0.000000
+set item 5 of deco_34 to 1.000000
+set item 6 of deco_34 to 0.000000
+set item 7 of deco_34 to 0.000000
+set item 8 of deco_34 to -0.641241
+set item 9 of deco_34 to 0.000000
+set item 10 of deco_34 to -0.767340
+set item 11 of deco_34 to 0.000000
+set item 12 of deco_34 to -70.198864
+set item 13 of deco_34 to 0.000000
+set item 14 of deco_34 to 5.374887
+set item 15 of deco_34 to 1.000000
+Create an array named deco_35 with 16 slots
+set item 0 of deco_35 to -0.767340
+set item 1 of deco_35 to 0.000000
+set item 2 of deco_35 to 0.641241
+set item 3 of deco_35 to 0.000000
+set item 4 of deco_35 to 0.000000
+set item 5 of deco_35 to 1.000000
+set item 6 of deco_35 to 0.000000
+set item 7 of deco_35 to 0.000000
+set item 8 of deco_35 to -0.641241
+set item 9 of deco_35 to 0.000000
+set item 10 of deco_35 to -0.767340
+set item 11 of deco_35 to 0.000000
+set item 12 of deco_35 to -73.958828
+set item 13 of deco_35 to 0.000000
+set item 14 of deco_35 to 8.516968
+set item 15 of deco_35 to 1.000000
+Create an array named deco_36 with 16 slots
+set item 0 of deco_36 to -1.000000
+set item 1 of deco_36 to 0.000000
+set item 2 of deco_36 to 0.000000
+set item 3 of deco_36 to 0.000000
+set item 4 of deco_36 to 0.000000
+set item 5 of deco_36 to 1.000000
+set item 6 of deco_36 to 0.000000
+set item 7 of deco_36 to 0.000000
+set item 8 of deco_36 to -0.000000
+set item 9 of deco_36 to 0.000000
+set item 10 of deco_36 to -1.000000
+set item 11 of deco_36 to 0.000000
+set item 12 of deco_36 to -72.550000
+set item 13 of deco_36 to 0.000000
+set item 14 of deco_36 to 0.000000
+set item 15 of deco_36 to 1.000000
+Create an array named deco_37 with 16 slots
+set item 0 of deco_37 to -1.000000
+set item 1 of deco_37 to 0.000000
+set item 2 of deco_37 to 0.000000
+set item 3 of deco_37 to 0.000000
+set item 4 of deco_37 to 0.000000
+set item 5 of deco_37 to 1.000000
+set item 6 of deco_37 to 0.000000
+set item 7 of deco_37 to 0.000000
+set item 8 of deco_37 to -0.000000
+set item 9 of deco_37 to 0.000000
+set item 10 of deco_37 to -1.000000
+set item 11 of deco_37 to 0.000000
+set item 12 of deco_37 to -77.450000
+set item 13 of deco_37 to 0.000000
+set item 14 of deco_37 to 0.000000
+set item 15 of deco_37 to 1.000000
+Create an array named deco_38 with 16 slots
+set item 0 of deco_38 to -0.767340
+set item 1 of deco_38 to 0.000000
+set item 2 of deco_38 to -0.641241
+set item 3 of deco_38 to 0.000000
+set item 4 of deco_38 to 0.000000
+set item 5 of deco_38 to 1.000000
+set item 6 of deco_38 to 0.000000
+set item 7 of deco_38 to 0.000000
+set item 8 of deco_38 to 0.641241
+set item 9 of deco_38 to 0.000000
+set item 10 of deco_38 to -0.767340
+set item 11 of deco_38 to 0.000000
+set item 12 of deco_38 to -70.198864
+set item 13 of deco_38 to 0.000000
+set item 14 of deco_38 to -5.374887
+set item 15 of deco_38 to 1.000000
+Create an array named deco_39 with 16 slots
+set item 0 of deco_39 to -0.767340
+set item 1 of deco_39 to 0.000000
+set item 2 of deco_39 to -0.641241
+set item 3 of deco_39 to 0.000000
+set item 4 of deco_39 to 0.000000
+set item 5 of deco_39 to 1.000000
+set item 6 of deco_39 to 0.000000
+set item 7 of deco_39 to 0.000000
+set item 8 of deco_39 to 0.641241
+set item 9 of deco_39 to 0.000000
+set item 10 of deco_39 to -0.767340
+set item 11 of deco_39 to 0.000000
+set item 12 of deco_39 to -73.958828
+set item 13 of deco_39 to 0.000000
+set item 14 of deco_39 to -8.516968
+set item 15 of deco_39 to 1.000000
+Create an array named deco_40 with 16 slots
+set item 0 of deco_40 to -0.534131
+set item 1 of deco_40 to 0.000000
+set item 2 of deco_40 to -0.845402
+set item 3 of deco_40 to 0.000000
+set item 4 of deco_40 to 0.000000
+set item 5 of deco_40 to 1.000000
+set item 6 of deco_40 to 0.000000
+set item 7 of deco_40 to 0.000000
+set item 8 of deco_40 to 0.845402
+set item 9 of deco_40 to 0.000000
+set item 10 of deco_40 to -0.534131
+set item 11 of deco_40 to 0.000000
+set item 12 of deco_40 to -62.572936
+set item 13 of deco_40 to 0.000000
+set item 14 of deco_40 to -11.609572
+set item 15 of deco_40 to 1.000000
+Create an array named deco_41 with 16 slots
+set item 0 of deco_41 to -0.534131
+set item 1 of deco_41 to 0.000000
+set item 2 of deco_41 to -0.845402
+set item 3 of deco_41 to 0.000000
+set item 4 of deco_41 to 0.000000
+set item 5 of deco_41 to 1.000000
+set item 6 of deco_41 to 0.000000
+set item 7 of deco_41 to 0.000000
+set item 8 of deco_41 to 0.845402
+set item 9 of deco_41 to 0.000000
+set item 10 of deco_41 to -0.534131
+set item 11 of deco_41 to 0.000000
+set item 12 of deco_41 to -65.190178
+set item 13 of deco_41 to 0.000000
+set item 14 of deco_41 to -15.752040
+set item 15 of deco_41 to 1.000000
+Create an array named deco_42 with 16 slots
+set item 0 of deco_42 to -0.419314
+set item 1 of deco_42 to 0.000000
+set item 2 of deco_42 to -0.907841
+set item 3 of deco_42 to 0.000000
+set item 4 of deco_42 to 0.000000
+set item 5 of deco_42 to 1.000000
+set item 6 of deco_42 to 0.000000
+set item 7 of deco_42 to 0.000000
+set item 8 of deco_42 to 0.907841
+set item 9 of deco_42 to 0.000000
+set item 10 of deco_42 to -0.419314
+set item 11 of deco_42 to 0.000000
+set item 12 of deco_42 to -50.934205
+set item 13 of deco_42 to 0.000000
+set item 14 of deco_42 to -17.775789
+set item 15 of deco_42 to 1.000000
+Create an array named deco_43 with 16 slots
+set item 0 of deco_43 to -0.419314
+set item 1 of deco_43 to 0.000000
+set item 2 of deco_43 to -0.907841
+set item 3 of deco_43 to 0.000000
+set item 4 of deco_43 to 0.000000
+set item 5 of deco_43 to 1.000000
+set item 6 of deco_43 to 0.000000
+set item 7 of deco_43 to 0.000000
+set item 8 of deco_43 to 0.907841
+set item 9 of deco_43 to 0.000000
+set item 10 of deco_43 to -0.419314
+set item 11 of deco_43 to 0.000000
+set item 12 of deco_43 to -52.988843
+set item 13 of deco_43 to 0.000000
+set item 14 of deco_43 to -22.224211
+set item 15 of deco_43 to 1.000000
+Create an array named deco_44 with 16 slots
+set item 0 of deco_44 to -0.367525
+set item 1 of deco_44 to 0.000000
+set item 2 of deco_44 to -0.930014
+set item 3 of deco_44 to 0.000000
+set item 4 of deco_44 to 0.000000
+set item 5 of deco_44 to 1.000000
+set item 6 of deco_44 to 0.000000
+set item 7 of deco_44 to 0.000000
+set item 8 of deco_44 to 0.930014
+set item 9 of deco_44 to 0.000000
+set item 10 of deco_44 to -0.367525
+set item 11 of deco_44 to 0.000000
+set item 12 of deco_44 to -37.562231
+set item 13 of deco_44 to 0.000000
+set item 14 of deco_44 to -23.432971
+set item 15 of deco_44 to 1.000000
+Create an array named deco_45 with 16 slots
+set item 0 of deco_45 to -0.367525
+set item 1 of deco_45 to 0.000000
+set item 2 of deco_45 to -0.930014
+set item 3 of deco_45 to 0.000000
+set item 4 of deco_45 to 0.000000
+set item 5 of deco_45 to 1.000000
+set item 6 of deco_45 to 0.000000
+set item 7 of deco_45 to 0.000000
+set item 8 of deco_45 to 0.930014
+set item 9 of deco_45 to 0.000000
+set item 10 of deco_45 to -0.367525
+set item 11 of deco_45 to 0.000000
+set item 12 of deco_45 to -39.363102
+set item 13 of deco_45 to 0.000000
+set item 14 of deco_45 to -27.990038
+set item 15 of deco_45 to 1.000000
+Create an array named deco_46 with 16 slots
+set item 0 of deco_46 to -0.351579
+set item 1 of deco_46 to 0.000000
+set item 2 of deco_46 to -0.936158
+set item 3 of deco_46 to 0.000000
+set item 4 of deco_46 to 0.000000
+set item 5 of deco_46 to 1.000000
+set item 6 of deco_46 to 0.000000
+set item 7 of deco_46 to 0.000000
+set item 8 of deco_46 to 0.936158
+set item 9 of deco_46 to 0.000000
+set item 10 of deco_46 to -0.351579
+set item 11 of deco_46 to 0.000000
+set item 12 of deco_46 to -24.715507
+set item 13 of deco_46 to 0.000000
+set item 14 of deco_46 to -28.348190
+set item 15 of deco_46 to 1.000000
+Create an array named deco_47 with 16 slots
+set item 0 of deco_47 to -0.351579
+set item 1 of deco_47 to 0.000000
+set item 2 of deco_47 to -0.936158
+set item 3 of deco_47 to 0.000000
+set item 4 of deco_47 to 0.000000
+set item 5 of deco_47 to 1.000000
+set item 6 of deco_47 to 0.000000
+set item 7 of deco_47 to 0.000000
+set item 8 of deco_47 to 0.936158
+set item 9 of deco_47 to 0.000000
+set item 10 of deco_47 to -0.351579
+set item 11 of deco_47 to 0.000000
+set item 12 of deco_47 to -26.438244
+set item 13 of deco_47 to 0.000000
+set item 14 of deco_47 to -32.935365
+set item 15 of deco_47 to 1.000000
+Create an array named deco_48 with 16 slots
+set item 0 of deco_48 to -0.359211
+set item 1 of deco_48 to 0.000000
+set item 2 of deco_48 to -0.933257
+set item 3 of deco_48 to 0.000000
+set item 4 of deco_48 to 0.000000
+set item 5 of deco_48 to 1.000000
+set item 6 of deco_48 to 0.000000
+set item 7 of deco_48 to 0.000000
+set item 8 of deco_48 to 0.933257
+set item 9 of deco_48 to 0.000000
+set item 10 of deco_48 to -0.359211
+set item 11 of deco_48 to 0.000000
+set item 12 of deco_48 to -14.119934
+set item 13 of deco_48 to 0.000000
+set item 14 of deco_48 to -32.354538
+set item 15 of deco_48 to 1.000000
+Create an array named deco_49 with 16 slots
+set item 0 of deco_49 to -0.359211
+set item 1 of deco_49 to 0.000000
+set item 2 of deco_49 to -0.933257
+set item 3 of deco_49 to 0.000000
+set item 4 of deco_49 to 0.000000
+set item 5 of deco_49 to 1.000000
+set item 6 of deco_49 to 0.000000
+set item 7 of deco_49 to 0.000000
+set item 8 of deco_49 to 0.933257
+set item 9 of deco_49 to 0.000000
+set item 10 of deco_49 to -0.359211
+set item 11 of deco_49 to 0.000000
+set item 12 of deco_49 to -15.880066
+set item 13 of deco_49 to 0.000000
+set item 14 of deco_49 to -36.927495
+set item 15 of deco_49 to 1.000000
+Create an array named deco_50 with 16 slots
+set item 0 of deco_50 to -0.374413
+set item 1 of deco_50 to 0.000000
+set item 2 of deco_50 to -0.927262
+set item 3 of deco_50 to 0.000000
+set item 4 of deco_50 to 0.000000
+set item 5 of deco_50 to 1.000000
+set item 6 of deco_50 to 0.000000
+set item 7 of deco_50 to 0.000000
+set item 8 of deco_50 to 0.927262
+set item 9 of deco_50 to 0.000000
+set item 10 of deco_50 to -0.374413
+set item 11 of deco_50 to 0.000000
+set item 12 of deco_50 to -6.613516
+set item 13 of deco_50 to 0.000000
+set item 14 of deco_50 to -35.315913
+set item 15 of deco_50 to 1.000000
+Create an array named deco_51 with 16 slots
+set item 0 of deco_51 to -0.374413
+set item 1 of deco_51 to 0.000000
+set item 2 of deco_51 to -0.927262
+set item 3 of deco_51 to 0.000000
+set item 4 of deco_51 to 0.000000
+set item 5 of deco_51 to 1.000000
+set item 6 of deco_51 to 0.000000
+set item 7 of deco_51 to 0.000000
+set item 8 of deco_51 to 0.927262
+set item 9 of deco_51 to 0.000000
+set item 10 of deco_51 to -0.374413
+set item 11 of deco_51 to 0.000000
+set item 12 of deco_51 to -8.448139
+set item 13 of deco_51 to 0.000000
+set item 14 of deco_51 to -39.859497
+set item 15 of deco_51 to 1.000000
+Create an array named deco_52 with 16 slots
+set item 0 of deco_52 to -0.326365
+set item 1 of deco_52 to 0.000000
+set item 2 of deco_52 to -0.945244
+set item 3 of deco_52 to 0.000000
+set item 4 of deco_52 to 0.000000
+set item 5 of deco_52 to 1.000000
+set item 6 of deco_52 to 0.000000
+set item 7 of deco_52 to 0.000000
+set item 8 of deco_52 to 0.945244
+set item 9 of deco_52 to 0.000000
+set item 10 of deco_52 to -0.326365
+set item 11 of deco_52 to 0.000000
+set item 12 of deco_52 to -2.119296
+set item 13 of deco_52 to 0.000000
+set item 14 of deco_52 to -37.076463
+set item 15 of deco_52 to 1.000000
+Create an array named deco_53 with 16 slots
+set item 0 of deco_53 to -0.326365
+set item 1 of deco_53 to 0.000000
+set item 2 of deco_53 to -0.945244
+set item 3 of deco_53 to 0.000000
+set item 4 of deco_53 to 0.000000
+set item 5 of deco_53 to 1.000000
+set item 6 of deco_53 to 0.000000
+set item 7 of deco_53 to 0.000000
+set item 8 of deco_53 to 0.945244
+set item 9 of deco_53 to 0.000000
+set item 10 of deco_53 to -0.326365
+set item 11 of deco_53 to 0.000000
+set item 12 of deco_53 to -3.718485
+set item 13 of deco_53 to 0.000000
+set item 14 of deco_53 to -41.708157
+set item 15 of deco_53 to 1.000000
+Create an array named deco_54 with 16 slots
+set item 0 of deco_54 to -0.000000
+set item 1 of deco_54 to 0.000000
+set item 2 of deco_54 to -1.000000
+set item 3 of deco_54 to 0.000000
+set item 4 of deco_54 to 0.000000
+set item 5 of deco_54 to 1.000000
+set item 6 of deco_54 to 0.000000
+set item 7 of deco_54 to 0.000000
+set item 8 of deco_54 to 1.000000
+set item 9 of deco_54 to 0.000000
+set item 10 of deco_54 to -0.000000
+set item 11 of deco_54 to 0.000000
+set item 12 of deco_54 to -0.000000
+set item 13 of deco_54 to 0.000000
+set item 14 of deco_54 to -37.550000
+set item 15 of deco_54 to 1.000000
+Create an array named deco_55 with 16 slots
+set item 0 of deco_55 to -0.000000
+set item 1 of deco_55 to 0.000000
+set item 2 of deco_55 to -1.000000
+set item 3 of deco_55 to 0.000000
+set item 4 of deco_55 to 0.000000
+set item 5 of deco_55 to 1.000000
+set item 6 of deco_55 to 0.000000
+set item 7 of deco_55 to 0.000000
+set item 8 of deco_55 to 1.000000
+set item 9 of deco_55 to 0.000000
+set item 10 of deco_55 to -0.000000
+set item 11 of deco_55 to 0.000000
+set item 12 of deco_55 to -0.000000
+set item 13 of deco_55 to 0.000000
+set item 14 of deco_55 to -42.450000
+set item 15 of deco_55 to 1.000000
+Create an array named deco_56 with 16 slots
+set item 0 of deco_56 to 0.326365
+set item 1 of deco_56 to 0.000000
+set item 2 of deco_56 to -0.945244
+set item 3 of deco_56 to 0.000000
+set item 4 of deco_56 to 0.000000
+set item 5 of deco_56 to 1.000000
+set item 6 of deco_56 to 0.000000
+set item 7 of deco_56 to 0.000000
+set item 8 of deco_56 to 0.945244
+set item 9 of deco_56 to 0.000000
+set item 10 of deco_56 to 0.326365
+set item 11 of deco_56 to 0.000000
+set item 12 of deco_56 to 2.119296
+set item 13 of deco_56 to 0.000000
+set item 14 of deco_56 to -37.076463
+set item 15 of deco_56 to 1.000000
+Create an array named deco_57 with 16 slots
+set item 0 of deco_57 to 0.326365
+set item 1 of deco_57 to 0.000000
+set item 2 of deco_57 to -0.945244
+set item 3 of deco_57 to 0.000000
+set item 4 of deco_57 to 0.000000
+set item 5 of deco_57 to 1.000000
+set item 6 of deco_57 to 0.000000
+set item 7 of deco_57 to 0.000000
+set item 8 of deco_57 to 0.945244
+set item 9 of deco_57 to 0.000000
+set item 10 of deco_57 to 0.326365
+set item 11 of deco_57 to 0.000000
+set item 12 of deco_57 to 3.718485
+set item 13 of deco_57 to 0.000000
+set item 14 of deco_57 to -41.708157
+set item 15 of deco_57 to 1.000000
+Create an array named deco_58 with 16 slots
+set item 0 of deco_58 to 0.374413
+set item 1 of deco_58 to 0.000000
+set item 2 of deco_58 to -0.927262
+set item 3 of deco_58 to 0.000000
+set item 4 of deco_58 to 0.000000
+set item 5 of deco_58 to 1.000000
+set item 6 of deco_58 to 0.000000
+set item 7 of deco_58 to 0.000000
+set item 8 of deco_58 to 0.927262
+set item 9 of deco_58 to 0.000000
+set item 10 of deco_58 to 0.374413
+set item 11 of deco_58 to 0.000000
+set item 12 of deco_58 to 6.613516
+set item 13 of deco_58 to 0.000000
+set item 14 of deco_58 to -35.315913
+set item 15 of deco_58 to 1.000000
+Create an array named deco_59 with 16 slots
+set item 0 of deco_59 to 0.374413
+set item 1 of deco_59 to 0.000000
+set item 2 of deco_59 to -0.927262
+set item 3 of deco_59 to 0.000000
+set item 4 of deco_59 to 0.000000
+set item 5 of deco_59 to 1.000000
+set item 6 of deco_59 to 0.000000
+set item 7 of deco_59 to 0.000000
+set item 8 of deco_59 to 0.927262
+set item 9 of deco_59 to 0.000000
+set item 10 of deco_59 to 0.374413
+set item 11 of deco_59 to 0.000000
+set item 12 of deco_59 to 8.448139
+set item 13 of deco_59 to 0.000000
+set item 14 of deco_59 to -39.859497
+set item 15 of deco_59 to 1.000000
+Create an array named deco_60 with 16 slots
+set item 0 of deco_60 to 0.359211
+set item 1 of deco_60 to 0.000000
+set item 2 of deco_60 to -0.933257
+set item 3 of deco_60 to 0.000000
+set item 4 of deco_60 to 0.000000
+set item 5 of deco_60 to 1.000000
+set item 6 of deco_60 to 0.000000
+set item 7 of deco_60 to 0.000000
+set item 8 of deco_60 to 0.933257
+set item 9 of deco_60 to 0.000000
+set item 10 of deco_60 to 0.359211
+set item 11 of deco_60 to 0.000000
+set item 12 of deco_60 to 14.119934
+set item 13 of deco_60 to 0.000000
+set item 14 of deco_60 to -32.354538
+set item 15 of deco_60 to 1.000000
+Create an array named deco_61 with 16 slots
+set item 0 of deco_61 to 0.359211
+set item 1 of deco_61 to 0.000000
+set item 2 of deco_61 to -0.933257
+set item 3 of deco_61 to 0.000000
+set item 4 of deco_61 to 0.000000
+set item 5 of deco_61 to 1.000000
+set item 6 of deco_61 to 0.000000
+set item 7 of deco_61 to 0.000000
+set item 8 of deco_61 to 0.933257
+set item 9 of deco_61 to 0.000000
+set item 10 of deco_61 to 0.359211
+set item 11 of deco_61 to 0.000000
+set item 12 of deco_61 to 15.880066
+set item 13 of deco_61 to 0.000000
+set item 14 of deco_61 to -36.927495
+set item 15 of deco_61 to 1.000000
+Create an array named deco_62 with 16 slots
+set item 0 of deco_62 to 0.351579
+set item 1 of deco_62 to 0.000000
+set item 2 of deco_62 to -0.936158
+set item 3 of deco_62 to 0.000000
+set item 4 of deco_62 to 0.000000
+set item 5 of deco_62 to 1.000000
+set item 6 of deco_62 to 0.000000
+set item 7 of deco_62 to 0.000000
+set item 8 of deco_62 to 0.936158
+set item 9 of deco_62 to 0.000000
+set item 10 of deco_62 to 0.351579
+set item 11 of deco_62 to 0.000000
+set item 12 of deco_62 to 24.715507
+set item 13 of deco_62 to 0.000000
+set item 14 of deco_62 to -28.348190
+set item 15 of deco_62 to 1.000000
+Create an array named deco_63 with 16 slots
+set item 0 of deco_63 to 0.351579
+set item 1 of deco_63 to 0.000000
+set item 2 of deco_63 to -0.936158
+set item 3 of deco_63 to 0.000000
+set item 4 of deco_63 to 0.000000
+set item 5 of deco_63 to 1.000000
+set item 6 of deco_63 to 0.000000
+set item 7 of deco_63 to 0.000000
+set item 8 of deco_63 to 0.936158
+set item 9 of deco_63 to 0.000000
+set item 10 of deco_63 to 0.351579
+set item 11 of deco_63 to 0.000000
+set item 12 of deco_63 to 26.438244
+set item 13 of deco_63 to 0.000000
+set item 14 of deco_63 to -32.935365
+set item 15 of deco_63 to 1.000000
+Create an array named deco_64 with 16 slots
+set item 0 of deco_64 to 0.367525
+set item 1 of deco_64 to 0.000000
+set item 2 of deco_64 to -0.930014
+set item 3 of deco_64 to 0.000000
+set item 4 of deco_64 to 0.000000
+set item 5 of deco_64 to 1.000000
+set item 6 of deco_64 to 0.000000
+set item 7 of deco_64 to 0.000000
+set item 8 of deco_64 to 0.930014
+set item 9 of deco_64 to 0.000000
+set item 10 of deco_64 to 0.367525
+set item 11 of deco_64 to 0.000000
+set item 12 of deco_64 to 37.562231
+set item 13 of deco_64 to 0.000000
+set item 14 of deco_64 to -23.432971
+set item 15 of deco_64 to 1.000000
+Create an array named deco_65 with 16 slots
+set item 0 of deco_65 to 0.367525
+set item 1 of deco_65 to 0.000000
+set item 2 of deco_65 to -0.930014
+set item 3 of deco_65 to 0.000000
+set item 4 of deco_65 to 0.000000
+set item 5 of deco_65 to 1.000000
+set item 6 of deco_65 to 0.000000
+set item 7 of deco_65 to 0.000000
+set item 8 of deco_65 to 0.930014
+set item 9 of deco_65 to 0.000000
+set item 10 of deco_65 to 0.367525
+set item 11 of deco_65 to 0.000000
+set item 12 of deco_65 to 39.363102
+set item 13 of deco_65 to 0.000000
+set item 14 of deco_65 to -27.990038
+set item 15 of deco_65 to 1.000000
+Create an array named deco_66 with 16 slots
+set item 0 of deco_66 to 0.419314
+set item 1 of deco_66 to 0.000000
+set item 2 of deco_66 to -0.907841
+set item 3 of deco_66 to 0.000000
+set item 4 of deco_66 to 0.000000
+set item 5 of deco_66 to 1.000000
+set item 6 of deco_66 to 0.000000
+set item 7 of deco_66 to 0.000000
+set item 8 of deco_66 to 0.907841
+set item 9 of deco_66 to 0.000000
+set item 10 of deco_66 to 0.419314
+set item 11 of deco_66 to 0.000000
+set item 12 of deco_66 to 50.934205
+set item 13 of deco_66 to 0.000000
+set item 14 of deco_66 to -17.775789
+set item 15 of deco_66 to 1.000000
+Create an array named deco_67 with 16 slots
+set item 0 of deco_67 to 0.419314
+set item 1 of deco_67 to 0.000000
+set item 2 of deco_67 to -0.907841
+set item 3 of deco_67 to 0.000000
+set item 4 of deco_67 to 0.000000
+set item 5 of deco_67 to 1.000000
+set item 6 of deco_67 to 0.000000
+set item 7 of deco_67 to 0.000000
+set item 8 of deco_67 to 0.907841
+set item 9 of deco_67 to 0.000000
+set item 10 of deco_67 to 0.419314
+set item 11 of deco_67 to 0.000000
+set item 12 of deco_67 to 52.988843
+set item 13 of deco_67 to 0.000000
+set item 14 of deco_67 to -22.224211
+set item 15 of deco_67 to 1.000000
+Create an array named deco_68 with 16 slots
+set item 0 of deco_68 to 0.534131
+set item 1 of deco_68 to 0.000000
+set item 2 of deco_68 to -0.845402
+set item 3 of deco_68 to 0.000000
+set item 4 of deco_68 to 0.000000
+set item 5 of deco_68 to 1.000000
+set item 6 of deco_68 to 0.000000
+set item 7 of deco_68 to 0.000000
+set item 8 of deco_68 to 0.845402
+set item 9 of deco_68 to 0.000000
+set item 10 of deco_68 to 0.534131
+set item 11 of deco_68 to 0.000000
+set item 12 of deco_68 to 62.572936
+set item 13 of deco_68 to 0.000000
+set item 14 of deco_68 to -11.609572
+set item 15 of deco_68 to 1.000000
+Create an array named deco_69 with 16 slots
+set item 0 of deco_69 to 0.534131
+set item 1 of deco_69 to 0.000000
+set item 2 of deco_69 to -0.845402
+set item 3 of deco_69 to 0.000000
+set item 4 of deco_69 to 0.000000
+set item 5 of deco_69 to 1.000000
+set item 6 of deco_69 to 0.000000
+set item 7 of deco_69 to 0.000000
+set item 8 of deco_69 to 0.845402
+set item 9 of deco_69 to 0.000000
+set item 10 of deco_69 to 0.534131
+set item 11 of deco_69 to 0.000000
+set item 12 of deco_69 to 65.190178
+set item 13 of deco_69 to 0.000000
+set item 14 of deco_69 to -15.752040
+set item 15 of deco_69 to 1.000000
+Create an array named deco_70 with 16 slots
+set item 0 of deco_70 to 0.767340
+set item 1 of deco_70 to 0.000000
+set item 2 of deco_70 to -0.641241
+set item 3 of deco_70 to 0.000000
+set item 4 of deco_70 to 0.000000
+set item 5 of deco_70 to 1.000000
+set item 6 of deco_70 to 0.000000
+set item 7 of deco_70 to 0.000000
+set item 8 of deco_70 to 0.641241
+set item 9 of deco_70 to 0.000000
+set item 10 of deco_70 to 0.767340
+set item 11 of deco_70 to 0.000000
+set item 12 of deco_70 to 70.198864
+set item 13 of deco_70 to 0.000000
+set item 14 of deco_70 to -5.374887
+set item 15 of deco_70 to 1.000000
+Create an array named deco_71 with 16 slots
+set item 0 of deco_71 to 0.767340
+set item 1 of deco_71 to 0.000000
+set item 2 of deco_71 to -0.641241
+set item 3 of deco_71 to 0.000000
+set item 4 of deco_71 to 0.000000
+set item 5 of deco_71 to 1.000000
+set item 6 of deco_71 to 0.000000
+set item 7 of deco_71 to 0.000000
+set item 8 of deco_71 to 0.641241
+set item 9 of deco_71 to 0.000000
+set item 10 of deco_71 to 0.767340
+set item 11 of deco_71 to 0.000000
+set item 12 of deco_71 to 73.958828
+set item 13 of deco_71 to 0.000000
+set item 14 of deco_71 to -8.516968
+set item 15 of deco_71 to 1.000000
+Create an array named deco_72 with 16 slots
+set item 0 of deco_72 to 0.777308
+set item 1 of deco_72 to 0.000000
+set item 2 of deco_72 to 0.189190
+set item 3 of deco_72 to 0.000000
+set item 4 of deco_72 to 0.000000
+set item 5 of deco_72 to 0.800000
+set item 6 of deco_72 to 0.000000
+set item 7 of deco_72 to 0.000000
+set item 8 of deco_72 to -0.189190
+set item 9 of deco_72 to 0.000000
+set item 10 of deco_72 to 0.777308
+set item 11 of deco_72 to 0.000000
+set item 12 of deco_72 to 69.412591
+set item 13 of deco_72 to 0.000000
+set item 14 of deco_72 to 0.698488
+set item 15 of deco_72 to 1.000000
+Create an array named deco_73 with 16 slots
+set item 0 of deco_73 to 0.369600
+set item 1 of deco_73 to 0.000000
+set item 2 of deco_73 to 0.709504
+set item 3 of deco_73 to 0.000000
+set item 4 of deco_73 to 0.000000
+set item 5 of deco_73 to 0.800000
+set item 6 of deco_73 to 0.000000
+set item 7 of deco_73 to 0.000000
+set item 8 of deco_73 to -0.709504
+set item 9 of deco_73 to 0.000000
+set item 10 of deco_73 to 0.369600
+set item 11 of deco_73 to 0.000000
+set item 12 of deco_73 to 55.279779
+set item 13 of deco_73 to 0.000000
+set item 14 of deco_73 to 12.257355
+set item 15 of deco_73 to 1.000000
+Create an array named deco_74 with 16 slots
+set item 0 of deco_74 to 0.282141
+set item 1 of deco_74 to 0.000000
+set item 2 of deco_74 to 0.748596
+set item 3 of deco_74 to 0.000000
+set item 4 of deco_74 to 0.000000
+set item 5 of deco_74 to 0.800000
+set item 6 of deco_74 to 0.000000
+set item 7 of deco_74 to 0.000000
+set item 8 of deco_74 to -0.748596
+set item 9 of deco_74 to 0.000000
+set item 10 of deco_74 to 0.282141
+set item 11 of deco_74 to 0.000000
+set item 12 of deco_74 to 26.240696
+set item 13 of deco_74 to 0.000000
+set item 14 of deco_74 to 24.515949
+set item 15 of deco_74 to 1.000000
+Create an array named deco_75 with 16 slots
+set item 0 of deco_75 to 0.299665
+set item 1 of deco_75 to 0.000000
+set item 2 of deco_75 to 0.741755
+set item 3 of deco_75 to 0.000000
+set item 4 of deco_75 to 0.000000
+set item 5 of deco_75 to 0.800000
+set item 6 of deco_75 to 0.000000
+set item 7 of deco_75 to 0.000000
+set item 8 of deco_75 to -0.741755
+set item 9 of deco_75 to 0.000000
+set item 10 of deco_75 to 0.299665
+set item 11 of deco_75 to 0.000000
+set item 12 of deco_75 to 5.256865
+set item 13 of deco_75 to 0.000000
+set item 14 of deco_75 to 32.574476
+set item 15 of deco_75 to 1.000000
+Create an array named deco_76 with 16 slots
+set item 0 of deco_76 to -0.102790
+set item 1 of deco_76 to 0.000000
+set item 2 of deco_76 to 0.793369
+set item 3 of deco_76 to 0.000000
+set item 4 of deco_76 to 0.000000
+set item 5 of deco_76 to 0.800000
+set item 6 of deco_76 to 0.000000
+set item 7 of deco_76 to 0.000000
+set item 8 of deco_76 to -0.793369
+set item 9 of deco_76 to 0.000000
+set item 10 of deco_76 to -0.102790
+set item 11 of deco_76 to 0.000000
+set item 12 of deco_76 to -0.050499
+set item 13 of deco_76 to 0.000000
+set item 14 of deco_76 to 34.495599
+set item 15 of deco_76 to 1.000000
+Create an array named deco_77 with 16 slots
+set item 0 of deco_77 to -0.293779
+set item 1 of deco_77 to 0.000000
+set item 2 of deco_77 to 0.744106
+set item 3 of deco_77 to 0.000000
+set item 4 of deco_77 to 0.000000
+set item 5 of deco_77 to 0.800000
+set item 6 of deco_77 to 0.000000
+set item 7 of deco_77 to 0.000000
+set item 8 of deco_77 to -0.744106
+set item 9 of deco_77 to 0.000000
+set item 10 of deco_77 to -0.293779
+set item 11 of deco_77 to 0.000000
+set item 12 of deco_77 to -9.122672
+set item 13 of deco_77 to 0.000000
+set item 14 of deco_77 to 31.028219
+set item 15 of deco_77 to 1.000000
+Create an array named deco_78 with 16 slots
+set item 0 of deco_78 to -0.289313
+set item 1 of deco_78 to 0.000000
+set item 2 of deco_78 to 0.745854
+set item 3 of deco_78 to 0.000000
+set item 4 of deco_78 to 0.000000
+set item 5 of deco_78 to 0.800000
+set item 6 of deco_78 to 0.000000
+set item 7 of deco_78 to 0.000000
+set item 8 of deco_78 to -0.745854
+set item 9 of deco_78 to 0.000000
+set item 10 of deco_78 to -0.289313
+set item 11 of deco_78 to 0.000000
+set item 12 of deco_78 to -33.602324
+set item 13 of deco_78 to 0.000000
+set item 14 of deco_78 to 21.707554
+set item 15 of deco_78 to 1.000000
+Create an array named deco_79 with 16 slots
+set item 0 of deco_79 to -0.432126
+set item 1 of deco_79 to 0.000000
+set item 2 of deco_79 to 0.673251
+set item 3 of deco_79 to 0.000000
+set item 4 of deco_79 to 0.000000
+set item 5 of deco_79 to 0.800000
+set item 6 of deco_79 to 0.000000
+set item 7 of deco_79 to 0.000000
+set item 8 of deco_79 to -0.673251
+set item 9 of deco_79 to 0.000000
+set item 10 of deco_79 to -0.432126
+set item 11 of deco_79 to 0.000000
+set item 12 of deco_79 to -61.286941
+set item 13 of deco_79 to 0.000000
+set item 14 of deco_79 to 8.812615
+set item 15 of deco_79 to 1.000000
+Create an array named deco_80 with 16 slots
+set item 0 of deco_80 to -0.777308
+set item 1 of deco_80 to 0.000000
+set item 2 of deco_80 to -0.189190
+set item 3 of deco_80 to 0.000000
+set item 4 of deco_80 to 0.000000
+set item 5 of deco_80 to 0.800000
+set item 6 of deco_80 to 0.000000
+set item 7 of deco_80 to 0.000000
+set item 8 of deco_80 to 0.189190
+set item 9 of deco_80 to 0.000000
+set item 10 of deco_80 to -0.777308
+set item 11 of deco_80 to 0.000000
+set item 12 of deco_80 to -69.412591
+set item 13 of deco_80 to 0.000000
+set item 14 of deco_80 to -0.698488
+set item 15 of deco_80 to 1.000000
+Create an array named deco_81 with 16 slots
+set item 0 of deco_81 to -0.369600
+set item 1 of deco_81 to 0.000000
+set item 2 of deco_81 to -0.709504
+set item 3 of deco_81 to 0.000000
+set item 4 of deco_81 to 0.000000
+set item 5 of deco_81 to 0.800000
+set item 6 of deco_81 to 0.000000
+set item 7 of deco_81 to 0.000000
+set item 8 of deco_81 to 0.709504
+set item 9 of deco_81 to 0.000000
+set item 10 of deco_81 to -0.369600
+set item 11 of deco_81 to 0.000000
+set item 12 of deco_81 to -55.279779
+set item 13 of deco_81 to 0.000000
+set item 14 of deco_81 to -12.257355
+set item 15 of deco_81 to 1.000000
+Create an array named deco_82 with 16 slots
+set item 0 of deco_82 to -0.282141
+set item 1 of deco_82 to 0.000000
+set item 2 of deco_82 to -0.748596
+set item 3 of deco_82 to 0.000000
+set item 4 of deco_82 to 0.000000
+set item 5 of deco_82 to 0.800000
+set item 6 of deco_82 to 0.000000
+set item 7 of deco_82 to 0.000000
+set item 8 of deco_82 to 0.748596
+set item 9 of deco_82 to 0.000000
+set item 10 of deco_82 to -0.282141
+set item 11 of deco_82 to 0.000000
+set item 12 of deco_82 to -26.240696
+set item 13 of deco_82 to 0.000000
+set item 14 of deco_82 to -24.515949
+set item 15 of deco_82 to 1.000000
+Create an array named deco_83 with 16 slots
+set item 0 of deco_83 to -0.299665
+set item 1 of deco_83 to 0.000000
+set item 2 of deco_83 to -0.741755
+set item 3 of deco_83 to 0.000000
+set item 4 of deco_83 to 0.000000
+set item 5 of deco_83 to 0.800000
+set item 6 of deco_83 to 0.000000
+set item 7 of deco_83 to 0.000000
+set item 8 of deco_83 to 0.741755
+set item 9 of deco_83 to 0.000000
+set item 10 of deco_83 to -0.299665
+set item 11 of deco_83 to 0.000000
+set item 12 of deco_83 to -5.256865
+set item 13 of deco_83 to 0.000000
+set item 14 of deco_83 to -32.574476
+set item 15 of deco_83 to 1.000000
+Create an array named deco_84 with 16 slots
+set item 0 of deco_84 to 0.102790
+set item 1 of deco_84 to 0.000000
+set item 2 of deco_84 to -0.793369
+set item 3 of deco_84 to 0.000000
+set item 4 of deco_84 to 0.000000
+set item 5 of deco_84 to 0.800000
+set item 6 of deco_84 to 0.000000
+set item 7 of deco_84 to 0.000000
+set item 8 of deco_84 to 0.793369
+set item 9 of deco_84 to 0.000000
+set item 10 of deco_84 to 0.102790
+set item 11 of deco_84 to 0.000000
+set item 12 of deco_84 to 0.050499
+set item 13 of deco_84 to 0.000000
+set item 14 of deco_84 to -34.495599
+set item 15 of deco_84 to 1.000000
+Create an array named deco_85 with 16 slots
+set item 0 of deco_85 to 0.293779
+set item 1 of deco_85 to 0.000000
+set item 2 of deco_85 to -0.744106
+set item 3 of deco_85 to 0.000000
+set item 4 of deco_85 to 0.000000
+set item 5 of deco_85 to 0.800000
+set item 6 of deco_85 to 0.000000
+set item 7 of deco_85 to 0.000000
+set item 8 of deco_85 to 0.744106
+set item 9 of deco_85 to 0.000000
+set item 10 of deco_85 to 0.293779
+set item 11 of deco_85 to 0.000000
+set item 12 of deco_85 to 9.122672
+set item 13 of deco_85 to 0.000000
+set item 14 of deco_85 to -31.028219
+set item 15 of deco_85 to 1.000000
+Create an array named deco_86 with 16 slots
+set item 0 of deco_86 to 0.289313
+set item 1 of deco_86 to 0.000000
+set item 2 of deco_86 to -0.745854
+set item 3 of deco_86 to 0.000000
+set item 4 of deco_86 to 0.000000
+set item 5 of deco_86 to 0.800000
+set item 6 of deco_86 to 0.000000
+set item 7 of deco_86 to 0.000000
+set item 8 of deco_86 to 0.745854
+set item 9 of deco_86 to 0.000000
+set item 10 of deco_86 to 0.289313
+set item 11 of deco_86 to 0.000000
+set item 12 of deco_86 to 33.602324
+set item 13 of deco_86 to 0.000000
+set item 14 of deco_86 to -21.707554
+set item 15 of deco_86 to 1.000000
+Create an array named deco_87 with 16 slots
+set item 0 of deco_87 to 0.432126
+set item 1 of deco_87 to 0.000000
+set item 2 of deco_87 to -0.673251
+set item 3 of deco_87 to 0.000000
+set item 4 of deco_87 to 0.000000
+set item 5 of deco_87 to 0.800000
+set item 6 of deco_87 to 0.000000
+set item 7 of deco_87 to 0.000000
+set item 8 of deco_87 to 0.673251
+set item 9 of deco_87 to 0.000000
+set item 10 of deco_87 to 0.432126
+set item 11 of deco_87 to 0.000000
+set item 12 of deco_87 to 61.286941
+set item 13 of deco_87 to 0.000000
+set item 14 of deco_87 to -8.812615
+set item 15 of deco_87 to 1.000000
+Create an array named deco_88 with 16 slots
+set item 0 of deco_88 to 0.706146
+set item 1 of deco_88 to 0.000000
+set item 2 of deco_88 to 0.375976
+set item 3 of deco_88 to 0.000000
+set item 4 of deco_88 to 0.000000
+set item 5 of deco_88 to 0.800000
+set item 6 of deco_88 to 0.000000
+set item 7 of deco_88 to 0.000000
+set item 8 of deco_88 to -0.375976
+set item 9 of deco_88 to 0.000000
+set item 10 of deco_88 to 0.706146
+set item 11 of deco_88 to 0.000000
+set item 12 of deco_88 to 66.766542
+set item 13 of deco_88 to 0.000000
+set item 14 of deco_88 to 0.631372
+set item 15 of deco_88 to 1.000000
+Create an array named deco_89 with 16 slots
+set item 0 of deco_89 to 0.305242
+set item 1 of deco_89 to 0.000000
+set item 2 of deco_89 to 0.739478
+set item 3 of deco_89 to 0.000000
+set item 4 of deco_89 to 0.000000
+set item 5 of deco_89 to 0.800000
+set item 6 of deco_89 to 0.000000
+set item 7 of deco_89 to 0.000000
+set item 8 of deco_89 to -0.739478
+set item 9 of deco_89 to 0.000000
+set item 10 of deco_89 to 0.305242
+set item 11 of deco_89 to 0.000000
+set item 12 of deco_89 to 46.545904
+set item 13 of deco_89 to 0.000000
+set item 14 of deco_89 to 31.076729
+set item 15 of deco_89 to 1.000000
+Create an array named deco_90 with 16 slots
+set item 0 of deco_90 to 0.296044
+set item 1 of deco_90 to 0.000000
+set item 2 of deco_90 to 0.743208
+set item 3 of deco_90 to 0.000000
+set item 4 of deco_90 to 0.000000
+set item 5 of deco_90 to 0.800000
+set item 6 of deco_90 to 0.000000
+set item 7 of deco_90 to 0.000000
+set item 8 of deco_90 to -0.743208
+set item 9 of deco_90 to 0.000000
+set item 10 of deco_90 to 0.296044
+set item 11 of deco_90 to 0.000000
+set item 12 of deco_90 to 6.963356
+set item 13 of deco_90 to 0.000000
+set item 14 of deco_90 to 29.195138
+set item 15 of deco_90 to 1.000000
+Create an array named deco_91 with 16 slots
+set item 0 of deco_91 to -0.199355
+set item 1 of deco_91 to 0.000000
+set item 2 of deco_91 to 0.774763
+set item 3 of deco_91 to 0.000000
+set item 4 of deco_91 to 0.000000
+set item 5 of deco_91 to 0.800000
+set item 6 of deco_91 to 0.000000
+set item 7 of deco_91 to 0.000000
+set item 8 of deco_91 to -0.774763
+set item 9 of deco_91 to 0.000000
+set item 10 of deco_91 to -0.199355
+set item 11 of deco_91 to 0.000000
+set item 12 of deco_91 to -3.719603
+set item 13 of deco_91 to 0.000000
+set item 14 of deco_91 to 47.505873
+set item 15 of deco_91 to 1.000000
+Create an array named deco_92 with 16 slots
+set item 0 of deco_92 to -0.281743
+set item 1 of deco_92 to 0.000000
+set item 2 of deco_92 to 0.748746
+set item 3 of deco_92 to 0.000000
+set item 4 of deco_92 to 0.000000
+set item 5 of deco_92 to 0.800000
+set item 6 of deco_92 to 0.000000
+set item 7 of deco_92 to 0.000000
+set item 8 of deco_92 to -0.748746
+set item 9 of deco_92 to 0.000000
+set item 10 of deco_92 to -0.281743
+set item 11 of deco_92 to 0.000000
+set item 12 of deco_92 to -18.514869
+set item 13 of deco_92 to 0.000000
+set item 14 of deco_92 to 24.748620
+set item 15 of deco_92 to 1.000000
+Create an array named deco_93 with 16 slots
+set item 0 of deco_93 to -0.385129
+set item 1 of deco_93 to 0.000000
+set item 2 of deco_93 to 0.701196
+set item 3 of deco_93 to 0.000000
+set item 4 of deco_93 to 0.000000
+set item 5 of deco_93 to 0.800000
+set item 6 of deco_93 to 0.000000
+set item 7 of deco_93 to 0.000000
+set item 8 of deco_93 to -0.701196
+set item 9 of deco_93 to 0.000000
+set item 10 of deco_93 to -0.385129
+set item 11 of deco_93 to 0.000000
+set item 12 of deco_93 to -63.652759
+set item 13 of deco_93 to 0.000000
+set item 14 of deco_93 to 23.088248
+set item 15 of deco_93 to 1.000000
+Create an array named deco_94 with 16 slots
+set item 0 of deco_94 to -0.706146
+set item 1 of deco_94 to 0.000000
+set item 2 of deco_94 to -0.375976
+set item 3 of deco_94 to 0.000000
+set item 4 of deco_94 to 0.000000
+set item 5 of deco_94 to 0.800000
+set item 6 of deco_94 to 0.000000
+set item 7 of deco_94 to 0.000000
+set item 8 of deco_94 to 0.375976
+set item 9 of deco_94 to 0.000000
+set item 10 of deco_94 to -0.706146
+set item 11 of deco_94 to 0.000000
+set item 12 of deco_94 to -66.766542
+set item 13 of deco_94 to 0.000000
+set item 14 of deco_94 to -0.631372
+set item 15 of deco_94 to 1.000000
+Create an array named deco_95 with 16 slots
+set item 0 of deco_95 to -0.305242
+set item 1 of deco_95 to 0.000000
+set item 2 of deco_95 to -0.739478
+set item 3 of deco_95 to 0.000000
+set item 4 of deco_95 to 0.000000
+set item 5 of deco_95 to 0.800000
+set item 6 of deco_95 to 0.000000
+set item 7 of deco_95 to 0.000000
+set item 8 of deco_95 to 0.739478
+set item 9 of deco_95 to 0.000000
+set item 10 of deco_95 to -0.305242
+set item 11 of deco_95 to 0.000000
+set item 12 of deco_95 to -46.545904
+set item 13 of deco_95 to 0.000000
+set item 14 of deco_95 to -31.076729
+set item 15 of deco_95 to 1.000000
+Create an array named deco_96 with 16 slots
+set item 0 of deco_96 to -0.296044
+set item 1 of deco_96 to 0.000000
+set item 2 of deco_96 to -0.743208
+set item 3 of deco_96 to 0.000000
+set item 4 of deco_96 to 0.000000
+set item 5 of deco_96 to 0.800000
+set item 6 of deco_96 to 0.000000
+set item 7 of deco_96 to 0.000000
+set item 8 of deco_96 to 0.743208
+set item 9 of deco_96 to 0.000000
+set item 10 of deco_96 to -0.296044
+set item 11 of deco_96 to 0.000000
+set item 12 of deco_96 to -6.963356
+set item 13 of deco_96 to 0.000000
+set item 14 of deco_96 to -29.195138
+set item 15 of deco_96 to 1.000000
+Create an array named deco_97 with 16 slots
+set item 0 of deco_97 to 0.199355
+set item 1 of deco_97 to 0.000000
+set item 2 of deco_97 to -0.774763
+set item 3 of deco_97 to 0.000000
+set item 4 of deco_97 to 0.000000
+set item 5 of deco_97 to 0.800000
+set item 6 of deco_97 to 0.000000
+set item 7 of deco_97 to 0.000000
+set item 8 of deco_97 to 0.774763
+set item 9 of deco_97 to 0.000000
+set item 10 of deco_97 to 0.199355
+set item 11 of deco_97 to 0.000000
+set item 12 of deco_97 to 3.719603
+set item 13 of deco_97 to 0.000000
+set item 14 of deco_97 to -47.505873
+set item 15 of deco_97 to 1.000000
+Create an array named deco_98 with 16 slots
+set item 0 of deco_98 to 0.281743
+set item 1 of deco_98 to 0.000000
+set item 2 of deco_98 to -0.748746
+set item 3 of deco_98 to 0.000000
+set item 4 of deco_98 to 0.000000
+set item 5 of deco_98 to 0.800000
+set item 6 of deco_98 to 0.000000
+set item 7 of deco_98 to 0.000000
+set item 8 of deco_98 to 0.748746
+set item 9 of deco_98 to 0.000000
+set item 10 of deco_98 to 0.281743
+set item 11 of deco_98 to 0.000000
+set item 12 of deco_98 to 18.514869
+set item 13 of deco_98 to 0.000000
+set item 14 of deco_98 to -24.748620
+set item 15 of deco_98 to 1.000000
+Create an array named deco_99 with 16 slots
+set item 0 of deco_99 to 0.385129
+set item 1 of deco_99 to 0.000000
+set item 2 of deco_99 to -0.701196
+set item 3 of deco_99 to 0.000000
+set item 4 of deco_99 to 0.000000
+set item 5 of deco_99 to 0.800000
+set item 6 of deco_99 to 0.000000
+set item 7 of deco_99 to 0.000000
+set item 8 of deco_99 to 0.701196
+set item 9 of deco_99 to 0.000000
+set item 10 of deco_99 to 0.385129
+set item 11 of deco_99 to 0.000000
+set item 12 of deco_99 to 63.652759
+set item 13 of deco_99 to 0.000000
+set item 14 of deco_99 to -23.088248
+set item 15 of deco_99 to 1.000000
+Create an array named deco_100 with 16 slots
+set item 0 of deco_100 to 0.869041
+set item 1 of deco_100 to 0.000000
+set item 2 of deco_100 to 0.827507
+set item 3 of deco_100 to 0.000000
+set item 4 of deco_100 to 0.000000
+set item 5 of deco_100 to 1.200000
+set item 6 of deco_100 to 0.000000
+set item 7 of deco_100 to 0.000000
+set item 8 of deco_100 to -0.827507
+set item 9 of deco_100 to 0.000000
+set item 10 of deco_100 to 0.869041
+set item 11 of deco_100 to 0.000000
+set item 12 of deco_100 to 74.515352
+set item 13 of deco_100 to 0.000000
+set item 14 of deco_100 to 11.118884
+set item 15 of deco_100 to 1.000000
+Create an array named deco_101 with 16 slots
+set item 0 of deco_101 to 0.471989
+set item 1 of deco_101 to 0.000000
+set item 2 of deco_101 to 1.103280
+set item 3 of deco_101 to 0.000000
+set item 4 of deco_101 to 0.000000
+set item 5 of deco_101 to 1.200000
+set item 6 of deco_101 to 0.000000
+set item 7 of deco_101 to 0.000000
+set item 8 of deco_101 to -1.103280
+set item 9 of deco_101 to 0.000000
+set item 10 of deco_101 to 0.471989
+set item 11 of deco_101 to 0.000000
+set item 12 of deco_101 to 44.869578
+set item 13 of deco_101 to 0.000000
+set item 14 of deco_101 to 18.114831
+set item 15 of deco_101 to 1.000000
+Create an array named deco_102 with 16 slots
+set item 0 of deco_102 to 0.425344
+set item 1 of deco_102 to 0.000000
+set item 2 of deco_102 to 1.122089
+set item 3 of deco_102 to 0.000000
+set item 4 of deco_102 to 0.000000
+set item 5 of deco_102 to 1.200000
+set item 6 of deco_102 to 0.000000
+set item 7 of deco_102 to 0.000000
+set item 8 of deco_102 to -1.122089
+set item 9 of deco_102 to 0.000000
+set item 10 of deco_102 to 0.425344
+set item 11 of deco_102 to 0.000000
+set item 12 of deco_102 to 20.039418
+set item 13 of deco_102 to 0.000000
+set item 14 of deco_102 to 37.641025
+set item 15 of deco_102 to 1.000000
+Create an array named deco_103 with 16 slots
+set item 0 of deco_103 to 0.407769
+set item 1 of deco_103 to 0.000000
+set item 2 of deco_103 to 1.128594
+set item 3 of deco_103 to 0.000000
+set item 4 of deco_103 to 0.000000
+set item 5 of deco_103 to 1.200000
+set item 6 of deco_103 to 0.000000
+set item 7 of deco_103 to 0.000000
+set item 8 of deco_103 to -1.128594
+set item 9 of deco_103 to 0.000000
+set item 10 of deco_103 to 0.407769
+set item 11 of deco_103 to 0.000000
+set item 12 of deco_103 to 1.730939
+set item 13 of deco_103 to 0.000000
+set item 14 of deco_103 to 34.933359
+set item 15 of deco_103 to 1.000000
+Create an array named deco_104 with 16 slots
+set item 0 of deco_104 to -0.413259
+set item 1 of deco_104 to 0.000000
+set item 2 of deco_104 to 1.126595
+set item 3 of deco_104 to 0.000000
+set item 4 of deco_104 to 0.000000
+set item 5 of deco_104 to 1.200000
+set item 6 of deco_104 to 0.000000
+set item 7 of deco_104 to 0.000000
+set item 8 of deco_104 to -1.126595
+set item 9 of deco_104 to 0.000000
+set item 10 of deco_104 to -0.413259
+set item 11 of deco_104 to 0.000000
+set item 12 of deco_104 to -5.034682
+set item 13 of deco_104 to 0.000000
+set item 14 of deco_104 to 43.521279
+set item 15 of deco_104 to 1.000000
+Create an array named deco_105 with 16 slots
+set item 0 of deco_105 to -0.424823
+set item 1 of deco_105 to 0.000000
+set item 2 of deco_105 to 1.122286
+set item 3 of deco_105 to 0.000000
+set item 4 of deco_105 to 0.000000
+set item 5 of deco_105 to 1.200000
+set item 6 of deco_105 to 0.000000
+set item 7 of deco_105 to 0.000000
+set item 8 of deco_105 to -1.122286
+set item 9 of deco_105 to 0.000000
+set item 10 of deco_105 to -0.424823
+set item 11 of deco_105 to 0.000000
+set item 12 of deco_105 to -17.208770
+set item 13 of deco_105 to 0.000000
+set item 14 of deco_105 to 28.875343
+set item 15 of deco_105 to 1.000000
+Create an array named deco_106 with 16 slots
+set item 0 of deco_106 to -0.474826
+set item 1 of deco_106 to 0.000000
+set item 2 of deco_106 to 1.102062
+set item 3 of deco_106 to 0.000000
+set item 4 of deco_106 to 0.000000
+set item 5 of deco_106 to 1.200000
+set item 6 of deco_106 to 0.000000
+set item 7 of deco_106 to 0.000000
+set item 8 of deco_106 to -1.102062
+set item 9 of deco_106 to 0.000000
+set item 10 of deco_106 to -0.474826
+set item 11 of deco_106 to 0.000000
+set item 12 of deco_106 to -49.064628
+set item 13 of deco_106 to 0.000000
+set item 14 of deco_106 to 26.325822
+set item 15 of deco_106 to 1.000000
+Create an array named deco_107 with 16 slots
+set item 0 of deco_107 to -0.883554
+set item 1 of deco_107 to 0.000000
+set item 2 of deco_107 to 0.811993
+set item 3 of deco_107 to 0.000000
+set item 4 of deco_107 to 0.000000
+set item 5 of deco_107 to 1.200000
+set item 6 of deco_107 to 0.000000
+set item 7 of deco_107 to 0.000000
+set item 8 of deco_107 to -0.811993
+set item 9 of deco_107 to 0.000000
+set item 10 of deco_107 to -0.883554
+set item 11 of deco_107 to 0.000000
+set item 12 of deco_107 to -68.065057
+set item 13 of deco_107 to 0.000000
+set item 14 of deco_107 to 4.547708
+set item 15 of deco_107 to 1.000000
+Create an array named deco_108 with 16 slots
+set item 0 of deco_108 to -0.869041
+set item 1 of deco_108 to 0.000000
+set item 2 of deco_108 to -0.827507
+set item 3 of deco_108 to 0.000000
+set item 4 of deco_108 to 0.000000
+set item 5 of deco_108 to 1.200000
+set item 6 of deco_108 to 0.000000
+set item 7 of deco_108 to 0.000000
+set item 8 of deco_108 to 0.827507
+set item 9 of deco_108 to 0.000000
+set item 10 of deco_108 to -0.869041
+set item 11 of deco_108 to 0.000000
+set item 12 of deco_108 to -74.515352
+set item 13 of deco_108 to 0.000000
+set item 14 of deco_108 to -11.118884
+set item 15 of deco_108 to 1.000000
+Create an array named deco_109 with 16 slots
+set item 0 of deco_109 to -0.471989
+set item 1 of deco_109 to 0.000000
+set item 2 of deco_109 to -1.103280
+set item 3 of deco_109 to 0.000000
+set item 4 of deco_109 to 0.000000
+set item 5 of deco_109 to 1.200000
+set item 6 of deco_109 to 0.000000
+set item 7 of deco_109 to 0.000000
+set item 8 of deco_109 to 1.103280
+set item 9 of deco_109 to 0.000000
+set item 10 of deco_109 to -0.471989
+set item 11 of deco_109 to 0.000000
+set item 12 of deco_109 to -44.869578
+set item 13 of deco_109 to 0.000000
+set item 14 of deco_109 to -18.114831
+set item 15 of deco_109 to 1.000000
+Create an array named deco_110 with 16 slots
+set item 0 of deco_110 to -0.425344
+set item 1 of deco_110 to 0.000000
+set item 2 of deco_110 to -1.122089
+set item 3 of deco_110 to 0.000000
+set item 4 of deco_110 to 0.000000
+set item 5 of deco_110 to 1.200000
+set item 6 of deco_110 to 0.000000
+set item 7 of deco_110 to 0.000000
+set item 8 of deco_110 to 1.122089
+set item 9 of deco_110 to 0.000000
+set item 10 of deco_110 to -0.425344
+set item 11 of deco_110 to 0.000000
+set item 12 of deco_110 to -20.039418
+set item 13 of deco_110 to 0.000000
+set item 14 of deco_110 to -37.641025
+set item 15 of deco_110 to 1.000000
+Create an array named deco_111 with 16 slots
+set item 0 of deco_111 to -0.407769
+set item 1 of deco_111 to 0.000000
+set item 2 of deco_111 to -1.128594
+set item 3 of deco_111 to 0.000000
+set item 4 of deco_111 to 0.000000
+set item 5 of deco_111 to 1.200000
+set item 6 of deco_111 to 0.000000
+set item 7 of deco_111 to 0.000000
+set item 8 of deco_111 to 1.128594
+set item 9 of deco_111 to 0.000000
+set item 10 of deco_111 to -0.407769
+set item 11 of deco_111 to 0.000000
+set item 12 of deco_111 to -1.730939
+set item 13 of deco_111 to 0.000000
+set item 14 of deco_111 to -34.933359
+set item 15 of deco_111 to 1.000000
+Create an array named deco_112 with 16 slots
+set item 0 of deco_112 to 0.413259
+set item 1 of deco_112 to 0.000000
+set item 2 of deco_112 to -1.126595
+set item 3 of deco_112 to 0.000000
+set item 4 of deco_112 to 0.000000
+set item 5 of deco_112 to 1.200000
+set item 6 of deco_112 to 0.000000
+set item 7 of deco_112 to 0.000000
+set item 8 of deco_112 to 1.126595
+set item 9 of deco_112 to 0.000000
+set item 10 of deco_112 to 0.413259
+set item 11 of deco_112 to 0.000000
+set item 12 of deco_112 to 5.034682
+set item 13 of deco_112 to 0.000000
+set item 14 of deco_112 to -43.521279
+set item 15 of deco_112 to 1.000000
+Create an array named deco_113 with 16 slots
+set item 0 of deco_113 to 0.424823
+set item 1 of deco_113 to 0.000000
+set item 2 of deco_113 to -1.122286
+set item 3 of deco_113 to 0.000000
+set item 4 of deco_113 to 0.000000
+set item 5 of deco_113 to 1.200000
+set item 6 of deco_113 to 0.000000
+set item 7 of deco_113 to 0.000000
+set item 8 of deco_113 to 1.122286
+set item 9 of deco_113 to 0.000000
+set item 10 of deco_113 to 0.424823
+set item 11 of deco_113 to 0.000000
+set item 12 of deco_113 to 17.208770
+set item 13 of deco_113 to 0.000000
+set item 14 of deco_113 to -28.875343
+set item 15 of deco_113 to 1.000000
+Create an array named deco_114 with 16 slots
+set item 0 of deco_114 to 0.474826
+set item 1 of deco_114 to 0.000000
+set item 2 of deco_114 to -1.102062
+set item 3 of deco_114 to 0.000000
+set item 4 of deco_114 to 0.000000
+set item 5 of deco_114 to 1.200000
+set item 6 of deco_114 to 0.000000
+set item 7 of deco_114 to 0.000000
+set item 8 of deco_114 to 1.102062
+set item 9 of deco_114 to 0.000000
+set item 10 of deco_114 to 0.474826
+set item 11 of deco_114 to 0.000000
+set item 12 of deco_114 to 49.064628
+set item 13 of deco_114 to 0.000000
+set item 14 of deco_114 to -26.325822
+set item 15 of deco_114 to 1.000000
+Create an array named deco_115 with 16 slots
+set item 0 of deco_115 to 0.883554
+set item 1 of deco_115 to 0.000000
+set item 2 of deco_115 to -0.811993
+set item 3 of deco_115 to 0.000000
+set item 4 of deco_115 to 0.000000
+set item 5 of deco_115 to 1.200000
+set item 6 of deco_115 to 0.000000
+set item 7 of deco_115 to 0.000000
+set item 8 of deco_115 to 0.811993
+set item 9 of deco_115 to 0.000000
+set item 10 of deco_115 to 0.883554
+set item 11 of deco_115 to 0.000000
+set item 12 of deco_115 to 68.065057
+set item 13 of deco_115 to 0.000000
+set item 14 of deco_115 to -4.547708
+set item 15 of deco_115 to 1.000000
+(The menu: press 1 to 4 to choose the car you drive. The F1 racer is the default after fifty seconds.)
+set chosen to 0
+print "Choose your car for the race:"
+print "  1  F1 racer"
+print "  2  Fenyr sports car"
+print "  3  Police car"
+print "  4  Jeep"
+for menu_count from 0 to 1000:
+    wait 0.05 seconds
+    read a key into key_now without waiting
+    if key_now is 49:
+        set chosen to 1
+    if key_now is 50:
+        set chosen to 2
+    if key_now is 51:
+        set chosen to 3
+    if key_now is 52:
+        set chosen to 4
+    if chosen is greater than 0:
+        stop
+if chosen is 0:
+    set chosen to 1
+
+(The four cars: top speed in radians a frame, accel, and torque.)
+set item 1 of top_speed to 0.034
+set item 1 of car_accel to 1.0
+set item 1 of car_torque to 0.8
+set item 2 of top_speed to 0.031
+set item 2 of car_accel to 0.8
+set item 2 of car_torque to 0.9
+set item 3 of top_speed to 0.027
+set item 3 of car_accel to 0.6
+set item 3 of car_torque to 1.1
+set item 4 of top_speed to 0.024
+set item 4 of car_accel to 0.5
+set item 4 of car_torque to 1.3
+set player_top to item chosen of top_speed
+if chosen is 1:
+    set rival_1 to 2
+    set rival_2 to 3
+    set rival_3 to 4
+if chosen is 2:
+    set rival_1 to 1
+    set rival_2 to 3
+    set rival_3 to 4
+if chosen is 3:
+    set rival_1 to 1
+    set rival_2 to 2
+    set rival_3 to 4
+if chosen is 4:
+    set rival_1 to 1
+    set rival_2 to 2
+    set rival_3 to 3
+set player_speed to 0
+set player_offset to 0
+set esc_state to 0
+print "Keys: W or up arrow faster, S or down arrow slower, A or left arrow steers left, D or right arrow steers right."
+
+for frame from 0 to 14999:
+    (the keys pressed since the last frame: arrow keys come as ESC [ A to ESC [ D, letters as themselves)
+    for key_count from 0 to 9:
+        read a key into key_now without waiting
+        if key_now is greater than -1:
+            if key_now is 27:
+                set esc_state to 1
+            otherwise:
+                if esc_state is 1 and key_now is 91:
+                    set esc_state to 2
+                otherwise:
+                    set command to 0
+                    if esc_state is 2:
+                        if key_now is 65:
+                            set command to 1
+                        if key_now is 66:
+                            set command to 2
+                        if key_now is 67:
+                            set command to 4
+                        if key_now is 68:
+                            set command to 3
+                    otherwise:
+                        if key_now is 119 or key_now is 87:
+                            set command to 1
+                        if key_now is 115 or key_now is 83:
+                            set command to 2
+                        if key_now is 97 or key_now is 65:
+                            set command to 3
+                        if key_now is 100 or key_now is 68:
+                            set command to 4
+                    set esc_state to 0
+                    if command is 1:
+                        set player_speed to player_speed + (0.0006 * (item chosen of car_accel) * (item chosen of car_torque) * (1 - (player_speed / player_top)))
+                        if player_speed is greater than player_top:
+                            set player_speed to player_top
+                    if command is 2:
+                        set player_speed to player_speed - 0.0008
+                        if player_speed is less than 0:
+                            set player_speed to 0
+                    if command is 3:
+                        set player_offset to player_offset - 0.08
+                        if player_offset is less than -2.6:
+                            set player_offset to -2.6
+                    if command is 4:
+                        set player_offset to player_offset + 0.08
+                        if player_offset is greater than 2.6:
+                            set player_offset to 2.6
+    (on the grass, beside the road, the car slows down; past the finish it stops)
+    if player_offset is greater than 2 or player_offset is less than -2:
+        set player_speed to player_speed * 0.97
+    if item 0 of car_advance is greater than 18.8496:
+        set player_speed to 0
+    (each car drives on by its own speed; the red car by the keys)
+    add player_speed to item 0 of car_advance
+    set item 1 of car_speed to (item 1 of car_speed) + (0.0006 * (item rival_1 of car_accel) * (item rival_1 of car_torque) * (1 - ((item 1 of car_speed) / (item rival_1 of top_speed))))
+    if item 1 of car_speed is greater than item rival_1 of top_speed:
+        set item 1 of car_speed to item rival_1 of top_speed
+    set item 1 of car_advance to (item 1 of car_advance) + (item 1 of car_speed)
+    set item 2 of car_speed to (item 2 of car_speed) + (0.0006 * (item rival_2 of car_accel) * (item rival_2 of car_torque) * (1 - ((item 2 of car_speed) / (item rival_2 of top_speed))))
+    if item 2 of car_speed is greater than item rival_2 of top_speed:
+        set item 2 of car_speed to item rival_2 of top_speed
+    set item 2 of car_advance to (item 2 of car_advance) + (item 2 of car_speed)
+    set item 3 of car_speed to (item 3 of car_speed) + (0.0006 * (item rival_3 of car_accel) * (item rival_3 of car_torque) * (1 - ((item 3 of car_speed) / (item rival_3 of top_speed))))
+    if item 3 of car_speed is greater than item rival_3 of top_speed:
+        set item 3 of car_speed to item rival_3 of top_speed
+    set item 3 of car_advance to (item 3 of car_advance) + (item 3 of car_speed)
+    (the road is matte; the cars are glossy)
+    set the material to shininess 0 and glow 0
+    clear the graphics to 150 and 200 and 255
+    for diagonal from 0 to 3:
+        set item (diagonal * 5) of road_model to 1
+    draw mesh 3 with texture 6 and model matrix array road_model
+    draw mesh 1 with texture 1 and model matrix array road_model
+    set the material to shininess 0.6 and glow 0
+    (the red car)
+    set car_angle to item 0 of car_advance
+    set cx to track_x(car_angle)
+    set cy to track_height(car_angle)
+    set cz to track_z(car_angle)
+    set ahead_angle to car_angle + 0.01
+    set dxx to track_x(ahead_angle) - cx
+    set dzz to track_z(ahead_angle) - cz
+    calculate the square root of ((dxx * dxx) + (dzz * dzz)) and store the result in hyp
+    set cos_yaw to dzz / hyp
+    set sin_yaw to dxx / hyp
+    (the player's place across the road: positive is to the right, measured from the middle)
+    set tangent_x to (0 - (60 * (sine of car_angle))) - (45 * (sine of (3 * car_angle)))
+    set tangent_z to 40 * (cosine of car_angle)
+    calculate the square root of ((tangent_x * tangent_x) + (tangent_z * tangent_z)) and store the result in tangent_len
+    set cx to cx + (((0 - tangent_z) / tangent_len) * player_offset)
+    set cz to cz + ((tangent_x / tangent_len) * player_offset)
+    set item 0 of car_model to cos_yaw
+    set item 1 of car_model to 0
+    set item 2 of car_model to 0 - sin_yaw
+    set item 3 of car_model to 0
+    set item 4 of car_model to 0
+    set item 5 of car_model to 1
+    set item 6 of car_model to 0
+    set item 7 of car_model to 0
+    set item 8 of car_model to sin_yaw
+    set item 9 of car_model to 0
+    set item 10 of car_model to cos_yaw
+    set item 11 of car_model to 0
+    set item 12 of car_model to cx
+    set item 13 of car_model to cy
+    set item 14 of car_model to cz
+    set item 15 of car_model to 1
+    if chosen is 1:
+        draw mesh 2 with texture 2 and model matrix array car_model
+    if chosen is 2:
+        draw mesh 4 with texture 7 and model matrix array car_model
+    if chosen is 3:
+        draw mesh 5 with texture 7 and model matrix array car_model
+    if chosen is 4:
+        draw mesh 6 with texture 7 and model matrix array car_model
+    (the blue car)
+    set car_angle to item 1 of car_advance
+    set cx to track_x(car_angle)
+    set cy to track_height(car_angle)
+    set cz to track_z(car_angle)
+    set ahead_angle to car_angle + 0.01
+    set dxx to track_x(ahead_angle) - cx
+    set dzz to track_z(ahead_angle) - cz
+    calculate the square root of ((dxx * dxx) + (dzz * dzz)) and store the result in hyp
+    set cos_yaw to dzz / hyp
+    set sin_yaw to dxx / hyp
+    set item 0 of car_model to cos_yaw
+    set item 1 of car_model to 0
+    set item 2 of car_model to 0 - sin_yaw
+    set item 3 of car_model to 0
+    set item 4 of car_model to 0
+    set item 5 of car_model to 1
+    set item 6 of car_model to 0
+    set item 7 of car_model to 0
+    set item 8 of car_model to sin_yaw
+    set item 9 of car_model to 0
+    set item 10 of car_model to cos_yaw
+    set item 11 of car_model to 0
+    set item 12 of car_model to cx
+    set item 13 of car_model to cy
+    set item 14 of car_model to cz
+    set item 15 of car_model to 1
+    if rival_1 is 1:
+        draw mesh 2 with texture 3 and model matrix array car_model
+    if rival_1 is 2:
+        draw mesh 4 with texture 7 and model matrix array car_model
+    if rival_1 is 3:
+        draw mesh 5 with texture 7 and model matrix array car_model
+    if rival_1 is 4:
+        draw mesh 6 with texture 7 and model matrix array car_model
+    (the yellow car)
+    set car_angle to item 2 of car_advance
+    set cx to track_x(car_angle)
+    set cy to track_height(car_angle)
+    set cz to track_z(car_angle)
+    set ahead_angle to car_angle + 0.01
+    set dxx to track_x(ahead_angle) - cx
+    set dzz to track_z(ahead_angle) - cz
+    calculate the square root of ((dxx * dxx) + (dzz * dzz)) and store the result in hyp
+    set cos_yaw to dzz / hyp
+    set sin_yaw to dxx / hyp
+    set item 0 of car_model to cos_yaw
+    set item 1 of car_model to 0
+    set item 2 of car_model to 0 - sin_yaw
+    set item 3 of car_model to 0
+    set item 4 of car_model to 0
+    set item 5 of car_model to 1
+    set item 6 of car_model to 0
+    set item 7 of car_model to 0
+    set item 8 of car_model to sin_yaw
+    set item 9 of car_model to 0
+    set item 10 of car_model to cos_yaw
+    set item 11 of car_model to 0
+    set item 12 of car_model to cx
+    set item 13 of car_model to cy
+    set item 14 of car_model to cz
+    set item 15 of car_model to 1
+    if rival_2 is 1:
+        draw mesh 2 with texture 4 and model matrix array car_model
+    if rival_2 is 2:
+        draw mesh 4 with texture 7 and model matrix array car_model
+    if rival_2 is 3:
+        draw mesh 5 with texture 7 and model matrix array car_model
+    if rival_2 is 4:
+        draw mesh 6 with texture 7 and model matrix array car_model
+    (the green car)
+    set car_angle to item 3 of car_advance
+    set cx to track_x(car_angle)
+    set cy to track_height(car_angle)
+    set cz to track_z(car_angle)
+    set ahead_angle to car_angle + 0.01
+    set dxx to track_x(ahead_angle) - cx
+    set dzz to track_z(ahead_angle) - cz
+    calculate the square root of ((dxx * dxx) + (dzz * dzz)) and store the result in hyp
+    set cos_yaw to dzz / hyp
+    set sin_yaw to dxx / hyp
+    set item 0 of car_model to cos_yaw
+    set item 1 of car_model to 0
+    set item 2 of car_model to 0 - sin_yaw
+    set item 3 of car_model to 0
+    set item 4 of car_model to 0
+    set item 5 of car_model to 1
+    set item 6 of car_model to 0
+    set item 7 of car_model to 0
+    set item 8 of car_model to sin_yaw
+    set item 9 of car_model to 0
+    set item 10 of car_model to cos_yaw
+    set item 11 of car_model to 0
+    set item 12 of car_model to cx
+    set item 13 of car_model to cy
+    set item 14 of car_model to cz
+    set item 15 of car_model to 1
+    if rival_3 is 1:
+        draw mesh 2 with texture 5 and model matrix array car_model
+    if rival_3 is 2:
+        draw mesh 4 with texture 7 and model matrix array car_model
+    if rival_3 is 3:
+        draw mesh 5 with texture 7 and model matrix array car_model
+    if rival_3 is 4:
+        draw mesh 6 with texture 7 and model matrix array car_model
+
+    draw mesh 7 with texture 11 and model matrix array deco_0
+    draw mesh 7 with texture 11 and model matrix array deco_1
+    draw mesh 7 with texture 11 and model matrix array deco_2
+    draw mesh 7 with texture 11 and model matrix array deco_3
+    draw mesh 7 with texture 11 and model matrix array deco_4
+    draw mesh 7 with texture 11 and model matrix array deco_5
+    draw mesh 7 with texture 11 and model matrix array deco_6
+    draw mesh 7 with texture 11 and model matrix array deco_7
+    draw mesh 7 with texture 11 and model matrix array deco_8
+    draw mesh 7 with texture 11 and model matrix array deco_9
+    draw mesh 7 with texture 11 and model matrix array deco_10
+    draw mesh 7 with texture 11 and model matrix array deco_11
+    draw mesh 7 with texture 11 and model matrix array deco_12
+    draw mesh 7 with texture 11 and model matrix array deco_13
+    draw mesh 7 with texture 11 and model matrix array deco_14
+    draw mesh 7 with texture 11 and model matrix array deco_15
+    draw mesh 7 with texture 11 and model matrix array deco_16
+    draw mesh 7 with texture 11 and model matrix array deco_17
+    draw mesh 7 with texture 11 and model matrix array deco_18
+    draw mesh 7 with texture 11 and model matrix array deco_19
+    draw mesh 7 with texture 11 and model matrix array deco_20
+    draw mesh 7 with texture 11 and model matrix array deco_21
+    draw mesh 7 with texture 11 and model matrix array deco_22
+    draw mesh 7 with texture 11 and model matrix array deco_23
+    draw mesh 7 with texture 11 and model matrix array deco_24
+    draw mesh 7 with texture 11 and model matrix array deco_25
+    draw mesh 7 with texture 11 and model matrix array deco_26
+    draw mesh 7 with texture 11 and model matrix array deco_27
+    draw mesh 7 with texture 11 and model matrix array deco_28
+    draw mesh 7 with texture 11 and model matrix array deco_29
+    draw mesh 7 with texture 11 and model matrix array deco_30
+    draw mesh 7 with texture 11 and model matrix array deco_31
+    draw mesh 7 with texture 11 and model matrix array deco_32
+    draw mesh 7 with texture 11 and model matrix array deco_33
+    draw mesh 7 with texture 11 and model matrix array deco_34
+    draw mesh 7 with texture 11 and model matrix array deco_35
+    draw mesh 7 with texture 11 and model matrix array deco_36
+    draw mesh 7 with texture 11 and model matrix array deco_37
+    draw mesh 7 with texture 11 and model matrix array deco_38
+    draw mesh 7 with texture 11 and model matrix array deco_39
+    draw mesh 7 with texture 11 and model matrix array deco_40
+    draw mesh 7 with texture 11 and model matrix array deco_41
+    draw mesh 7 with texture 11 and model matrix array deco_42
+    draw mesh 7 with texture 11 and model matrix array deco_43
+    draw mesh 7 with texture 11 and model matrix array deco_44
+    draw mesh 7 with texture 11 and model matrix array deco_45
+    draw mesh 7 with texture 11 and model matrix array deco_46
+    draw mesh 7 with texture 11 and model matrix array deco_47
+    draw mesh 7 with texture 11 and model matrix array deco_48
+    draw mesh 7 with texture 11 and model matrix array deco_49
+    draw mesh 7 with texture 11 and model matrix array deco_50
+    draw mesh 7 with texture 11 and model matrix array deco_51
+    draw mesh 7 with texture 11 and model matrix array deco_52
+    draw mesh 7 with texture 11 and model matrix array deco_53
+    draw mesh 7 with texture 11 and model matrix array deco_54
+    draw mesh 7 with texture 11 and model matrix array deco_55
+    draw mesh 7 with texture 11 and model matrix array deco_56
+    draw mesh 7 with texture 11 and model matrix array deco_57
+    draw mesh 7 with texture 11 and model matrix array deco_58
+    draw mesh 7 with texture 11 and model matrix array deco_59
+    draw mesh 7 with texture 11 and model matrix array deco_60
+    draw mesh 7 with texture 11 and model matrix array deco_61
+    draw mesh 7 with texture 11 and model matrix array deco_62
+    draw mesh 7 with texture 11 and model matrix array deco_63
+    draw mesh 7 with texture 11 and model matrix array deco_64
+    draw mesh 7 with texture 11 and model matrix array deco_65
+    draw mesh 7 with texture 11 and model matrix array deco_66
+    draw mesh 7 with texture 11 and model matrix array deco_67
+    draw mesh 7 with texture 11 and model matrix array deco_68
+    draw mesh 7 with texture 11 and model matrix array deco_69
+    draw mesh 7 with texture 11 and model matrix array deco_70
+    draw mesh 7 with texture 11 and model matrix array deco_71
+    draw mesh 8 with texture 11 and model matrix array deco_72
+    draw mesh 8 with texture 11 and model matrix array deco_73
+    draw mesh 8 with texture 11 and model matrix array deco_74
+    draw mesh 8 with texture 11 and model matrix array deco_75
+    draw mesh 8 with texture 11 and model matrix array deco_76
+    draw mesh 8 with texture 11 and model matrix array deco_77
+    draw mesh 8 with texture 11 and model matrix array deco_78
+    draw mesh 8 with texture 11 and model matrix array deco_79
+    draw mesh 8 with texture 11 and model matrix array deco_80
+    draw mesh 8 with texture 11 and model matrix array deco_81
+    draw mesh 8 with texture 11 and model matrix array deco_82
+    draw mesh 8 with texture 11 and model matrix array deco_83
+    draw mesh 8 with texture 11 and model matrix array deco_84
+    draw mesh 8 with texture 11 and model matrix array deco_85
+    draw mesh 8 with texture 11 and model matrix array deco_86
+    draw mesh 8 with texture 11 and model matrix array deco_87
+    draw mesh 9 with texture 11 and model matrix array deco_88
+    draw mesh 9 with texture 11 and model matrix array deco_89
+    draw mesh 9 with texture 11 and model matrix array deco_90
+    draw mesh 9 with texture 11 and model matrix array deco_91
+    draw mesh 9 with texture 11 and model matrix array deco_92
+    draw mesh 9 with texture 11 and model matrix array deco_93
+    draw mesh 9 with texture 11 and model matrix array deco_94
+    draw mesh 9 with texture 11 and model matrix array deco_95
+    draw mesh 9 with texture 11 and model matrix array deco_96
+    draw mesh 9 with texture 11 and model matrix array deco_97
+    draw mesh 9 with texture 11 and model matrix array deco_98
+    draw mesh 9 with texture 11 and model matrix array deco_99
+    draw mesh 10 with texture 11 and model matrix array deco_100
+    draw mesh 10 with texture 11 and model matrix array deco_101
+    draw mesh 10 with texture 11 and model matrix array deco_102
+    draw mesh 10 with texture 11 and model matrix array deco_103
+    draw mesh 10 with texture 11 and model matrix array deco_104
+    draw mesh 10 with texture 11 and model matrix array deco_105
+    draw mesh 10 with texture 11 and model matrix array deco_106
+    draw mesh 10 with texture 11 and model matrix array deco_107
+    draw mesh 10 with texture 11 and model matrix array deco_108
+    draw mesh 10 with texture 11 and model matrix array deco_109
+    draw mesh 10 with texture 11 and model matrix array deco_110
+    draw mesh 10 with texture 11 and model matrix array deco_111
+    draw mesh 10 with texture 11 and model matrix array deco_112
+    draw mesh 10 with texture 11 and model matrix array deco_113
+    draw mesh 10 with texture 11 and model matrix array deco_114
+    draw mesh 10 with texture 11 and model matrix array deco_115
+    (the chase camera sits behind the red car and looks ahead of it)
+    set car_angle to item 0 of car_advance
+    set cx to track_x(car_angle)
+    set cy to track_height(car_angle)
+    set cz to track_z(car_angle)
+    set ahead_angle to car_angle + 0.05
+    set fx to track_x(ahead_angle) - cx
+    set fy to track_height(ahead_angle) - cy
+    set fz to track_z(ahead_angle) - cz
+    calculate the square root of ((fx * fx) + (fy * fy) + (fz * fz)) and store the result in forward_length
+    set fx to fx / forward_length
+    set fy to fy / forward_length
+    set fz to fz / forward_length
+    (the player's place across the road: positive is to the right, measured from the middle)
+    set tangent_x to (0 - (60 * (sine of car_angle))) - (45 * (sine of (3 * car_angle)))
+    set tangent_z to 40 * (cosine of car_angle)
+    calculate the square root of ((tangent_x * tangent_x) + (tangent_z * tangent_z)) and store the result in tangent_len
+    set cx to cx + (((0 - tangent_z) / tangent_len) * player_offset)
+    set cz to cz + ((tangent_x / tangent_len) * player_offset)
+    set eye_x to cx - (fx * 9)
+    set eye_y to (cy - (fy * 9)) + 4
+    set eye_z to cz - (fz * 9)
+    set look_x to cx + (fx * 6)
+    set look_y to cy + 1
+    set look_z to cz + (fz * 6)
+    set dirx to look_x - eye_x
+    set diry to look_y - eye_y
+    set dirz to look_z - eye_z
+    calculate the square root of ((dirx * dirx) + (diry * diry) + (dirz * dirz)) and store the result in dir_length
+    set f_x to dirx / dir_length
+    set f_y to diry / dir_length
+    set f_z to dirz / dir_length
+    calculate the square root of ((f_z * f_z) + (f_x * f_x)) and store the result in right_length
+    set s_x to (0 - f_z) / right_length
+    set s_y to 0
+    set s_z to f_x / right_length
+    set u_x to (s_y * f_z) - (s_z * f_y)
+    set u_y to (s_z * f_x) - (s_x * f_z)
+    set u_z to (s_x * f_y) - (s_y * f_x)
+    set item 0 of view_matrix to s_x
+    set item 1 of view_matrix to u_x
+    set item 2 of view_matrix to 0 - f_x
+    set item 3 of view_matrix to 0
+    set item 4 of view_matrix to s_y
+    set item 5 of view_matrix to u_y
+    set item 6 of view_matrix to 0 - f_y
+    set item 7 of view_matrix to 0
+    set item 8 of view_matrix to s_z
+    set item 9 of view_matrix to u_z
+    set item 10 of view_matrix to 0 - f_z
+    set item 11 of view_matrix to 0
+    set item 12 of view_matrix to 0 - ((s_x * eye_x) + (s_y * eye_y) + (s_z * eye_z))
+    set item 13 of view_matrix to 0 - ((u_x * eye_x) + (u_y * eye_y) + (u_z * eye_z))
+    set item 14 of view_matrix to (f_x * eye_x) + (f_y * eye_y) + (f_z * eye_z)
+    set item 15 of view_matrix to 1
+    (view and projection together: vp = proj * view)
+    for column_index from 0 to 3:
+        for row_index from 0 to 3:
+            set dot_total to 0
+            for inner from 0 to 3:
+                add (item (inner * 4 + row_index) of proj_matrix) * (item (column_index * 4 + inner) of view_matrix) to dot_total
+            set item (column_index * 4 + row_index) of vp_matrix to dot_total
+    set the light direction to 0.4 and -1 and 0.3
+    set the view and projection to the array vp_matrix
+
+    (the readout, every frame: the red car's lap, place and speed, and the time left, drawn over the picture)
+    set lap_now to 1
+    if item 0 of car_advance is greater than 6.2831853:
+        set lap_now to 2
+    if item 0 of car_advance is greater than 12.566371:
+        set lap_now to 3
+    set place_now to 1
+    if item 1 of car_advance is greater than item 0 of car_advance:
+        add 1 to place_now
+    if item 2 of car_advance is greater than item 0 of car_advance:
+        add 1 to place_now
+    if item 3 of car_advance is greater than item 0 of car_advance:
+        add 1 to place_now
+    set speed_kmh to player_speed * 50 * 30 * 3.6
+    set time_left to (14999 - frame) / 50
+    show the number time_left in the top left corner
+    show the number place_now in the top right corner
+    show the number lap_now in the bottom left corner
+    show the number speed_kmh in the bottom right corner
+    add 1 to hud_timer
+    if hud_timer is greater than 49:
+        set hud_timer to 0
+        print "frame ", frame, "  red: lap ", lap_now, " of 3, place ", place_now, "  speed ", speed_kmh, " km/h"
+
+    (the race ends when the red car has three laps, or after five minutes: 15000 frames of 0.02 seconds)
+    if item 0 of car_advance is greater than 18.8496:
+        stop
+    if frame is greater than 14998:
+        stop
+    (the road and the cars are drawn in the same frame: the page shows it when the frame is ready)
+    update the graphics frame
+    wait 0.02 seconds
+
+if item 0 of car_advance is greater than 18.8496:
+    print "race over: you finished three laps"
+otherwise:
+    print "race over: five minutes are up"

@@ -358,6 +358,25 @@ Using a name that was never made is a compile error that tells you the `Let` lin
 
 ---
 
+## Graphics (web pages only)
+
+`--wasm-html` pages can draw with the GPU (WebGL2). The other backends refuse these statements. Arrays hold the data; a mesh vertex is 8 numbers (position, normal, texture coordinates) and a texture pixel is 4 (red, green, blue, alpha, 0 to 255).
+
+* `start the graphics with width 640 and height 400`
+* `send the array A to the graphics as mesh 1 with 36 vertices`
+* `send the array A to the graphics as texture 1 with width 8 and height 8`
+* `import the mesh "car.obj" as mesh 2 scaled by 0.5 and nose along X` reads an OBJ file beside the program when the page is built. Both options can be left out.
+* `import the picture "paint.png" as texture 3` (needs Pillow at build time)
+* `set the view and projection to the array M` (16 numbers, column by column)
+* `set the light direction to X and Y and Z`
+* `set the material to shininess 0.6 and glow 0`
+* `clear the graphics to 150 and 200 and 255`
+* `draw mesh 1 with texture 1 and model matrix array M`
+* `update the graphics frame`
+* `show the number V in the top left corner` (or top right, bottom left, bottom right). The captions are fixed: time left (V in seconds), place, lap and km/h.
+
+Keys pressed in the page reach `read a key into k without waiting` in browsers with JavaScript Promise Integration. Examples: `examples/graphics/`.
+
 ## Number modes
 
 Every number is a 64-bit float unless the program says otherwise. Put the line on its own at the top of a file, or pass the flag on the command line (a command-line choice beats the file).

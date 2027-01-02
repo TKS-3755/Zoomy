@@ -1,0 +1,8 @@
+(Keys in a web page: the program reads each key pressed in the page and prints its code.)
+make k a global number
+for count from 0 to 399:
+    wait 0.01 seconds
+    read a key into k without waiting
+    if k is greater than -1:
+        print k
+print "done"

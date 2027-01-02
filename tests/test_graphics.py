@@ -5,6 +5,7 @@ The program builds only as a web page (--wasm-html). The test builds tests/graph
 headless Chromium (Playwright, when it is installed) and reads back pixels: a red triangle in front of a blue one, so
 the depth test must keep the red. It also checks that the other backends refuse graphics with a clear message.
 Without Playwright the page checks are skipped (the refusals still run)."""
+import shutil
 import os, subprocess, sys, tempfile
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(here)
 ZOOMY = os.path.join(root, "zoomy.py")
@@ -113,6 +114,119 @@ if sync_playwright and os.path.isfile(html):
                 fail("page errors: %s" % errors)
     except Exception as e:           # a browser that cannot start here: say so, do not fail the suite for it
         print("note: headless Chromium not usable here (%s); page drawing skipped" % str(e).splitlines()[0])
+
+# 4. the four-car race builds, runs to the end, and the keys drive the red car
+race_html = os.path.join(d, "lap_race_3d.html")
+race_dir = os.path.join(d, "race")                 # a copy: the road pack may not be redistributed, so it can be absent
+shutil.copytree(os.path.join(root, "examples", "graphics"), race_dir)
+for name in ("road_barier_2a.obj", "lamp_1.obj", "Tree3.obj", "bush_1.obj"):
+    if not os.path.isfile(os.path.join(race_dir, name)):
+        shutil.copy(os.path.join(root, "tests", "mesh_box.obj"), os.path.join(race_dir, name))
+if not os.path.isfile(os.path.join(race_dir, "roads_UV.png")):
+    shutil.copy(os.path.join(race_dir, "car_palette.png"), os.path.join(race_dir, "roads_UV.png"))
+r = run(["--wasm-html", os.path.join(race_dir, "lap_race_3d.zmy"), "-o", race_html])
+if r.returncode != 0 or not os.path.isfile(race_html):
+    fail("race demo build failed: " + r.stdout + r.stderr)
+elif sync_playwright:
+    try:
+        import time, re
+        with sync_playwright() as p:
+            browser = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+            page = browser.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto("file://" + race_html)
+            page.click("#run")
+            time.sleep(1.0)
+            page.keyboard.press("1")                     # the menu: 1 is the F1 racer
+            t0 = time.time()                             # hold the accelerator until the red car has its three laps (or the race time is up)
+            while time.time() - t0 < 200 and not page.inner_text("#status").startswith(("finished", "stopped")):
+                page.keyboard.press("w"); time.sleep(0.02)
+            status = page.inner_text("#status")
+            out = page.inner_text("#out")
+            browser.close()
+            if not status.startswith("finished"):
+                fail("race demo stopped: " + status + " " + out[-300:])
+            if "race over: you finished three laps" not in out:
+                fail("holding the accelerator should finish three laps, got: " + out[-300:])
+            speeds = [float(v) for v in re.findall(r"speed ([0-9.]+) km/h", out)]
+            if not speeds or max(speeds) < 100:
+                fail("the keys should speed up the red car, speeds were %s" % speeds[:10])
+            if errors:
+                fail("race demo page errors: %s" % errors)
+    except Exception as e:
+        print("note: race demo page not run here (%s)" % str(e).splitlines()[0])
+
+# 5. keys reach a running page: the program echoes each key's code (a letter, the arrow key's three bytes, Enter)
+keys_html = os.path.join(d, "page_keys.html")
+r = run(["--wasm-html", os.path.join(root, "tests", "page_keys.zmy"), "-o", keys_html])
+if r.returncode != 0 or not os.path.isfile(keys_html):
+    fail("key test build failed: " + r.stdout + r.stderr)
+elif sync_playwright:
+    try:
+        import time
+        with sync_playwright() as p:
+            browser = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+            page = browser.new_page()
+            page.goto("file://" + keys_html)
+            page.click("#run")
+            time.sleep(0.5)
+            page.keyboard.press("a"); time.sleep(0.2)
+            page.keyboard.press("ArrowUp"); time.sleep(0.2)
+            page.keyboard.press("Enter")
+            page.wait_for_function("document.getElementById('status').textContent.startsWith('finished') || "
+                                   "document.getElementById('status').textContent.startsWith('stopped')", timeout=60000)
+            got = " ".join(page.inner_text("#out").split())
+            browser.close()
+            if got != "97 27 91 65 10 done":
+                fail("keys in the page should arrive as their codes, got: " + got)
+    except Exception as e:
+        print("note: key test page not run here (%s)" % str(e).splitlines()[0])
+
+
+# 6. an imported mesh is drawn, and the readout shows its number over the picture
+mesh_html = os.path.join(d, "mesh_import.html")
+r = run(["--wasm-html", os.path.join(root, "tests", "mesh_import.zmy"), "-o", mesh_html])
+if r.returncode != 0 or not os.path.isfile(mesh_html):
+    fail("mesh import build failed: " + r.stdout + r.stderr)
+elif sync_playwright:
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+            page = browser.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto("file://" + mesh_html)
+            page.click("#run")
+            page.wait_for_function("document.getElementById('status').textContent.startsWith('finished') || "
+                                   "document.getElementById('status').textContent.startsWith('stopped')", timeout=60000)
+            out = page.inner_text("#out").strip()
+            hud1 = page.inner_text("#hud1")
+            centre = page.evaluate("""() => {
+              const c = document.querySelector('canvas.view');
+              const t = document.createElement('canvas'); t.width = c.width; t.height = c.height;
+              const x = t.getContext('2d'); x.drawImage(c, 0, 0);
+              return Array.from(x.getImageData(c.width / 2, c.height / 2, 1, 1).data);
+            }""")
+            browser.close()
+            if out != "drawn":
+                fail("the mesh program should finish, got: " + out)
+            if hud1 != "place 42":
+                fail("the readout should show 'place 42' in the top right corner, got: " + hud1)
+            if centre[:3] == [0, 0, 0]:
+                fail("the imported mesh should be drawn in the middle, the centre is black")
+            if errors:
+                fail("mesh page errors: %s" % errors)
+    except Exception as e:
+        print("note: mesh page not run here (%s)" % str(e).splitlines()[0])
+
+# 7. a missing mesh file is refused with the name of the file
+bad_src = os.path.join(d, "missing_mesh.zmy")
+with open(bad_src, "w") as f:
+    f.write('import the mesh "no_such_file.obj" as mesh 1\nstart the graphics with width 10 and height 10\nprint "x"\n')
+r = run(["--wasm-html", bad_src, "-o", os.path.join(d, "missing_mesh.html")])
+if r.returncode == 0 or "no_such_file.obj" not in (r.stdout + r.stderr):
+    fail("a missing mesh file should be refused by name, got: " + r.stdout + r.stderr)
 
 print("ALL OK" if bad == 0 else f"{bad} FAILED")
 sys.exit(1 if bad else 0)

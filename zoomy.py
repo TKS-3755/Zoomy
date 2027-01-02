@@ -23,7 +23,7 @@ import subprocess
 import sys
 import tempfile
 
-VERSION = "9.2"
+VERSION = "9.3"
 
 # =============================================================================
 # Errors
@@ -4129,10 +4129,21 @@ def build_wasm(src, out_name, run, ints, mode, depth):
         return 1
     base = default_output(src)
     html = mode == "--wasm-html"
+    meshes, pictures = [], []
+    if html:                                             # 'import the mesh "x.obj" as mesh N': the files are read from the program's folder
+        import zoomy_mesh
+        try:
+            with open(src, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+            meshes = zoomy_mesh.assets_in(text, os.path.dirname(os.path.abspath(src)))
+            pictures = zoomy_mesh.pictures_in(text, os.path.dirname(os.path.abspath(src)))
+        except ValueError as e:
+            print(f"[Error] {e}")
+            return 1
     out_name = out_name or base + (".html" if html else ".wasm")
     try:
         with open(out_name, "w" if html else "wb", **({"encoding": "utf-8"} if html else {})) as f:
-            f.write(zoomy_wasm.html_page(base, wasm) if html else wasm)
+            f.write(zoomy_wasm.html_page(base, wasm, meshes, pictures) if html else wasm)
     except OSError as e:
         print(f"[Error] {e}")
         return 1

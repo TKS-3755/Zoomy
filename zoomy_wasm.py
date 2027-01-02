@@ -380,6 +380,8 @@ class Runtime:
                 "draw": m.import_func("gpu", "draw", [F64, F64, F64, F64], []),
                 "clear": m.import_func("gpu", "clear", [F64, F64, F64], []),
                 "present": m.import_func("gpu", "present", [], []),
+                "material": m.import_func("gpu", "material", [F64, F64], []),
+                "hud": m.import_func("gpu", "hud", [F64, F64], []),
             }
         if self.uses & {"envarr", "termsize"}:
             self.environ_sizes_get = m.import_func(WASI, "environ_sizes_get", [I32, I32], [I32])
@@ -1136,7 +1138,8 @@ class Runtime:
         # one poll_oneoff with one clock subscription (tag 0, clock 1, relative timeout): the host waits that long
         f = self.sleep
         f.pn("nanoseconds")
-        f.s("""get:nanoseconds i64:0 i64.lt_s if i64:0 set:nanoseconds end       # a negative time waits for nothing
+        f.s("""call:flush                                                       # a program that waits shows what it has printed so far
+               get:nanoseconds i64:0 i64.lt_s if i64:0 set:nanoseconds end       # a negative time waits for nothing
                i32:%(sub)d i64:1 i64.store
                i32:%(sub)d i32:0 i32.store8:8
                i32:%(sub)d i32:1 i32.store:16
@@ -1155,7 +1158,8 @@ class Runtime:
         # 1 when a byte of standard input can be read now without waiting (or the input has ended), like the native poll.
         # A byte pushed back or already buffered counts; otherwise ask the host: standard input (event 1) against a clock that is already due.
         f = self.inready
-        f.s("""gget:pb i32:-1 i32.ne if i32:1 ret end
+        f.s("""call:flush                                                        # waiting for a key: the output so far goes out first
+               gget:pb i32:-1 i32.ne if i32:1 ret end
                gget:inpos gget:inend i32.lt_u if i32:1 ret end
                i32:%(sub)d i64:1 i64.store
                i32:%(sub)d i32:0 i32.store8:8
@@ -1648,6 +1652,12 @@ class WasmCompiler:
             self.ex(st[2]); self.ex(st[3]); self.ex(st[4]); f.call(g["clear"])
         elif k == "gpupresent":
             f.call(g["present"])
+        elif k == "gpumaterial":
+            self.ex(st[2]); self.ex(st[3]); f.call(g["material"])
+        elif k == "gpuhud":                                  # hud(corner, value): 0 top left, 1 top right, 2 bottom left, 3 bottom right
+            f.f64(float(st[2])); self.ex(st[3]); f.call(g["hud"])
+        elif k == "gpuimport":                               # the mesh itself is in the page (see html_page); nothing to do here
+            pass
 
     def ex(self, e):
         f, k, T = self.f, e[0], self.T
@@ -2758,12 +2768,15 @@ button:disabled { opacity:.5; cursor:default; }
 <label for="inp">Input for the program (what it reads with 'read'; leave empty if it reads nothing)</label>
 <textarea id="inp" spellcheck="false"></textarea>
 <button id="run">Run</button><span id="status"></span>
+<p class="sub" id="keys">While the program runs, what you type goes to it: letters, Enter and the arrow keys.</p>
 <label for="out">Output</label>
 <pre id="out"></pre>
 </main>
 <script>
 const WASM_B64 = "__WASM__";
 const WORKER = `__WORKER__`;
+const ASSET_MESHES = __MESHES__;                      // the meshes the program imports: [{id, b64}], uploaded when the graphics start
+const ASSET_PICTURES = __PICTURES__;                  // the pictures it imports as textures: [{id, w, h, b64}]
 const out = document.getElementById("out"), status = document.getElementById("status"), btn = document.getElementById("run");
 function add(text, cls) {
   if (!text) return;
@@ -2792,15 +2805,30 @@ in vec3 v_nrm;
 in vec2 v_uv;
 uniform sampler2D u_tex;
 uniform vec3 u_light;
+uniform float u_shine;
+uniform float u_glow;
 out vec4 color;
 void main() {
   vec4 t = texture(u_tex, v_uv);
-  float lit = max(dot(normalize(v_nrm), -normalize(u_light)), 0.0);
-  color = vec4(t.rgb * (0.3 + 0.7 * lit), t.a);
+  vec3 n = normalize(v_nrm);
+  vec3 l = normalize(-u_light);
+  float lit = max(dot(n, l), 0.0);
+  vec3 h = normalize(l + vec3(0.0, 0.0, 1.0));
+  float spec = pow(max(dot(n, h), 0.0), mix(8.0, 96.0, u_shine)) * u_shine;
+  vec3 base = t.rgb * (0.3 + 0.7 * lit);
+  color = vec4(base + vec3(spec * 0.6) + t.rgb * u_glow, t.a);
 }`;
 function gpuReset() {
   gpu = null; gpuQueue = [];
-  document.querySelectorAll("canvas.view").forEach(c => c.remove());
+  document.querySelectorAll(".stage").forEach(c => c.remove());
+}
+function gpuShowHud(corner, v) {                       // the readout: the captions are fixed per corner
+  const el = document.getElementById("hud" + corner);
+  if (!el) return;
+  if (corner === 0) { const t = Math.max(0, Math.ceil(v)); el.textContent = "time left " + Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); }
+  else if (corner === 1) el.textContent = "place " + Math.round(v);
+  else if (corner === 2) el.textContent = "lap " + Math.round(v);
+  else el.textContent = Math.round(v) + " km/h";
 }
 function gpuShader(gl, type, src) {
   const s = gl.createShader(type);
@@ -2812,8 +2840,18 @@ function gpuStart(m) {
   if (gpu) return;
   const c = document.createElement("canvas");
   c.className = "view"; c.width = m.w; c.height = m.h;
-  c.style.cssText = "display:block;max-width:100%;height:auto;margin-top:16px;border-radius:8px;background:#000";
-  document.querySelector("label[for=out]").before(c);
+  c.style.cssText = "display:block;width:100%;height:auto;border-radius:8px;background:#000";
+  const stage = document.createElement("div");           // the canvas and the readout over it
+  stage.className = "stage";
+  stage.style.cssText = "position:relative;max-width:" + m.w + "px;margin-top:16px";
+  stage.appendChild(c);
+  const hudStyle = "position:absolute;margin:0;padding:10px 14px;color:#fff;font:600 " + Math.round(m.h / 14) + "px/1 system-ui,sans-serif;text-shadow:0 2px 4px #000;pointer-events:none";
+  stage.insertAdjacentHTML("beforeend",
+    '<div id="hud0" style="' + hudStyle + ';left:0;top:0"></div>' +
+    '<div id="hud1" style="' + hudStyle + ';right:0;top:0;text-align:right"></div>' +
+    '<div id="hud2" style="' + hudStyle + ';left:0;bottom:0"></div>' +
+    '<div id="hud3" style="' + hudStyle + ';right:0;bottom:0;text-align:right"></div>');
+  document.querySelector("label[for=out]").before(stage);
   const gl = c.getContext("webgl2", { antialias: true, preserveDrawingBuffer: true });
   if (!gl) throw new Error("this browser has no WebGL2, so the graphics cannot be shown");
   const prog = gl.createProgram();
@@ -2826,15 +2864,25 @@ function gpuStart(m) {
   gl.viewport(0, 0, c.width, c.height);
   gl.clearColor(0, 0, 0, 1);
   gpu = {
-    gl: gl, meshes: {}, textures: {}, vp: IDENTITY, light: [0, 0, -1],
+    gl: gl, meshes: {}, textures: {}, vp: IDENTITY, light: [0, 0, -1], mat: [0, 0],
     locs: {
       vp: gl.getUniformLocation(prog, "u_vp"), model: gl.getUniformLocation(prog, "u_model"),
-      light: gl.getUniformLocation(prog, "u_light"), tex: gl.getUniformLocation(prog, "u_tex")
+      light: gl.getUniformLocation(prog, "u_light"), tex: gl.getUniformLocation(prog, "u_tex"),
+      shine: gl.getUniformLocation(prog, "u_shine"), glow: gl.getUniformLocation(prog, "u_glow")
     }
   };
   gl.uniform1i(gpu.locs.tex, 0);
+  for (const a of ASSET_MESHES) {                         // the imported meshes: 8 numbers a vertex
+    const bytes = Uint8Array.from(atob(a.b64), ch => ch.charCodeAt(0));
+    gpuRun({ g: "mesh", id: a.id, data: new Float32Array(bytes.buffer) });
+  }
+  for (const a of ASSET_PICTURES) {                       // the imported pictures: RGBA bytes
+    const bytes = Uint8Array.from(atob(a.b64), ch => ch.charCodeAt(0));
+    gpuRun({ g: "texture", id: a.id, w: a.w, h: a.h, data: bytes });
+  }
 }
 function gpuRun(m) {
+  if (m.g === "hud") { gpuShowHud(m.corner, m.value); return; }
   const g = gpu;
   if (!g) throw new Error("graphics: the program drew before it started the graphics");
   const gl = g.gl;
@@ -2860,6 +2908,8 @@ function gpuRun(m) {
     g.vp = Float32Array.from(m.data);
   } else if (m.g === "light") {
     g.light = m.v;
+  } else if (m.g === "material") {
+    g.mat = [m.shine, m.glow];
   } else if (m.g === "clear") {
     gl.clearColor(m.rgb[0] / 255, m.rgb[1] / 255, m.rgb[2] / 255, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -2870,6 +2920,8 @@ function gpuRun(m) {
     gl.uniformMatrix4fv(g.locs.vp, false, g.vp);
     gl.uniformMatrix4fv(g.locs.model, false, Float32Array.from(m.model));
     gl.uniform3f(g.locs.light, g.light[0], g.light[1], g.light[2]);
+    gl.uniform1f(g.locs.shine, g.mat[0]);
+    gl.uniform1f(g.locs.glow, g.mat[1]);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.bindVertexArray(mesh.vao);
@@ -2881,10 +2933,21 @@ function gpuFlush() {
   for (const m of q) gpuRun(m);
 }
 function gpuMessage(m) {
+  if (m.g === "batch") { for (const c of m.cmds) gpuMessage(c); return; }   // one frame's commands
   if (m.g === "start") { gpuStart(m); return; }
   gpuQueue.push(m);
   if (m.g === "present") gpuFlush();                     // a frame is drawn in one go, so the page never shows half of one
 }
+if (typeof WebAssembly.Suspending !== "function") document.getElementById("keys").textContent = "Keys do not reach the program in this browser: it needs JavaScript Promise Integration (Chrome 137 or later).";
+let liveWorker = null;                                   // the program that receives the keys pressed in this page
+const keyText = { ArrowUp: "\x1b[A", ArrowDown: "\x1b[B", ArrowRight: "\x1b[C", ArrowLeft: "\x1b[D", Enter: "\n", Backspace: "\x7f", Tab: "\t", Escape: "\x1b" };
+window.addEventListener("keydown", (e) => {
+  if (!liveWorker || (e.target.matches && e.target.matches("textarea, input, select"))) return;
+  const text = keyText[e.key] !== undefined ? keyText[e.key] : (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey ? e.key : null);
+  if (text === null) return;
+  e.preventDefault();
+  liveWorker.postMessage({ key: new TextEncoder().encode(text) });
+});
 btn.onclick = () => {
   out.textContent = ""; gpuReset(); btn.disabled = true; status.textContent = "running...";
   const bytes = Uint8Array.from(atob(WASM_B64), c => c.charCodeAt(0));
@@ -2894,18 +2957,19 @@ btn.onclick = () => {
     const m = e.data;
     try {
       if (m.fd) add(dec[m.fd].decode(m.data, { stream: true }), m.fd === 2 ? "err" : "");
-      else if (m.g) gpuMessage(m);
+      else if (m.g) { if (m.g === "batch") w.postMessage({ ack: 1 }); gpuMessage(m); }
       else if (m.done) {
         gpuFlush();
         status.textContent = m.error ? "stopped" : "finished, exit code " + m.code;
         if (m.error) add("\n" + m.error + "\n", "err");
-        btn.disabled = false; w.terminate();
+        btn.disabled = false; liveWorker = null; w.terminate();
       }
     } catch (err) {
       add("\n" + err.message + "\n", "err");
-      status.textContent = "stopped"; btn.disabled = false; w.terminate();
+      status.textContent = "stopped"; btn.disabled = false; liveWorker = null; w.terminate();
     }
   };
+  liveWorker = w;
   w.postMessage({ wasm: bytes, input: document.getElementById("inp").value }, [bytes.buffer]);
 };
 </script>
@@ -2914,9 +2978,17 @@ btn.onclick = () => {
 """
 
 WORKER_JS = r"""
+let input = new Uint8Array(0), pos = 0;                 // what the program reads: the input box, then the keys pressed while it runs
+const pushKeys = (bytes) => {
+  const rest = input.subarray(pos), grown = new Uint8Array(rest.length + bytes.length);
+  grown.set(rest); grown.set(bytes, rest.length); input = grown; pos = 0;
+};
+let ackWait = null;                                      // the page has taken the last frame
 self.onmessage = async (ev) => {
-  const input = new TextEncoder().encode(ev.data.input);
-  let pos = 0, mem = null;
+  if (ev.data.ack) { const r = ackWait; ackWait = null; if (r) r(); return; }
+  if (ev.data.key) { pushKeys(ev.data.key); return; }    // a key pressed in the page (the program is running in another message)
+  input = new TextEncoder().encode(ev.data.input); pos = 0;
+  let mem = null;
   class Exit { constructor(code) { this.code = code; } }
   const dv = () => new DataView(mem.buffer);
   const wasi = {
@@ -2959,6 +3031,23 @@ self.onmessage = async (ev) => {
     fd_seek() { return 70; },
     fd_close() { return 0; },
   };
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const channel = new MessageChannel();                  // a turn of the event loop costs little here (a timer costs milliseconds)
+  const tick = () => new Promise(r => { channel.port1.onmessage = () => r(); channel.port2.postMessage(0); });
+  const pollAsync = async (subs, events, n, ne) => {    // with JavaScript Promise Integration: a wait really sleeps, and the page's events run while it does
+    let d = dv();
+    let fdUser = -1n, clockUser = 0n, ms = Infinity;
+    for (let i = 0; i < n; i++) {
+      const s = subs + 48 * i, tag = d.getUint8(s + 8);
+      if (tag === 0) { clockUser = d.getBigUint64(s, true); ms = Math.min(ms, Number(d.getBigUint64(s + 24, true)) / 1e6); }
+      else if (tag === 1) fdUser = d.getBigUint64(s, true);
+    }
+    if (fdUser >= 0n) {                                  // standard input: a key is checked for, and the page's messages get a turn
+      if (pos >= input.length) await tick();
+      if (pos < input.length) { d = dv(); d.setBigUint64(events, fdUser, true); d.setUint8(events + 10, 1); d.setUint32(ne, 1, true); return 0; }
+    } else if (ms !== Infinity) await sleep(ms);
+    d = dv(); d.setBigUint64(events, clockUser, true); d.setUint8(events + 10, 0); d.setUint32(ne, 1, true); return 0;
+  };
   const cells = (p, n) => {                             // n numbers at address p, copied (the page keeps its own)
     const at = Math.round(p), count = Math.round(n);
     if (!(count >= 0) || at < 0 || at + 8 * count > mem.buffer.byteLength) throw new Error("graphics: an array is outside the program's memory");
@@ -2967,30 +3056,45 @@ self.onmessage = async (ev) => {
   const fits = (need, slots, what) => {
     if (need > slots) throw new Error("graphics: " + what + " needs " + need + " numbers, but its array has " + slots + " slots");
   };
+  const jspi = typeof WebAssembly.Suspending === "function" && typeof WebAssembly.promising === "function";
+  let pending = [];                                    // GPU commands of one frame, sent together
+  const send = (m) => pending.push(m);
+  const flushPending = () => { if (pending.length) { const cmds = pending; pending = []; self.postMessage({ g: "batch", cmds: cmds }); return true; } return false; };
+  const presentSync = () => { send({ g: "present" }); flushPending(); };
+  const presentFrame = async () => {                   // one frame in flight: the page has to take the last one before the next
+    send({ g: "present" });
+    if (flushPending()) await new Promise(r => { ackWait = r; });
+  };
   const gpu = {
     start(w, h) { self.postMessage({ g: "start", w: w, h: h }); },
     mesh(id, p, n, slots) {
       fits(8 * n, slots, "a mesh of " + n + " vertices (8 numbers each)");
-      self.postMessage({ g: "mesh", id: id, data: cells(p, 8 * n) });
+      send({ g: "mesh", id: id, data: cells(p, 8 * n) });
     },
     texture(id, p, w, h, slots) {
       fits(4 * w * h, slots, "a " + w + " by " + h + " texture (4 numbers a pixel)");
       const v = cells(p, 4 * w * h), bytes = new Uint8Array(v.length);
       for (let i = 0; i < v.length; i++) bytes[i] = Math.max(0, Math.min(255, Math.round(v[i])));
-      self.postMessage({ g: "texture", id: id, w: w, h: h, data: bytes });
+      send({ g: "texture", id: id, w: w, h: h, data: bytes });
     },
-    view(p, slots) { fits(16, slots, "the view and projection matrix"); self.postMessage({ g: "view", data: cells(p, 16) }); },
-    light(x, y, z) { self.postMessage({ g: "light", v: [x, y, z] }); },
-    draw(mesh, tex, p, slots) { fits(16, slots, "a model matrix"); self.postMessage({ g: "draw", mesh: mesh, tex: tex, model: cells(p, 16) }); },
-    clear(r, g, b) { self.postMessage({ g: "clear", rgb: [r, g, b] }); },
-    present() { self.postMessage({ g: "present" }); },
+    view(p, slots) { fits(16, slots, "the view and projection matrix"); send({ g: "view", data: cells(p, 16) }); },
+    light(x, y, z) { send({ g: "light", v: [x, y, z] }); },
+    draw(mesh, tex, p, slots) { fits(16, slots, "a model matrix"); send({ g: "draw", mesh: mesh, tex: tex, model: cells(p, 16) }); },
+    clear(r, g, b) { send({ g: "clear", rgb: [r, g, b] }); },
+    material(shine, glow) { send({ g: "material", shine: shine, glow: glow }); },
+    hud(corner, value) { send({ g: "hud", corner: corner, value: value }); },
+    present: jspi ? new WebAssembly.Suspending(presentFrame) : presentSync,
   };
+  if (jspi) wasi.poll_oneoff = new WebAssembly.Suspending(pollAsync);   // without JSPI the poll stays as it was: keys do not arrive
   try {
     const { instance } = await WebAssembly.instantiate(ev.data.wasm, { wasi_snapshot_preview1: wasi, zoomy: { key_mode() {} }, gpu: gpu });
     mem = instance.exports.memory;
-    instance.exports._start();
+    const start = jspi ? WebAssembly.promising(instance.exports._start) : instance.exports._start;
+    await start();
+    flushPending();
     self.postMessage({ done: true, code: 0 });
   } catch (e) {
+    flushPending();
     if (e instanceof Exit) self.postMessage({ done: true, code: e.code });
     else if (e instanceof RangeError) self.postMessage({ done: true, error: "zoomy: runtime error: too many nested calls (a function calls itself without stopping?)" });
     else self.postMessage({ done: true, error: "zoomy: " + e.message });
@@ -2999,10 +3103,13 @@ self.onmessage = async (ev) => {
 """
 
 
-def html_page(title, wasm):
+def html_page(title, wasm, meshes=(), pictures=()):
     """one self-contained web page that holds the module and runs it (in a worker, so the page stays responsive)"""
     import base64
     import html
     page = HTML_TEMPLATE.replace("__WORKER__", WORKER_JS.replace("\\", "\\\\").replace("`", "\\`").replace("${", "\\${"))
     page = page.replace("__WASM__", base64.b64encode(wasm).decode()).replace("__TITLE__", html.escape(title))
+    import json
+    page = page.replace("__MESHES__", json.dumps([{"id": i, "b64": b} for i, b, _ in meshes]))
+    page = page.replace("__PICTURES__", json.dumps([{"id": i, "w": w, "h": h, "b64": b} for i, w, h, b in pictures]))
     return page

@@ -1,4 +1,4 @@
-# Zoomy 9.2
+# Zoomy
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="zoomy_logo_dark.svg">

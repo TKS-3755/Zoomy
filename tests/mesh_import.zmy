@@ -1,0 +1,27 @@
+(Mesh import: the box in mesh_box.obj is drawn in the middle of the picture, and a readout shows place 42 in the top right corner.)
+import the mesh "mesh_box.obj" as mesh 1
+start the graphics with width 200 and height 150
+Create an array named picture with 16 slots
+for px from 0 to 3:
+    set item (px * 4) of picture to 200
+    set item (px * 4 + 1) of picture to 120
+    set item (px * 4 + 2) of picture to 60
+    set item (px * 4 + 3) of picture to 255
+Create an array named view with 16 slots
+Create an array named model with 16 slots
+set item 0 of view to 1
+set item 5 of view to 1
+set item 10 of view to 1
+set item 15 of view to 1
+set item 0 of model to 1
+set item 5 of model to 1
+set item 10 of model to 1
+set item 15 of model to 1
+send the array picture to the graphics as texture 1 with width 2 and height 2
+set the view and projection to the array view
+set the light direction to 0.3 and -1 and 0.5
+clear the graphics to 0 and 0 and 0
+draw mesh 1 with texture 1 and model matrix array model
+show the number 42 in the top right corner
+update the graphics frame
+print "drawn"
